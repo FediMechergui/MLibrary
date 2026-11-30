@@ -108,7 +108,9 @@
   z-index: 12;
 }
 .reader-focused:has(.reader-panel) .fullscreen-navigation,
-.reader-focused:has(.source-panel) .fullscreen-navigation {
+.reader-focused:has(.source-panel) .fullscreen-navigation,
+.reader-focused:has(.reader-panel) .focus-exit,
+.reader-focused:has(.source-panel) .focus-exit {
   visibility: hidden;
 }
 .reader-focused .text-reader {

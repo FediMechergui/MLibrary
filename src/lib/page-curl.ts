@@ -120,6 +120,17 @@ export async function turnPage(
     }
     const before = rtl ? mirrored(beforeRaw) : beforeRaw,
       after = rtl ? mirrored(afterRaw) : afterRaw;
+    const images = (
+      direction === "next" ? [before, after] : [after, before]
+    ).map((c) => c.toDataURL("image/png"));
+    await Promise.all(
+      images.map(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+      }),
+    );
+    if (!root.isConnected || gesture?.cancelled) return;
     overlay = document.createElement("div");
     overlay.className = "page-turn-overlay";
     overlay.setAttribute("aria-hidden", "true");
@@ -215,7 +226,8 @@ export async function turnPage(
       });
       flip!.on("init", () => {
         initialized = true;
-        before.remove();
+        // Older Android WebViews need a frame to paint the decoded page images.
+        void pageFrame().then(() => before.remove());
         if (gesture) {
           overlay!.dataset.phase = "dragging";
           const start = point(gesture.start);
@@ -235,11 +247,7 @@ export async function turnPage(
           direction === "next" ? flip!.flipNext() : flip!.flipPrev();
         }
       });
-      flip!.loadFromImages(
-        (direction === "next" ? [before, after] : [after, before]).map((c) =>
-          c.toDataURL("image/png"),
-        ),
-      );
+      flip!.loadFromImages(images);
     });
     // Commit only completed folds; cancellation never touches reading progress.
     if (changed && root.isConnected) {

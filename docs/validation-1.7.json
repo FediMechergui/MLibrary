@@ -1,0 +1,46 @@
+{
+  "checkedAt": "2026-11-30T10:34:46.188Z",
+  "version": "1.7.0",
+  "scope": "Local release validation; live deployment and final commit are recorded in the GitHub release validation asset.",
+  "tests": {
+    "backend": 71,
+    "browser": 53,
+    "nativeDownloadRules": 9,
+    "finalReaderRegression": 9
+  },
+  "android": {
+    "api": 35,
+    "renderer": "host",
+    "appVersionCode": 11,
+    "systemBarsHiddenAndRestored": true,
+    "actualTouchFold": true,
+    "foldBookTextPixels": 1056,
+    "chapterBookmark": true,
+    "horizontalOverflow": false,
+    "installation": "updated in place",
+    "certificateSha256": "ec0ea947cf6c9f7ee98a11575fe41a055fe7ca96f41a20beba9a4647cf1585ef",
+    "notes": "Software-renderer emulator runs exited; the host-renderer run completed. On-device screenshots verify the fold; WebView CDP screenshots omit its accelerated canvas."
+  },
+  "apk": {
+    "file": "MLibrary-1.7.0.apk",
+    "bytes": 31744625,
+    "sha256": "6a27d25428efece33acb5709631961c5637b6d2ba37b60aa688234e16a1a50ab"
+  },
+  "sources": {
+    "sourceCount": 15,
+    "checks": 80,
+    "failedProbes": 16,
+    "unavailableSampleEditions": 4,
+    "evidence": "source-audit-1.7.json"
+  },
+  "liveCovers": {
+    "title": "Pride and Prejudice",
+    "alternatives": 16,
+    "apiStatus": 200
+  },
+  "limits": [
+    "Representative source checks do not verify every book.",
+    "Gutenberg maintenance and OAPEN/QDL/live Gallica verification remain provider constraints.",
+    "This release contains the update-compatible development-signed APK; the original private upload key is needed for a new store AAB."
+  ]
+}

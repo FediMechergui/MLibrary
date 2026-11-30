@@ -71,6 +71,16 @@ test("fullscreen expands reading and restores controls without losing position",
   await expect
     .poll(() => page.evaluate(() => !!document.fullscreenElement))
     .toBe(true);
+  await page
+    .getByRole("button", { name: "Contents & bookmarks", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Exit fullscreen" }),
+  ).toBeHidden();
+  await page
+    .locator(".reader-panel")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   await page.getByRole("button", { name: "Exit fullscreen" }).click();
   await expect(page.locator(".reader-topbar")).toBeVisible();
   await expect

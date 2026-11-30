@@ -178,6 +178,16 @@ try {
     "document.querySelector('.page-turn-overlay[data-phase=dragging]')",
     "finger-controlled page fold",
   );
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const foldPixels = await evaluate(
+    `(()=>{const c=document.querySelector('.page-turn-overlay canvas');const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let ink=0,visible=0;for(let i=0;i<p.length;i+=64){if(p[i+3]>0)visible++;if(p[i+3]>0&&Math.min(p[i],p[i+1],p[i+2])<130)ink++;}return {ink,visible,width:c.width,height:c.height};})()`,
+  );
+  console.log("Fold canvas", foldPixels);
+  assert.ok(foldPixels.ink > 100, "fold canvas contains book text pixels");
+  await writeFile(
+    "artifacts/v1-7-android-device-fold.png",
+    execFileSync(adb, ["-s", serial, "exec-out", "screencap", "-p"]),
+  );
   await screenshot("v1-7-android-fold");
   await swipe;
   await until(
@@ -191,7 +201,9 @@ try {
   );
   await click("Contents & bookmarks");
   await until("document.querySelector('.chapter-row')", "native EPUB chapters");
-  await evaluate("document.querySelector('.chapter-row .icon-button').click()");
+  await evaluate(
+    "(()=>{const button=document.querySelector('.chapter-row .icon-button');if(button.getAttribute('aria-pressed')!=='true')button.click();})()",
+  );
   await until(
     "document.querySelector('.chapter-row [aria-pressed=true]')",
     "native chapter bookmark saved",
