@@ -1,5 +1,9 @@
 # MLibrary 1.8.2
 
+MOBI and AZW3 imports now convert locally into the app’s EPUB reader. Compatible books retain embedded title/author information, chapter navigation, images, highlights, quotes and offline reading. Android’s Open with / Share actions and publisher downloads accept these formats. Files protected by Kindle DRM show an explicit message and are not imported. The original and converted file limits are 50 MB.
+
+The conversion uses the MIT-licensed [Lingo MOBI parser](https://github.com/hhk-png/lingo-reader/tree/main/packages/mobi-parser); license notices ship in `public/licenses`. Legacy, PalmDOC-compressed and metadata-free MOBI fixtures were tested in the reader. Hybrid KF8 detection and encryption checks have separate binary-format tests; compatibility with every Kindle variant is not guaranteed.
+
 Anna’s home-feed and search records now offer free slow-server downloads directly. The previous LibGen lookup for Anna records has been removed. LibGen remains available as its own source.
 
 The reader shows download instructions and links to slow servers 1 and 3, plus the original book page for other slow links. Android opens the device’s publisher browser; after completing any verification and queue, supported downloads import and open automatically. The website opens a new tab and explains how to import the downloaded file.
@@ -10,6 +14,6 @@ The provider’s normal verification and queues still apply. Both live slow-serv
 
 Android package `app.mlibrary.reader`, version code 14. Uses the existing development signing certificate for updates from the GitHub APK.
 
-Local checks: 86 backend tests, 7 targeted browser cases, and 11 Android unit tests passed. The production web build passed. Browser checks cover the home-feed slow links, provider popup, second server, mobile width, and existing source imports.
+Local checks: 89 backend tests and 11 targeted browser cases passed. Browser checks cover the home-feed slow links, provider popup, second server, mobile width, existing source imports, MOBI conversion, quotes and offline reading. Android checks include download signatures and the confirmed slow-server hosts.
 
 Provider references: [download FAQ](https://annas-archive.gd/faq), [normal slow-download route](https://software.annas-archive.gl/AnnaArchivist/annas-archive/-/blob/main/allthethings/page/views.py), and [published slow-server hosts](https://software.annas-archive.gl/AnnaArchivist/annas-archive/-/blob/main/allthethings/utils.py).

@@ -84,7 +84,7 @@ export function SourceReader({
             <input
               className="sr-only"
               type="file"
-              accept=".epub,.pdf,.txt"
+              accept=".epub,.pdf,.mobi,.azw3,.txt"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) onImport(file);

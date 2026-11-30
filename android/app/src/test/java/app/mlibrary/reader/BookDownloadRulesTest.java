@@ -6,6 +6,18 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public class BookDownloadRulesTest {
+    @Test public void mobiDownloadsRequirePalmBookSignatureAndPreserveNames() throws Exception {
+        byte[] mobi = new byte[100];
+        System.arraycopy("BOOKMOBI".getBytes(StandardCharsets.US_ASCII), 0, mobi, 60, 8);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        assertEquals(mobi.length, BookDownloadRules.copy(new ByteArrayInputStream(mobi), output, "book.mobi", mobi.length, bytes -> {}));
+        assertArrayEquals(mobi, output.toByteArray());
+        assertEquals("book.mobi", BookDownloadRules.name("book.mobi", "application/octet-stream"));
+        assertEquals("Downloaded book.mobi", BookDownloadRules.name(null, "application/x-mobipocket-ebook"));
+        assertEquals("Downloaded book.azw3", BookDownloadRules.name(null, "application/x-mobi8-ebook"));
+        rejected("invalid", "<html>Verification required</html>".getBytes(StandardCharsets.UTF_8), "book.mobi", -1);
+        rejected("invalid", new byte[100], "book.azw3", -1);
+    }
     @Test public void annaSlowServersAllowProviderHostsAndKeepOnlyPublicBookAttribution() {
         String hash = "8336332bf5877e3adbfb60ac70720cd5";
         for (String host : new String[]{"wbsg8v.xyz", "momot.rs", "b4mcx2ml.net", "asuycdg6.org"}) {

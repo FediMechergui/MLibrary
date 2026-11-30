@@ -95,7 +95,17 @@ export async function importBook(
   const extension = file.name.split(".").pop()?.toLowerCase();
   if (
     !extension ||
-    !["epub", "pdf", "txt", "png", "jpg", "jpeg", "webp"].includes(extension) ||
+    ![
+      "epub",
+      "pdf",
+      "mobi",
+      "azw3",
+      "txt",
+      "png",
+      "jpg",
+      "jpeg",
+      "webp",
+    ].includes(extension) ||
     file.size > 50 * 1024 * 1024 ||
     !file.size
   )
@@ -114,7 +124,15 @@ export async function importBook(
   ).join("");
   const isImage = ["png", "jpg", "jpeg", "webp"].includes(extension);
   if (isImage) buffer = await imagePdf(buffer);
-  const format = isImage ? "pdf" : extension;
+  const isMobi = ["mobi", "azw3"].includes(extension);
+  let cover: string | null = null;
+  if (isMobi) {
+    const { mobiToEpub } = await import("./mobi-import");
+    const converted = await mobiToEpub(buffer, file.name, language);
+    buffer = converted.data;
+    cover = converted.cover;
+  }
+  const format = isImage ? "pdf" : isMobi ? "epub" : extension;
   const metadata = await embeddedMetadata(buffer, format);
   const bookLanguage = metadata.language || language;
   const book: Book = {
@@ -128,12 +146,12 @@ export async function importBook(
     languages: [bookLanguage],
     source: "local",
     sourceUrl: origin?.sourceUrl || "",
-    cover: null,
+    cover,
     subjects: [],
     description: metadata.description || "",
     access: "read",
     rights: "Personal copy imported on this device.",
-    formats: [format.toUpperCase()],
+    formats: [isMobi ? extension.toUpperCase() : format.toUpperCase()],
   };
   const content: BookContent =
     format === "txt"

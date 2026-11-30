@@ -373,8 +373,14 @@ export default function App() {
         setDetail(imported);
         setEditingDetails(imported.id);
       }
-    } catch {
-      notify(t("importError"));
+    } catch (error) {
+      notify(
+        t(
+          error instanceof Error && error.message === "MOBI_DRM"
+            ? "mobiProtected"
+            : "importError",
+        ),
+      );
     } finally {
       if (input.current) input.current.value = "";
     }
@@ -1253,7 +1259,7 @@ export default function App() {
         className="visually-hidden"
         type="file"
         ref={input}
-        accept=".epub,.pdf,.txt,.png,.jpg,.jpeg,.webp"
+        accept=".epub,.pdf,.mobi,.azw3,.txt,.png,.jpg,.jpeg,.webp"
         onChange={(e) => handleImport(e.target.files?.[0])}
       />
       {detail && (

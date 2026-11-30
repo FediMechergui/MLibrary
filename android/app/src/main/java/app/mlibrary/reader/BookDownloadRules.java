@@ -83,8 +83,10 @@ public final class BookDownloadRules {
         String clean = (value == null ? "" : value).replace('\\', '/');
         clean = clean.substring(clean.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", " ").trim();
         if (clean.length() > 180) clean = clean.substring(clean.length() - 180);
-        if (!clean.toLowerCase(Locale.ROOT).matches(".+\\.(pdf|epub|txt)")) {
-            String ext = "application/pdf".equals(mime) ? "pdf" : "application/epub+zip".equals(mime) ? "epub" : "text/plain".equals(mime) ? "txt" : null;
+        if (!clean.toLowerCase(Locale.ROOT).matches(".+\\.(pdf|epub|mobi|azw3|txt)")) {
+            String ext = "application/pdf".equals(mime) ? "pdf" : "application/epub+zip".equals(mime) ? "epub" : "text/plain".equals(mime) ? "txt"
+                : "application/x-mobipocket-ebook".equals(mime) || "application/vnd.amazon.ebook".equals(mime) ? "mobi"
+                : "application/x-mobi8-ebook".equals(mime) ? "azw3" : null;
             if (ext == null) throw new IOException("unsupported");
             clean = (clean.isEmpty() ? "Downloaded book" : clean) + "." + ext;
         }
@@ -93,19 +95,20 @@ public final class BookDownloadRules {
     public interface Progress { void update(long bytes) throws IOException; }
     public static long copy(InputStream input, OutputStream output, String filename, long expected, Progress progress) throws IOException {
         if (expected > MAX_BYTES) throw new IOException("size");
-        byte[] buffer = new byte[32768], signature = new byte[5];
+        byte[] buffer = new byte[32768], signature = new byte[68];
         int signatureSize = 0, count; long total = 0;
         while ((count = input.read(buffer)) != -1) {
             total += count;
             if (total > MAX_BYTES) throw new IOException("size");
-            for (int i = 0; i < count && signatureSize < 5; i++) signature[signatureSize++] = buffer[i];
+            for (int i = 0; i < count && signatureSize < signature.length; i++) signature[signatureSize++] = buffer[i];
             output.write(buffer, 0, count);
             progress.update(total);
         }
         if (total == 0 || (expected >= 0 && total != expected)) throw new IOException("incomplete");
         String lower = filename.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".pdf") && !(signatureSize == 5 && signature[0] == '%' && signature[1] == 'P' && signature[2] == 'D' && signature[3] == 'F' && signature[4] == '-')) throw new IOException("invalid");
+        if (lower.endsWith(".pdf") && !(signatureSize >= 5 && signature[0] == '%' && signature[1] == 'P' && signature[2] == 'D' && signature[3] == 'F' && signature[4] == '-')) throw new IOException("invalid");
         if (lower.endsWith(".epub") && !(signatureSize >= 4 && signature[0] == 'P' && signature[1] == 'K' && signature[2] == 3 && signature[3] == 4)) throw new IOException("invalid");
+        if ((lower.endsWith(".mobi") || lower.endsWith(".azw3")) && !(signatureSize == 68 && "BOOKMOBI".equals(new String(signature, 60, 8, java.nio.charset.StandardCharsets.US_ASCII)))) throw new IOException("invalid");
         return total;
     }
     private BookDownloadRules() {}

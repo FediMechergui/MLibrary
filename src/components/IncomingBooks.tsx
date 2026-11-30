@@ -15,6 +15,7 @@ export function useIncomingBooks(
     failed = useRef<string | null>(null),
     queued = useRef(false);
   const [phase, setPhase] = useState<"idle" | "importing" | "error">("idle");
+  const [protectedBook, setProtectedBook] = useState(false);
   const scan = useCallback(async () => {
     if (busy.current) {
       queued.current = true;
@@ -22,6 +23,7 @@ export function useIncomingBooks(
     }
     if (failed.current !== null || !Capacitor.isNativePlatform()) return;
     busy.current = true;
+    setProtectedBook(false);
     let id = "";
     try {
       do {
@@ -39,7 +41,8 @@ export function useIncomingBooks(
         }
       } while (queued.current && failed.current === null);
       setPhase(failed.current === null ? "idle" : "error");
-    } catch {
+    } catch (error) {
+      setProtectedBook(error instanceof Error && error.message === "MOBI_DRM");
       failed.current = id;
       setPhase("error");
     } finally {
@@ -55,6 +58,7 @@ export function useIncomingBooks(
         if (disposed) return;
         if (event === "ready") void scan();
         else {
+          setProtectedBook(false);
           failed.current = failed.current ?? "";
           setPhase("error");
         }
@@ -94,7 +98,7 @@ export function useIncomingBooks(
           </>
         ) : (
           <>
-            <p role="alert">{t("failed")}</p>
+            <p role="alert">{t(protectedBook ? "mobiProtected" : "failed")}</p>
             <button
               className="button primary"
               onClick={() => {

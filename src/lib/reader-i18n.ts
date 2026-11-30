@@ -7,7 +7,7 @@ const en = {
   annaSlowInstructions:
     "Complete Anna’s browser verification, wait for the queue, then tap the download link. If a server is unavailable, try another slow server.",
   annaSlowNative:
-    "Keep the download screen open. EPUB, PDF and text files up to 50 MB import automatically and open in your reader.",
+    "Keep the download screen open. EPUB, PDF, MOBI, AZW3 and text files up to 50 MB import automatically and open in your reader.",
   annaSlowWeb:
     "Download the file in the new browser tab, then import it into My Library to read it here.",
   downloadingBook: "Downloading your book…",
@@ -125,7 +125,7 @@ const fr: Record<Key, string> = {
   annaSlowInstructions:
     "Effectuez la vérification d’Anna, attendez la fin de la file, puis touchez le lien de téléchargement. Si un serveur est indisponible, essayez un autre serveur lent.",
   annaSlowNative:
-    "Gardez l’écran de téléchargement ouvert. Les fichiers EPUB, PDF et texte jusqu’à 50 Mo sont importés et ouverts automatiquement dans le lecteur.",
+    "Gardez l’écran de téléchargement ouvert. Les fichiers EPUB, PDF, MOBI, AZW3 et texte jusqu’à 50 Mo sont importés et ouverts automatiquement dans le lecteur.",
   annaSlowWeb:
     "Téléchargez le fichier dans le nouvel onglet, puis importez-le dans Ma bibliothèque pour le lire ici.",
   downloadingBook: "Téléchargement du livre…",
@@ -243,7 +243,7 @@ const ar: Record<Key, string> = {
   annaSlowInstructions:
     "أكمل تحقق آنا وانتظر دورك، ثم اضغط على رابط التنزيل. إذا كان الخادم غير متاح، جرّب خادمًا بطيئًا آخر.",
   annaSlowNative:
-    "أبقِ شاشة التنزيل مفتوحة. تُستورد ملفات EPUB وPDF والنصوص حتى 50 ميغابايت وتُفتح في القارئ تلقائيًا.",
+    "أبقِ شاشة التنزيل مفتوحة. تُستورد ملفات EPUB وPDF وMOBI وAZW3 والنصوص حتى 50 ميغابايت وتُفتح في القارئ تلقائيًا.",
   annaSlowWeb:
     "نزّل الملف في علامة التبويب الجديدة، ثم استورده إلى مكتبتي لقراءته هنا.",
   downloadingBook: "جارٍ تنزيل كتابك…",
