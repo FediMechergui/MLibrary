@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { parseHTML } from "linkedom";
 import { upstreamFetch } from "./upstream.mjs";
 import { searchMemory, memoryEdition, memoryFileUrl } from "./memory.mjs";
+import { searchLibgen, libgenEdition, libgenFileResponse } from "./libgen.mjs";
 import {
   communitySources,
   communityId,
@@ -33,6 +35,7 @@ export function searchCommunity({
   page = 1,
 }) {
   if (source === "memory") return searchMemory({ q, language, page });
+  if (source === "libgen") return searchLibgen({ q, language, page });
   const terms = normalize(q).split(/\s+/).filter(Boolean);
   searchIndex ||= data().records.map((book) => ({
     book,
@@ -153,6 +156,7 @@ async function upstream(source, value, headers = {}) {
 }
 export async function communityEdition(source, id) {
   if (source === "memory") return memoryEdition(id);
+  if (source === "libgen") return libgenEdition(id);
   communityId(source, id);
   const key = `${source}:${id}`,
     cached = editions.get(key);
@@ -354,12 +358,16 @@ export async function communityFileChunk(source, id, format, start, end) {
         const { book, downloads, cookie } = await communityEdition(source, id);
         const file = downloads.find((f) => f.format === format);
         if (!file) throw new Error("No publicly accessible reader file");
-        const r = await upstream(source, file.url, {
-          ...(cookie ? { Cookie: cookie } : {}),
-          // Fragments never belong in an HTTP Referer header.
-          Referer: book.sourceUrl.split("#")[0],
-          "Accept-Encoding": "identity",
-        });
+        const resolved =
+          source === "libgen" ? await libgenFileResponse(id, format) : null;
+        const r =
+          resolved?.response ||
+          (await upstream(source, file.url, {
+            ...(cookie ? { Cookie: cookie } : {}),
+            // Fragments never belong in an HTTP Referer header.
+            Referer: book.sourceUrl.split("#")[0],
+            "Accept-Encoding": "identity",
+          }));
         if (/text\/html/.test(r.headers.get("content-type") || "")) {
           await r.body.cancel();
           throw new Error(
@@ -367,6 +375,14 @@ export async function communityFileChunk(source, id, format, start, end) {
           );
         }
         const buffer = await bytes(r, MAX);
+        if (
+          source === "libgen" &&
+          (buffer.length !== resolved.size ||
+            createHash("md5").update(buffer).digest("hex") !== id)
+        )
+          throw new Error(
+            "LibGen download is incomplete or does not match this edition",
+          );
         if (
           format === "pdf"
             ? buffer.subarray(0, 5).toString() !== "%PDF-"

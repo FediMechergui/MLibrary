@@ -59,6 +59,11 @@ const findings = {
 };
 export function sourceAudit(id) {
   const added = {
+    libgen: [
+      "limited",
+      "Live search and current metadata requests worked on 30 November 2026. An English EPUB and French PDF were downloaded completely and matched their catalogue hashes. Arabic metadata search also worked; not every file was tested.",
+      "Search by title or author, then open an EPUB/PDF. Downloads are checked against the exact file hash and limited to 50 MiB. Unavailable editions keep their source-page option. Anna records also try this exact-file route.",
+    ],
     memory: [
       "limited",
       "Public catalogue search works. A complete 932,712-byte EPUB was downloaded and its container verified on 30 November. The home shelf is a metadata sample; file availability varies by edition.",
@@ -82,7 +87,7 @@ export function sourceAudit(id) {
     annas: [
       "limited",
       "A public recent-books feed and local metadata preview are searchable. The feed supplies titles and identifiers only; missing authors and languages stay unknown. A new free account signed in successfully, but search still reached DDoS-Guard. The official download API is members-only.",
-      "Use Search & import on Android. Complete verification yourself, choose an available EPUB/PDF download, and MLibrary imports it. If the embedded browser is refused, download in your browser and Share/Open with MLibrary. Web users download then use Import.",
+      "Opening a record first checks LibGen for an identical file hash and imports a supported EPUB/PDF if available. Otherwise use the provider browser. Full Anna search may still require verification; no paid API is enabled.",
     ],
   };
   const [status, finding, solution] = added[id] || findings[id];
@@ -90,8 +95,11 @@ export function sourceAudit(id) {
     status,
     finding,
     solution,
-    checkedAt: ["memory", "annas"].includes(id)
-      ? "2026-11-30T12:04:21.222Z"
-      : "2026-11-30T09:55:51.744Z",
+    checkedAt:
+      id === "libgen"
+        ? "2026-11-30T13:00:00.000Z"
+        : ["memory", "annas"].includes(id)
+          ? "2026-11-30T12:04:21.222Z"
+          : "2026-11-30T09:55:51.744Z",
   };
 }

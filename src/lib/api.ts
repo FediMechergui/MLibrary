@@ -21,6 +21,7 @@ type DownloadOptions = {
       | "unglue"
       | "fadedpage"
       | "memory"
+      | "libgen"
       | "globalgrey";
     id: string;
     format: "pdf" | "epub";
@@ -278,15 +279,18 @@ export async function readerFileChunk(
             "fadedpage",
             "globalgrey",
             "memory",
+            "libgen",
           ].includes(file.source) ||
           !(
-            file.source === "memory"
-              ? /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
-              : file.source === "globalgrey"
-                ? /^[a-z0-9][a-z0-9-]{0,220}$/
-                : file.source === "fadedpage"
-                  ? /^\d{6}[A-Z0-9]{2}$/
-                  : /^\d{1,10}$/
+            file.source === "libgen"
+              ? /^[a-f0-9]{32}$/
+              : file.source === "memory"
+                ? /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+                : file.source === "globalgrey"
+                  ? /^[a-z0-9][a-z0-9-]{0,220}$/
+                  : file.source === "fadedpage"
+                    ? /^\d{6}[A-Z0-9]{2}$/
+                    : /^\d{1,10}$/
           ).test(file.id) ||
           !["epub", "pdf"].includes(file.format)
         )

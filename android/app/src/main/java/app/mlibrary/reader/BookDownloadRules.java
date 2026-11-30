@@ -19,6 +19,7 @@ public final class BookDownloadRules {
             if (host.equals("www.fadedpage.com")) return "fadedpage";
             if (host.equals("www.globalgreyebooks.com")) return "globalgrey";
             if (host.equals("library.memoryoftheworld.org")) return "memory";
+            if (host.equals("libgen.la") || host.equals("libgen.gl")) return "libgen";
             // DOAB records can lead to an OAPEN-hosted public edition.
             if (host.equals("library.oapen.org") || host.equals("directory.doabooks.org")) return "openaccess";
             for (String domain : new String[]{"annas-archive.gd", "annas-archive.gl", "annas-archive.pk"})
@@ -32,6 +33,11 @@ public final class BookDownloadRules {
     public static boolean publisherDownload(String value, String source) {
         if ("qdl".equals(source)) return qdlPdf(value);
         if (publisherPage(value, source)) return true;
+        if ("libgen".equals(source)) try {
+            URI uri = new URI(value);
+            return value.length() <= 4096 && "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
+                && "cdn3.booksdl.lc".equals(uri.getHost()) && "/get.php".equals(uri.getRawPath());
+        } catch (Exception ignored) { }
         // Public Anna download domains listed by the provider's availability monitor.
         // Unknown mirrors stay external; monitor responses never expand this allowlist.
         if ("annas".equals(source)) try {
@@ -61,6 +67,10 @@ public final class BookDownloadRules {
         if (qdlPage(value)) return "https://www.qdl.qa" + uri.getRawPath();
         // Preserve the public Faded Page identifier, never account/download query tokens.
         String query = "fadedpage".equals(publisher(value)) && uri.getRawQuery() != null && uri.getRawQuery().matches("pid=[0-9A-Z]{8}") ? "?" + uri.getRawQuery() : "";
+        if ("libgen".equals(publisher(value)) && uri.getRawQuery() != null) {
+            java.util.regex.Matcher md5 = java.util.regex.Pattern.compile("(?:^|&)md5=([a-f0-9]{32})(?:&|$)").matcher(uri.getRawQuery());
+            if (md5.find()) return "https://" + uri.getHost() + "/file.php?md5=" + md5.group(1);
+        }
         String fragment = "memory".equals(publisher(value)) && uri.getRawFragment() != null && uri.getRawFragment().matches("/book/[a-f0-9-]{36}") ? "#" + uri.getRawFragment() : "";
         return "https://" + uri.getHost() + uri.getRawPath() + query + fragment;
     }

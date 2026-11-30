@@ -70,6 +70,7 @@ export function CommunityImport({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const samples: Record<string, string> = {
+    libgen: "https://libgen.la/file.php?md5=a422afa97f6e6728f67a2fc566c5e600",
     unglue: "https://unglue.it/work/140714/",
     fadedpage: "https://www.fadedpage.com/showbook.php?pid=20140519",
     globalgrey:

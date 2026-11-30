@@ -6,6 +6,14 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public class BookDownloadRulesTest {
+    @Test public void libgenUsesObservedMirrorsAndRetainsOnlyThePublicHash() {
+        String hash = "a422afa97f6e6728f67a2fc566c5e600";
+        assertEquals("libgen", BookDownloadRules.publisher("https://libgen.la/file.php?md5=" + hash));
+        assertTrue(BookDownloadRules.publisherDownload("https://cdn3.booksdl.lc/get.php?md5=" + hash + "&key=PUBLICLINK", "libgen"));
+        assertFalse(BookDownloadRules.publisherDownload("https://cdn3.booksdl.lc.evil.test/get.php", "libgen"));
+        assertFalse(BookDownloadRules.publisherDownload("https://cdn3.booksdl.lc/account", "libgen"));
+        assertEquals("https://libgen.gl/file.php?md5=" + hash, BookDownloadRules.sourcePage("https://libgen.gl/get.php?md5=" + hash + "&key=temporary"));
+    }
     @Test public void openAccessBrowserCanImportOapenButNeverUnlistedPublishers() {
         assertEquals("openaccess", BookDownloadRules.publisher("https://directory.doabooks.org/handle/20.500.12854/184783"));
         assertTrue(BookDownloadRules.publisherDownload("https://library.oapen.org/bitstream/20.500.12657/100945/1/book.pdf", "openaccess"));

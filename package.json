@@ -1,7 +1,7 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.8.1",
   "type": "module",
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
@@ -20,7 +20,8 @@
     "catalog:openaccess": "node scripts/seed-openaccess.mjs",
     "catalog:community": "node scripts/seed-community.mjs",
     "catalog:discovery": "node scripts/seed-discovery.mjs",
-    "catalog:anna": "node scripts/import-anna-metadata.mjs"
+    "catalog:anna": "node scripts/import-anna-metadata.mjs",
+    "catalog:libgen": "node scripts/seed-libgen.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

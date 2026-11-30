@@ -91,6 +91,8 @@ No working catalogue or book download source was obtained. The app advertises a 
 
 ## Data rules
 
+The 1.8.1 investigation adds a live Library Genesis adapter and an exact-file fallback for matching Anna metadata. See [the tested routes and limits](UNOFFICIAL-INTEGRATIONS-1.8.1.md). The home shelf is a 25-record sample; live searches query the provider. The hosted unofficial Anna API and the older Liber3 endpoint did not work in the live probe.
+
 1. Keep stable provider IDs and the original source URL on every edition.
 2. Separate metadata discovery, source borrowing, public-domain text, and licensed downloads.
 3. Preserve language, format, attribution, license evidence, retrieval time, and jurisdiction where stated.

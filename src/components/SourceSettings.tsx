@@ -23,6 +23,7 @@ import {
 const names: Record<string, string> = {
   annas: "Anna’s Archive",
   memory: "Memory of the World",
+  libgen: "Library Genesis",
   openiti: "OpenITI · KITAB",
   unglue: "Unglue.it",
   fadedpage: "Faded Page",
@@ -131,7 +132,13 @@ export function SourceSettings({
               )}
               <details className="source-settings">
                 <summary>{t("settings")}</summary>
-                {["unglue", "fadedpage", "globalgrey", "memory"].includes(source.id) && (
+                {[
+                  "unglue",
+                  "fadedpage",
+                  "globalgrey",
+                  "memory",
+                  "libgen",
+                ].includes(source.id) && (
                   <CommunityImport
                     source={source.id}
                     language={state.language}

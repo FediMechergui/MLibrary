@@ -83,6 +83,12 @@ export function annaContent(id) {
   };
 }
 export function discoveryPreview() {
+  let libgen = { records: [], updatedAt: null };
+  try {
+    libgen = JSON.parse(gunzipSync(readFileSync("server/data/libgen.json.gz")));
+  } catch {
+    /* Optional home sample. */
+  }
   let memory = { records: [], updatedAt: null };
   try {
     memory = JSON.parse(gunzipSync(readFileSync("server/data/memory.json.gz")));
@@ -90,6 +96,12 @@ export function discoveryPreview() {
     /* Initial deployments may have no publisher snapshot. */
   }
   return {
+    libgen: {
+      books: libgen.records.slice(0, 12),
+      count: libgen.records.length,
+      updatedAt: libgen.updatedAt,
+      coverage: "sample",
+    },
     annas: {
       books: data().records.slice(0, 12),
       count: data().records.length,

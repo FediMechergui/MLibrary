@@ -87,7 +87,13 @@ test("one failed source does not discard working sources", async (t) => {
   });
   assert.ok(result.books.length);
   assert.ok(result.sources.some((s) => s.source === "gutenberg"));
-  assert.deepEqual(result.errors.map(e => e.source).sort(), ["archive", "memory", "openlibrary", "wikisource"]);
+  assert.deepEqual(result.errors.map((e) => e.source).sort(), [
+    "archive",
+    "libgen",
+    "memory",
+    "openlibrary",
+    "wikisource",
+  ]);
 });
 test("cache avoids redundant upstream calls but does not cache failures as empty results", async () => {
   const options = { q: "test-cache", page: 1 };
@@ -149,8 +155,20 @@ test("archive search escapes query syntax and preserves independent source editi
 
 test("Lambda storage works without an uncached edge URL", async (t) => {
   const previous = process.env.NETLIFY_BLOBS_CONTEXT;
-  setEnvironmentContext({ siteID: "test-site", token: "test-token", edgeURL: "https://example.com/blobs" });
-  t.mock.method(globalThis, "fetch", async () => Response.json({ status: "ok" }));
-  try { assert.deepEqual(await store().get("sync/state", { type: "json" }), { status: "ok" }); }
-  finally { if (previous === undefined) delete process.env.NETLIFY_BLOBS_CONTEXT; else process.env.NETLIFY_BLOBS_CONTEXT = previous; }
+  setEnvironmentContext({
+    siteID: "test-site",
+    token: "test-token",
+    edgeURL: "https://example.com/blobs",
+  });
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ status: "ok" }),
+  );
+  try {
+    assert.deepEqual(await store().get("sync/state", { type: "json" }), {
+      status: "ok",
+    });
+  } finally {
+    if (previous === undefined) delete process.env.NETLIFY_BLOBS_CONTEXT;
+    else process.env.NETLIFY_BLOBS_CONTEXT = previous;
+  }
 });

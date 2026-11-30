@@ -75,6 +75,7 @@ type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
 const sourceNames: Record<string, string> = {
   annas: "Anna’s Archive",
   memory: "Memory of the World",
+  libgen: "Library Genesis",
   openiti: "OpenITI · KITAB",
   unglue: "Unglue.it",
   fadedpage: "Faded Page",

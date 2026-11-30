@@ -16,6 +16,7 @@ const defaults = {
   qdl: { timeoutMs: 8000, retries: 0 },
   annas: { timeoutMs: 8000, retries: 0 },
   memory: { timeoutMs: 10000, retries: 1 },
+  libgen: { timeoutMs: 10000, retries: 0 },
 };
 export function sourcePolicy(source) {
   let overrides = {};
@@ -52,6 +53,9 @@ export function sourceFromUrl(value) {
     "annas-archive.gl": "annas",
     "annas-archive.pk": "annas",
     "library.memoryoftheworld.org": "memory",
+    "libgen.la": "libgen",
+    "libgen.gl": "libgen",
+    "booksdl.lc": "libgen",
   }))
     if (domain(name)) return source;
   if (host === "standardebooks.org") return "standardebooks";

@@ -33,20 +33,28 @@ export function DiscoveryPreview({
   }, []);
   return (
     <>
-      {["annas", "memory"]
+      {["annas", "memory", "libgen"]
         .filter((source) => sources[source]?.enabled !== false)
         .map((source) => (
           <section
             className="discovery-preview"
             key={source}
             aria-label={
-              source === "annas" ? t.annaPilot : "Memory of the World"
+              source === "annas"
+                ? t.annaPilot
+                : source === "libgen"
+                  ? "Library Genesis"
+                  : "Memory of the World"
             }
           >
             <div className="section-heading">
               <div>
                 <h2>
-                  {source === "annas" ? t.annaPilot : "Memory of the World"}
+                  {source === "annas"
+                    ? t.annaPilot
+                    : source === "libgen"
+                      ? "Library Genesis"
+                      : "Memory of the World"}
                 </h2>
               </div>
               <button

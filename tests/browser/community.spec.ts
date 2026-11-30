@@ -2,8 +2,17 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 for (const [source, id, url] of [
+  [
+    "libgen",
+    "a422afa97f6e6728f67a2fc566c5e600",
+    "https://libgen.la/file.php?md5=a422afa97f6e6728f67a2fc566c5e600",
+  ],
   ["unglue", "140714", "https://unglue.it/work/140714/"],
-  ["memory", "976737d4-071b-5469-8323-f63e02102152", "https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152"],
+  [
+    "memory",
+    "976737d4-071b-5469-8323-f63e02102152",
+    "https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152",
+  ],
   [
     "fadedpage",
     "201410E7",

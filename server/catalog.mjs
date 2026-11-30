@@ -33,11 +33,16 @@ export const sourceDirectory = [
       fadedpage: "Faded Page",
       globalgrey: "Global Grey",
       memory: "Memory of the World",
+      libgen: "Library Genesis",
     }[id],
     languages:
       id === "globalgrey"
         ? ["en"]
-        : ["en", "fr", ...(["unglue", "memory"].includes(id) ? ["ar"] : [])],
+        : [
+            "en",
+            "fr",
+            ...(["unglue", "memory", "libgen"].includes(id) ? ["ar"] : []),
+          ],
     url: origins[id],
     kind: "integrated",
     description: {
@@ -49,6 +54,8 @@ export const sourceDirectory = [
         "Curated classic editions for personal reading, with the original publisher credits.",
       memory:
         "Search public catalogue metadata and import advertised EPUB/PDF editions. Availability varies by file.",
+      libgen:
+        "Live title and author search, with EPUB/PDF downloads imported into the reader. The home shelf is a small sample; availability varies by edition.",
     }[id],
     rights: communityRights[id],
   })),

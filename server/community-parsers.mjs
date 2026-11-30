@@ -1,13 +1,22 @@
 import { DOMParser, parseHTML } from "linkedom";
 
-export const communitySources = ["unglue", "fadedpage", "globalgrey", "memory"];
+export const communitySources = [
+  "unglue",
+  "fadedpage",
+  "globalgrey",
+  "memory",
+  "libgen",
+];
 export const origins = {
+  libgen: "https://libgen.la",
   memory: "https://library.memoryoftheworld.org",
   unglue: "https://unglue.it",
   fadedpage: "https://www.fadedpage.com",
   globalgrey: "https://www.globalgreyebooks.com",
 };
 export const rights = {
+  libgen:
+    "Library Genesis · availability and permissions vary by edition. Original publisher attribution is retained.",
   memory:
     "Memory of the World · availability and permissions vary by edition. Original publisher attribution is retained.",
   unglue:
@@ -27,13 +36,15 @@ export function communityId(source, id) {
     !communitySources.includes(source) ||
     typeof id !== "string" ||
     !(
-      source === "memory"
-        ? /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
-        : source === "globalgrey"
-          ? /^[a-z0-9][a-z0-9-]{0,220}$/
-          : source === "fadedpage"
-            ? /^\d{6}[A-Z0-9]{2}$/
-            : /^\d{1,10}$/
+      source === "libgen"
+        ? /^[a-f0-9]{32}$/
+        : source === "memory"
+          ? /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+          : source === "globalgrey"
+            ? /^[a-z0-9][a-z0-9-]{0,220}$/
+            : source === "fadedpage"
+              ? /^\d{6}[A-Z0-9]{2}$/
+              : /^\d{1,10}$/
     ).test(id)
   )
     throw new Error("Invalid community edition");
@@ -41,6 +52,7 @@ export function communityId(source, id) {
 }
 export function pageUrl(source, id) {
   communityId(source, id);
+  if (source === "libgen") return `${origins.libgen}/file.php?md5=${id}`;
   if (source === "memory") return `${origins.memory}/#/book/${id}`;
   return source === "unglue"
     ? `${origins.unglue}/work/${id}/`
@@ -52,21 +64,25 @@ export function communityLink(value) {
   const u = new URL(value);
   if (u.protocol !== "https:" || u.username || u.password || u.port)
     throw new Error("Invalid community book link");
-  const source = Object.keys(origins).find(
-    (s) => new URL(origins[s]).hostname === u.hostname,
-  );
+  const source = ["libgen.la", "libgen.gl"].includes(u.hostname)
+    ? "libgen"
+    : Object.keys(origins).find(
+        (s) => new URL(origins[s]).hostname === u.hostname,
+      );
   const id =
-    source === "memory"
-      ? /^#\/book\/([a-f0-9-]+)$/.exec(u.hash)?.[1]
-      : source === "unglue"
-        ? /^\/work\/(\d+)\/?$/.exec(u.pathname)?.[1]
-        : source === "fadedpage" && u.pathname === "/showbook.php"
-          ? u.searchParams.get("pid")
-          : source === "globalgrey"
-            ? /^\/(?:book-page\/)?([a-z0-9-]+)-ebook\.html$/.exec(
-                u.pathname,
-              )?.[1]
-            : null;
+    source === "libgen" && ["/file.php", "/ads.php"].includes(u.pathname)
+      ? u.searchParams.get("md5")
+      : source === "memory"
+        ? /^#\/book\/([a-f0-9-]+)$/.exec(u.hash)?.[1]
+        : source === "unglue"
+          ? /^\/work\/(\d+)\/?$/.exec(u.pathname)?.[1]
+          : source === "fadedpage" && u.pathname === "/showbook.php"
+            ? u.searchParams.get("pid")
+            : source === "globalgrey"
+              ? /^\/(?:book-page\/)?([a-z0-9-]+)-ebook\.html$/.exec(
+                  u.pathname,
+                )?.[1]
+              : null;
   if (!id) throw new Error("Invalid community book link");
   return { source, id: communityId(source, id) };
 }
