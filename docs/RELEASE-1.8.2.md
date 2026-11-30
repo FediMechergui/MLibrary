@@ -14,6 +14,6 @@ The provider’s normal verification and queues still apply. Both live slow-serv
 
 Android package `app.mlibrary.reader`, version code 14. Uses the existing development signing certificate for updates from the GitHub APK.
 
-Local checks: 89 backend tests and 11 targeted browser cases passed. Browser checks cover the home-feed slow links, provider popup, second server, mobile width, existing source imports, MOBI conversion, quotes and offline reading. Android checks include download signatures and the confirmed slow-server hosts.
+Local checks: 89 backend tests, 11 targeted browser cases and 12 Android unit tests passed. Browser checks cover the home-feed slow links, provider popup, second server, mobile width, existing source imports, MOBI conversion, quotes and offline reading. Android checks include download signatures and the confirmed slow-server hosts. An in-place emulator update succeeded; an external MOBI opened in the native reader with its image, title, author, chapters, Unicode text and quote extraction. The prior shelf was preserved and the incoming file queue cleared after import.
 
 Provider references: [download FAQ](https://annas-archive.gd/faq), [normal slow-download route](https://software.annas-archive.gl/AnnaArchivist/annas-archive/-/blob/main/allthethings/page/views.py), and [published slow-server hosts](https://software.annas-archive.gl/AnnaArchivist/annas-archive/-/blob/main/allthethings/utils.py).

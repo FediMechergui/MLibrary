@@ -216,19 +216,19 @@ test("a dragged fold follows the pointer, cancels cleanly, and commits on releas
   await expect(
     page.locator('.page-turn-overlay[data-phase="dragging"]'),
   ).toBeVisible();
-  const before = await page
-    .locator(".page-turn-overlay canvas")
-    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  // The initial snapshot can coexist with the page-flip canvas for one frame.
+  // Compare the actual folding surface, never the transient snapshot.
+  const fold = page.locator(".page-turn-overlay canvas.stf__canvas");
+  await expect(fold).toBeVisible();
+  const before = await fold.evaluate((c: HTMLCanvasElement) => c.toDataURL());
   await page.mouse.move(x - box.width * 0.4, y - 40, { steps: 12 });
   await page.evaluate(
     () =>
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
-  expect(
-    await page
-      .locator(".page-turn-overlay canvas")
-      .evaluate((c: HTMLCanvasElement) => c.toDataURL()),
-  ).not.toBe(before);
+  expect(await fold.evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(
+    before,
+  );
   await expect(page.locator(".page-indicator")).toContainText("Page 1");
   await page.mouse.move(x - 2, y, { steps: 8 });
   await page.mouse.up();
