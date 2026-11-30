@@ -53,6 +53,7 @@ import { highlightColors, intersectMarks } from "../lib/annotations";
 import { readerText } from "../lib/reader-i18n";
 import { MarkEditor } from "./ReadingNotes";
 import { SourcePanel } from "./SourceReader";
+import { AnnaDownload } from "./AnnaDownload";
 import { FormatChoice } from "./SourceSettings";
 import { sourceText } from "../lib/source-i18n";
 import { selectedOffsets } from "../lib/selection";
@@ -723,15 +724,17 @@ export default function Reader({
                 jump={jump}
                 onError={setError}
               />
+            ) : book.source === "annas" ? (
+              <AnnaDownload url={content.url} language={state.language} />
             ) : (
               <div className="reader-message unavailable-edition">
                 <BookOpen size={40} weight="thin" />
                 <h2>{r("unreadable")}</h2>
                 <p>{r("unavailableCopy")}</p>
-                {book.sourceUrl && (
+                {content.url && (
                   <button
                     className="button secondary"
-                    onClick={() => setSourceView(book.sourceUrl)}
+                    onClick={() => setSourceView(content.url)}
                   >
                     {r("openSource")}
                   </button>

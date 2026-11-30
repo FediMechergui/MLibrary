@@ -38,12 +38,13 @@ public final class BookDownloadRules {
             return value.length() <= 4096 && "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
                 && "cdn3.booksdl.lc".equals(uri.getHost()) && "/get.php".equals(uri.getRawPath());
         } catch (Exception ignored) { }
-        // Public Anna download domains listed by the provider's availability monitor.
-        // Unknown mirrors stay external; monitor responses never expand this allowlist.
+        // HTTPS hosts in the provider's public get_slow_download_domains and
+        // get_slowest_download_domains (2026-11-30). Never derive hosts from page content.
         if ("annas".equals(source)) try {
             URI uri = new URI(value);
             return value.length() <= 4096 && "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
-                && ("yqrii5.org".equals(uri.getHost()) || "wbsg8v.xyz".equals(uri.getHost()));
+                && ("wbsg8v.xyz".equals(uri.getHost()) || "momot.rs".equals(uri.getHost())
+                    || "b4mcx2ml.net".equals(uri.getHost()) || "asuycdg6.org".equals(uri.getHost()));
         } catch (Exception ignored) { }
         return false;
     }
@@ -65,6 +66,10 @@ public final class BookDownloadRules {
         if (publisher(value).isEmpty()) return "";
         URI uri = URI.create(value);
         if (qdlPage(value)) return "https://www.qdl.qa" + uri.getRawPath();
+        if ("annas".equals(publisher(value))) {
+            java.util.regex.Matcher md5 = java.util.regex.Pattern.compile("^/(?:md5/|slow_download/)([a-f0-9]{32})(?:/|$)").matcher(uri.getRawPath());
+            if (md5.find()) return "https://" + uri.getHost() + "/md5/" + md5.group(1);
+        }
         // Preserve the public Faded Page identifier, never account/download query tokens.
         String query = "fadedpage".equals(publisher(value)) && uri.getRawQuery() != null && uri.getRawQuery().matches("pid=[0-9A-Z]{8}") ? "?" + uri.getRawQuery() : "";
         if ("libgen".equals(publisher(value)) && uri.getRawQuery() != null) {

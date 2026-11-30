@@ -71,15 +71,7 @@ export async function getContent(
   if (!["auto", "text", "epub", "pdf"].includes(format))
     throw new Error("Invalid reader format");
   const book = parseBookId(bookId);
-  if (book.source === "annas") {
-    try {
-      const content = await communityContent("libgen", book.id, format);
-      if (content.type === "remote") return content;
-    } catch {
-      /* The exact file may not be available from this independent provider. */
-    }
-    return annaContent(book.id);
-  }
+  if (book.source === "annas") return annaContent(book.id);
   if (communitySources.includes(book.source))
     return communityContent(book.source, book.id, format);
   if (book.source === "openiti") return openitiContent(book.id, chapter);

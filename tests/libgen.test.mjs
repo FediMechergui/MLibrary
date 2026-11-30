@@ -155,10 +155,10 @@ function fixtureFetch(
   });
   return { hash, calls };
 }
-test("Anna exact-file fallback downloads through LibGen and verifies all bytes before returning a range", async (t) => {
+test("LibGen downloads and verifies all bytes before returning a range", async (t) => {
   const payload = Buffer.from("%PDF-1.7\ntest exact edition\n%%EOF");
   const { hash, calls } = fixtureFetch(t, payload);
-  const content = await getContent(`annas:${hash}`);
+  const content = await getContent(`libgen:${hash}`);
   assert.equal(content.type, "remote");
   assert.equal(content.file.source, "libgen");
   assert.equal(content.file.id, hash);
@@ -186,14 +186,19 @@ test("LibGen rejects a same-size wrong file and an untrusted CDN redirect", asyn
   );
   assert.ok(fixture.calls.every((url) => !url.includes("evil.test")));
 });
-test("Anna retains its browser option if the exact file is unavailable", async (t) => {
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({ error: "not found" }),
-  );
+test("Anna always uses free slow servers without calling LibGen or a paid API", async (t) => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("Unexpected external request");
+  });
   const content = await getContent(`annas:${"f".repeat(32)}`);
   assert.equal(content.type, "source");
   assert.equal(content.available, false);
-  assert.match(content.url, /annas-archive/);
+  assert.equal(
+    content.url,
+    `https://annas-archive.gd/slow_download/${"f".repeat(32)}/0/0`,
+  );
+  assert.equal(content.reason, "slow-download");
+  assert.equal(fetch.mock.callCount(), 0);
 });
 test("LibGen respects rate limits without trying the other mirror", async (t) => {
   let calls = 0;

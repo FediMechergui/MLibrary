@@ -75,10 +75,10 @@ export function annaContent(id) {
   return {
     type: "source",
     available: false,
-    reason: "verification",
-    url: `https://annas-archive.gd/md5/${id}`,
+    reason: "slow-download",
+    url: `https://annas-archive.gd/slow_download/${id}/0/0`,
     message:
-      "Use the provider browser for a free download. Complete any verification and select EPUB or PDF; supported Android downloads import into MLibrary. The member API is not used.",
+      "Download from Anna’s free slow server. Complete the provider’s verification and wait for its queue, then tap its download link. Supported Android downloads import into MLibrary automatically.",
     attribution: "Anna’s Archive · metadata discovery",
   };
 }

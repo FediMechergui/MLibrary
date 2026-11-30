@@ -87,7 +87,7 @@ export function sourceAudit(id) {
     annas: [
       "limited",
       "A public recent-books feed and local metadata preview are searchable. The feed supplies titles and identifiers only; missing authors and languages stay unknown. A new free account signed in successfully, but search still reached DDoS-Guard. The official download API is members-only.",
-      "Opening a record first checks LibGen for an identical file hash and imports a supported EPUB/PDF if available. Otherwise use the provider browser. Full Anna search may still require verification; no paid API is enabled.",
+      "Opening an Anna record always offers free slow servers in the device browser. Complete verification and any queue; supported EPUB/PDF downloads import automatically on Android. A second HTTPS slow server is offered. No LibGen fallback or paid API is used for Anna records.",
     ],
   };
   const [status, finding, solution] = added[id] || findings[id];
@@ -96,9 +96,9 @@ export function sourceAudit(id) {
     finding,
     solution,
     checkedAt:
-      id === "libgen"
+      ["libgen", "annas"].includes(id)
         ? "2026-11-30T13:00:00.000Z"
-        : ["memory", "annas"].includes(id)
+        : id === "memory"
           ? "2026-11-30T12:04:21.222Z"
           : "2026-11-30T09:55:51.744Z",
   };

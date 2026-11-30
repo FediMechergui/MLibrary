@@ -50,7 +50,7 @@ public class QdlBrowserActivity extends AppCompatActivity {
         Button close = button(text("Close", "Fermer", "إغلاق")); close.setOnClickListener(view -> finish());
         Button back = button(text("Back", "Retour", "رجوع")); back.setOnClickListener(view -> goBack());
         Button external = button(text("Open browser", "Navigateur", "المتصفح")); external.setOnClickListener(view -> {
-            String url = BookDownloadRules.publisherPage(browser.getUrl(), publisher) ? browser.getUrl() : pageUrl;
+            String url = BookDownloadRules.publisherPage(browser.getUrl(), publisher) || BookDownloadRules.publisherDownload(browser.getUrl(), publisher) ? browser.getUrl() : pageUrl;
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); }
             catch (Exception error) { status.setText(text("No browser installed.", "Aucun navigateur installé.", "لا يوجد متصفح مثبت.")); }
         });
@@ -60,6 +60,7 @@ public class QdlBrowserActivity extends AppCompatActivity {
         status = new TextView(this); status.setTextColor(Color.rgb(51, 43, 48)); status.setTextSize(13); status.setPadding(dp(14), dp(8), dp(14), dp(8));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setText(text("Choose a book and download its EPUB or PDF to read in MLibrary. Complete any verification yourself. If needed, use Open browser, then Open with / Share to MLibrary.", "Téléchargez l’EPUB ou le PDF d’un livre pour le lire dans MLibrary. Effectuez la vérification si nécessaire. Sinon, utilisez Navigateur, puis Ouvrir avec / Partager vers MLibrary.", "نزّل ملف EPUB أو PDF للقراءة في MLibrary. أكمل التحقق بنفسك عند الحاجة. يمكنك استخدام المتصفح ثم فتح باستخدام أو مشاركة إلى MLibrary.")); root.addView(status);
+        if ("annas".equals(publisher)) status.setText(text("Free slow server: finish verification, wait for the queue, then tap Download. Keep this screen open; the completed book opens in MLibrary automatically.", "Serveur lent gratuit : effectuez la vérification, attendez votre tour, puis touchez Télécharger. Gardez cet écran ouvert ; le livre s’ouvrira automatiquement dans MLibrary.", "خادم بطيء مجاني: أكمل التحقق وانتظر دورك ثم اضغط تنزيل. أبقِ هذه الشاشة مفتوحة؛ سيفتح الكتاب تلقائيًا في MLibrary."));
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); progress.setVisibility(View.GONE); root.addView(progress);
         cancel = button(text("Cancel download", "Annuler le téléchargement", "إلغاء التنزيل")); cancel.setVisibility(View.GONE); cancel.setOnClickListener(view -> cancelDownload()); root.addView(cancel);
         browser = new WebView(this);
@@ -73,7 +74,9 @@ public class QdlBrowserActivity extends AppCompatActivity {
                 if (!request.isForMainFrame()) return false;
                 String url = request.getUrl().toString();
                 if (BookDownloadRules.qdlPdf(url)) { download(url); return true; }
-                return !BookDownloadRules.publisherDownload(url, publisher);
+                if (BookDownloadRules.publisherPage(url, publisher) || BookDownloadRules.publisherDownload(url, publisher)) return false;
+                status.setText(text("This link cannot open in this download screen. Use Open browser, then share the downloaded book to MLibrary.", "Ce lien nécessite le navigateur. Utilisez Navigateur, puis partagez le livre téléchargé vers MLibrary.", "يتطلب هذا الرابط المتصفح. افتحه هناك ثم شارك الكتاب المنزّل إلى MLibrary."));
+                return true;
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (BookDownloadRules.publisherPage(url, publisher) && !BookDownloadRules.qdlPdf(url)) { pageUrl = url; pageTitle = view.getTitle(); }
@@ -101,7 +104,7 @@ public class QdlBrowserActivity extends AppCompatActivity {
                     if (cancelled.get()) throw new IOException("cancelled");
                     if (!BookDownloadRules.publisherDownload(next, publisher)) throw new IOException("redirect");
                     HttpURLConnection request = (HttpURLConnection) new URL(next).openConnection(); connection = request;
-                    request.setInstanceFollowRedirects(false); request.setConnectTimeout(20000); request.setReadTimeout(30000);
+                    request.setInstanceFollowRedirects(false); request.setConnectTimeout(20000); request.setReadTimeout("annas".equals(publisher) ? 120000 : 30000);
                     request.setRequestProperty("User-Agent", agent); request.setRequestProperty("Accept", "application/epub+zip, application/pdf, application/octet-stream");
                     if (new URL(next).getHost().equals(new URL(source).getHost())) request.setRequestProperty("Referer", source);
                     request.setRequestProperty("Accept-Encoding", "identity");

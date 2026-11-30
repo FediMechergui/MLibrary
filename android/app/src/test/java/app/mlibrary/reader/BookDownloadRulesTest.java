@@ -6,6 +6,18 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public class BookDownloadRulesTest {
+    @Test public void annaSlowServersAllowProviderHostsAndKeepOnlyPublicBookAttribution() {
+        String hash = "8336332bf5877e3adbfb60ac70720cd5";
+        for (String host : new String[]{"wbsg8v.xyz", "momot.rs", "b4mcx2ml.net", "asuycdg6.org"}) {
+            assertTrue(BookDownloadRules.publisherDownload("https://" + host + "/download/book.pdf", "annas"));
+            assertFalse(BookDownloadRules.publisherDownload("https://" + host + ".evil.test/download/book.pdf", "annas"));
+            assertFalse(BookDownloadRules.publisherDownload("http://" + host + "/download/book.pdf", "annas"));
+            assertFalse(BookDownloadRules.publisherDownload("https://user:private@" + host + "/book.pdf", "annas"));
+            assertFalse(BookDownloadRules.publisherDownload("https://" + host + "/book.pdf", "libgen"));
+        }
+        assertEquals("https://fr.annas-archive.gl/md5/" + hash, BookDownloadRules.sourcePage("https://fr.annas-archive.gl/slow_download/" + hash + "/0/2?token=temporary"));
+        assertFalse(BookDownloadRules.publisherDownload("https://127.0.0.1/book.pdf", "annas"));
+    }
     @Test public void libgenUsesObservedMirrorsAndRetainsOnlyThePublicHash() {
         String hash = "a422afa97f6e6728f67a2fc566c5e600";
         assertEquals("libgen", BookDownloadRules.publisher("https://libgen.la/file.php?md5=" + hash));

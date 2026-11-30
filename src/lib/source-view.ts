@@ -35,6 +35,24 @@ export function trustedSourceUrl(value: string) {
     return null;
   }
 }
+export function annaSlowLinks(value: string) {
+  const safe = trustedSourceUrl(value);
+  if (!safe) return null;
+  const url = new URL(safe);
+  if (!/^(?:[a-z0-9-]+\.)*annas-archive\.(gd|gl|pk)$/.test(url.hostname))
+    return null;
+  const match = url.pathname.match(
+    /^\/(?:md5\/([a-f0-9]{32})|slow_download\/([a-f0-9]{32})\/\d+\/\d+)\/?$/,
+  );
+  if (!match) return null;
+  const id = match[1] || match[2];
+  // Provider indices 0 and 2 are HTTPS free slow servers. Odd indices use HTTP.
+  return {
+    primary: `${url.origin}/slow_download/${id}/0/0`,
+    alternate: `${url.origin}/slow_download/${id}/0/2`,
+    book: `${url.origin}/md5/${id}`,
+  };
+}
 export async function openNativeSource(url: string, language = "en") {
   const safe = trustedSourceUrl(url);
   if (!safe) throw new Error("Unsupported source address");
@@ -56,7 +74,8 @@ export async function openNativeSource(url: string, language = "en") {
       "annas-archive.gd",
       "annas-archive.gl",
       "annas-archive.pk",
-    ].includes(new URL(safe).hostname)
+    ].includes(new URL(safe).hostname) ||
+    /^(?:[a-z0-9-]+\.)*annas-archive\.(gd|gl|pk)$/.test(new URL(safe).hostname)
   ) {
     const { BookImport } = await import("./book-import");
     await BookImport.openPublisher({ url: safe, language });
