@@ -59,6 +59,11 @@ const findings = {
 };
 export function sourceAudit(id) {
   const added = {
+    memory: [
+      "limited",
+      "Public catalogue search works. A complete 932,712-byte EPUB was downloaded and its container verified on 30 November. The home shelf is a metadata sample; file availability varies by edition.",
+      "Search by title or author, then open a supported EPUB/PDF to import it automatically. Language filtering applies to each upstream result page. If a file is unavailable, use the source page or another edition.",
+    ],
     unglue: [
       "limited",
       "A bounded, growing OPDS snapshot is searchable; it is not the entire advertised catalogue.",
@@ -76,7 +81,7 @@ export function sourceAudit(id) {
     ],
     annas: [
       "limited",
-      "The homepage responded in this audit; the availability monitor reports protected providers. This is not proof that search or book downloads work. The Rust crate requires an interactive browser session.",
+      "A public recent-books feed and local metadata preview are searchable. The feed supplies titles and identifiers only; missing authors and languages stay unknown. A new free account signed in successfully, but search still reached DDoS-Guard. The official download API is members-only.",
       "Use Search & import on Android. Complete verification yourself, choose an available EPUB/PDF download, and MLibrary imports it. If the embedded browser is refused, download in your browser and Share/Open with MLibrary. Web users download then use Import.",
     ],
   };
@@ -85,6 +90,8 @@ export function sourceAudit(id) {
     status,
     finding,
     solution,
-    checkedAt: "2026-11-30T09:55:51.744Z",
+    checkedAt: ["memory", "annas"].includes(id)
+      ? "2026-11-30T12:04:21.222Z"
+      : "2026-11-30T09:55:51.744Z",
   };
 }

@@ -85,6 +85,7 @@ export type ReadingMark = {
   book: Book;
   text: string;
   anchor: ReadingAnchor;
+  fragments?: ReadingFragment[];
   color: HighlightColor;
   note: string;
   tags: string[];
@@ -94,7 +95,8 @@ export type ReadingMark = {
   cardDesign?: QuoteDesign;
   createdAt: number;
 };
-export type ReaderSelection = { text: string; anchor: ReadingAnchor };
+export type ReadingFragment = { text: string; anchor: ReadingAnchor };
+export type ReaderSelection = ReadingFragment & { fragments?: ReadingFragment[] };
 export type Progress = {
   position: number;
   total: number;
@@ -140,6 +142,7 @@ export type ShelfEntry = {
 export type ReaderSettings = {
   theme: "paper" | "sepia" | "night";
   mode: "flip" | "page" | "scroll";
+  layout: "single" | "spread";
   fontSize: number;
   lineHeight: number;
   font: "serif" | "sans";

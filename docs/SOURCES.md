@@ -1,10 +1,12 @@
 # Source research and integration status
 
+**Version 1.8.0 — catalogue discovery:** [Anna’s free-account investigation and linked alternatives](DISCOVERY-1.8.md) adds a 51-record Anna metadata preview and Memory of the World live search with automatic EPUB/PDF import. A complete sample EPUB was verified; the home sample contains 45 records. Anna’s free account signed in, but full search still reached verification and no live Anna download was verified. There are now 16 listed sources. Covers remain selectable through Open Library, with a new **Change cover** action.
+
 **Version 1.7.0 — 30 November 2026:** [All 15 sources were rechecked](SOURCE-AUDIT-1.7.md). Gutenberg is currently under maintenance; OAPEN now challenges sampled metadata and files. The update adds request coalescing, pacing/cooldowns, isolated conditional metadata refreshes, explicit browser recovery and Open Library edition-cover choices. Earlier successful observations below are historical.
 
 **Version 1.6.0 — candidate integrations:** [Unglue.it, Faded Page, Global Grey, Anna’s Archive and Open SLUM](CANDIDATES-1.6.md) are connected. The first three add 11,157 indexed editions with automatic reader download/import; Anna’s uses an on-device browser-assisted route, and Open SLUM supplies status information. Coverage and remaining provider limitations are documented separately from the [original scouting](FMHY-SCOUT.md).
 
-The [Rust client follow-up](FMHY-SCOUT.md#follow-up-the-user-supplied-rust-client) identifies an additional Anna's Archive route: a personal browser-verified session for live searches. The published 0.3.0 source was inspected and checksum-verified; anonymous endpoint checks still returned a challenge. Interactive and authenticated access remain unverified.
+The [Rust client follow-up](FMHY-SCOUT.md#follow-up-the-user-supplied-rust-client) identifies an additional Anna's Archive route: a personal browser-verified session for live searches. The published 0.3.0 source was inspected and checksum-verified; anonymous endpoint checks still returned a challenge. Version 1.8 verified free-account sign-in; interactive search and downloads remain unverified.
 
 **Version 1.5.0:** OpenITI adds 7,098 primary Arabic editions from its official CC BY-NC-SA corpus, with pinned source files, attribution and multi-section offline reading. Gallica now includes 710 complete French OCR texts from the official BnF–OBVIL i/u/x/y/z archives. See the [current eleven-source audit](SOURCE-AUDIT-1.5.md) for working routes, representative failures and recovery options; historical research below records earlier observations.
 

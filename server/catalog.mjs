@@ -1,4 +1,5 @@
 import { searchCommunity } from "./community.mjs";
+import { searchAnna } from "./annas.mjs";
 import {
   communitySources,
   rights as communityRights,
@@ -13,6 +14,7 @@ import { upstreamFetch } from "./upstream.mjs";
 export const LANGUAGES = ["en", "fr", "ar"];
 export const SOURCES = [
   ...communitySources,
+  "annas",
   "openiti",
   "gutenberg",
   "wikisource",
@@ -30,11 +32,12 @@ export const sourceDirectory = [
       unglue: "Unglue.it",
       fadedpage: "Faded Page",
       globalgrey: "Global Grey",
+      memory: "Memory of the World",
     }[id],
     languages:
       id === "globalgrey"
         ? ["en"]
-        : ["en", "fr", ...(id === "unglue" ? ["ar"] : [])],
+        : ["en", "fr", ...(["unglue", "memory"].includes(id) ? ["ar"] : [])],
     url: origins[id],
     kind: "integrated",
     description: {
@@ -44,6 +47,8 @@ export const sourceDirectory = [
         "Canadian public-domain editions in English and French, downloaded directly into your reader.",
       globalgrey:
         "Curated classic editions for personal reading, with the original publisher credits.",
+      memory:
+        "Search public catalogue metadata and import advertised EPUB/PDF editions. Availability varies by file.",
     }[id],
     rights: communityRights[id],
   })),
@@ -52,9 +57,9 @@ export const sourceDirectory = [
     name: "Anna’s Archive",
     languages: ["en", "fr", "ar"],
     url: "https://annas-archive.gd",
-    kind: "directory",
+    kind: "discovery",
     description:
-      "Search in the on-device browser, complete provider verification, then download an available EPUB or PDF into your reader.",
+      "A small local metadata preview, with full-catalogue search and free downloads in the on-device browser. No paid API is used.",
     rights:
       "Availability and permissions vary by edition. Provider verification and account requirements apply.",
   },
@@ -440,6 +445,7 @@ export async function searchCatalog(options) {
                       archive,
                       gallica: searchGallica,
                       openiti: searchOpenITI,
+                      annas: searchAnna,
                     }[source](options),
           },
         ],

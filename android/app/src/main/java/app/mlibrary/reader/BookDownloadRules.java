@@ -18,6 +18,7 @@ public final class BookDownloadRules {
             if (host.equals("unglue.it") || host.equals("files.unglue.it")) return "unglue";
             if (host.equals("www.fadedpage.com")) return "fadedpage";
             if (host.equals("www.globalgreyebooks.com")) return "globalgrey";
+            if (host.equals("library.memoryoftheworld.org")) return "memory";
             // DOAB records can lead to an OAPEN-hosted public edition.
             if (host.equals("library.oapen.org") || host.equals("directory.doabooks.org")) return "openaccess";
             for (String domain : new String[]{"annas-archive.gd", "annas-archive.gl", "annas-archive.pk"})
@@ -60,7 +61,8 @@ public final class BookDownloadRules {
         if (qdlPage(value)) return "https://www.qdl.qa" + uri.getRawPath();
         // Preserve the public Faded Page identifier, never account/download query tokens.
         String query = "fadedpage".equals(publisher(value)) && uri.getRawQuery() != null && uri.getRawQuery().matches("pid=[0-9A-Z]{8}") ? "?" + uri.getRawQuery() : "";
-        return "https://" + uri.getHost() + uri.getRawPath() + query;
+        String fragment = "memory".equals(publisher(value)) && uri.getRawFragment() != null && uri.getRawFragment().matches("/book/[a-f0-9-]{36}") ? "#" + uri.getRawFragment() : "";
+        return "https://" + uri.getHost() + uri.getRawPath() + query + fragment;
     }
     public static String name(String value, String mime) throws IOException {
         String clean = (value == null ? "" : value).replace('\\', '/');

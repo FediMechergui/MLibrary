@@ -67,9 +67,14 @@ import { studioText } from "./lib/studio-i18n";
 import { openNativeSource } from "./lib/source-view";
 import { useLibrarySync } from "./lib/use-library-sync";
 import { LibraryBackup } from "./components/LibraryBackup";
+import { DiscoveryPreview } from "./components/DiscoveryPreview";
+import { AnnaLibrary } from "./components/CommunitySources";
+import { readingViewsText } from "./lib/reading-views-i18n";
 const Reader = lazy(() => import("./components/Reader"));
 type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
 const sourceNames: Record<string, string> = {
+  annas: "Anna’s Archive",
+  memory: "Memory of the World",
   openiti: "OpenITI · KITAB",
   unglue: "Unglue.it",
   fadedpage: "Faded Page",
@@ -432,7 +437,7 @@ export default function App() {
           aria-label={book.title}
         >
           <BookCover book={book} />
-          <span className="book-language">
+          <span className="book-language" hidden={book.language === "und"}>
             {languageNames[book.language] || book.language}
           </span>
         </button>
@@ -810,6 +815,26 @@ export default function App() {
                       </button>
                     </>
                   )}
+                </section>
+              )}
+              {isBrowse && (
+                <DiscoveryPreview
+                  language={state.language}
+                  sources={state.sources}
+                  renderCard={renderCard}
+                  onBrowse={(provider) =>
+                    changeFilter(() => setSource(provider))
+                  }
+                />
+              )}
+              {source === "annas" && !isBrowse && (
+                <section className="anna-search-panel">
+                  <p>{readingViewsText(state.language).annaHint}</p>
+                  <AnnaLibrary
+                    language={state.language}
+                    initialQuery={query}
+                    key={search}
+                  />
                 </section>
               )}
               <section id="catalogue" className="catalogue-section">
@@ -1287,6 +1312,23 @@ export default function App() {
                 {detail.description || t("noDescription")}
               </p>
               <div className="detail-buttons">
+                {editingDetails !== detail.id && (
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setEditingDetails(detail.id);
+                      requestAnimationFrame(() =>
+                        requestAnimationFrame(() =>
+                          document
+                            .querySelector(".book-detail .cover-picker")
+                            ?.scrollIntoView({ block: "center" }),
+                        ),
+                      );
+                    }}
+                  >
+                    {readingViewsText(state.language).covers}
+                  </button>
+                )}
                 <button
                   className="button primary"
                   onClick={() => openBook(detail)}

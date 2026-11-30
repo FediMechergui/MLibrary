@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import type { Book, Language } from "../types";
 import { API, importCommunityBook } from "../lib/api";
 import { openNativeSource } from "../lib/source-view";
+import { readingViewsText } from "../lib/reading-views-i18n";
 
 const copy = {
   en: {
@@ -73,6 +74,8 @@ export function CommunityImport({
     fadedpage: "https://www.fadedpage.com/showbook.php?pid=20140519",
     globalgrey:
       "https://www.globalgreyebooks.com/book-page/on-liberty-ebook.html",
+    memory:
+      "https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152",
   };
   return (
     <form
@@ -177,6 +180,21 @@ export function AnnaLibrary({
         </select>
       </label>
       <button className="button primary">{t.search}</button>
+      <button
+        className="button secondary"
+        type="button"
+        onClick={() => {
+          const url = `https://${domain}/account`;
+          if (native)
+            void openNativeSource(url, language).catch(() =>
+              setError(t.opening),
+            );
+          else window.open(url, "_blank", "noopener,noreferrer");
+        }}
+      >
+        {readingViewsText(language).connect}
+      </button>
+      <p className="source-hint">{readingViewsText(language).account}</p>
       <details>
         <summary>{t.monitor}</summary>
         <p>{t.note}</p>

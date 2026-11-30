@@ -1,4 +1,5 @@
 import type { HighlightColor, ReadingMark } from "../types";
+import { passagePages } from "./reader-collection";
 
 export const highlightColors: Record<HighlightColor, string> = {
   honey: "#f3d582",
@@ -44,7 +45,7 @@ export function intersectMarks(
   }));
 }
 export const locationLabel = (mark: ReadingMark) =>
-  mark.anchor.chapter || `Page ${mark.anchor.page + 1}`;
+  mark.fragments?.length ? `Pages ${passagePages(mark)}` : mark.anchor.chapter || `Page ${mark.anchor.page + 1}`;
 
 export async function quoteImage(mark: ReadingMark, part = 0): Promise<Blob> {
   const { renderQuote } = await import("./quote-design");

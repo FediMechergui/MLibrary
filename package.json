@@ -1,7 +1,7 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.8.0",
   "type": "module",
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
@@ -18,7 +18,9 @@
     "catalog:seed": "node scripts/bulk-seed.mjs",
     "deploy": "netlify deploy --build --prod",
     "catalog:openaccess": "node scripts/seed-openaccess.mjs",
-    "catalog:community": "node scripts/seed-community.mjs"
+    "catalog:community": "node scripts/seed-community.mjs",
+    "catalog:discovery": "node scripts/seed-discovery.mjs",
+    "catalog:anna": "node scripts/import-anna-metadata.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

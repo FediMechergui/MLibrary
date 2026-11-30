@@ -3,6 +3,222 @@
 .pdf-reader {
   position: relative;
 }
+.discovery-preview {
+  padding: 24px 0;
+  border-top: 1px solid var(--line);
+}
+.discovery-preview .section-heading h2 {
+  font-size: clamp(23px, 4vw, 32px);
+}
+.discovery-preview .section-heading p {
+  max-width: 660px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.discovery-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 170px;
+  gap: 22px;
+  overflow-x: auto;
+  padding: 8px 2px 18px;
+  scroll-snap-type: x proximity;
+}
+.discovery-rail > * {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.anna-connect {
+  margin-top: 12px;
+}
+.anna-connect summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.anna-search-panel {
+  max-width: 840px;
+  margin-block: 20px;
+}
+@media (max-width: 600px) {
+  .discovery-rail {
+    grid-auto-columns: 142px;
+    gap: 16px;
+  }
+  .discovery-preview .section-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+.text-reader.layout-spread {
+  width: min(100%, 1280px);
+  max-width: 1280px;
+}
+.text-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  min-height: 100%;
+}
+.text-spread .text-page + .text-page {
+  border-inline-start: 1px solid var(--reader-line);
+  padding-inline-start: 16px;
+  margin-inline-start: -16px;
+}
+.text-reader > div:has(> .text-page) {
+  min-height: 100%;
+}
+.pdf-spread {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  justify-content: center;
+}
+.pdf-reader-shell {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pdf-reader-shell .pdf-reader {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  touch-action: pan-x pan-y;
+}
+.pdf-zoom-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--reader-line);
+  background: var(--reader-bg);
+}
+.pdf-zoom-toolbar .icon-button,
+.pdf-zoom-toolbar .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.pdf-zoom-toolbar .button {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.pdf-zoom-toolbar output {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-reader.is-zoomed > .pdf-single,
+.pdf-reader.is-zoomed > .pdf-spread {
+  width: max-content;
+  min-width: 100%;
+}
+.pdf-reader .pdf-sheet {
+  max-width: none;
+  flex-shrink: 0;
+}
+.pdf-reader .pdf-page canvas {
+  max-width: none;
+}
+@media (max-width: 600px) {
+  .pdf-fit-label {
+    display: none;
+  }
+}
+.pdf-single {
+  width: 100%;
+}
+.pdf-sheet {
+  position: relative;
+  margin: 0 auto 28px;
+  width: fit-content;
+  max-width: 100%;
+}
+.pdf-sheet .pdf-page {
+  margin: 0 auto;
+}
+.pdf-sheet .scan-page-button {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 3;
+  opacity: 0.85;
+  font-size: 11px;
+  min-height: 36px;
+  padding: 7px 10px;
+}
+.pdf-page-number {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  padding: 8px;
+  opacity: 0.65;
+}
+.pdf-reader:not(.mode-scroll) .pdf-sheet {
+  margin-bottom: 0;
+}
+.pdf-reader.mode-scroll .pdf-sheet {
+  border-bottom: 1px solid var(--reader-line);
+  padding-bottom: 16px;
+}
+.passage-tray {
+  position: absolute;
+  z-index: 5;
+  inset-inline: 20px;
+  bottom: 76px;
+  margin-inline: auto;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--reader-line);
+  border-radius: 12px;
+  background: var(--reader-bg);
+  box-shadow: 0 3px 18px #0001;
+}
+.passage-tray strong {
+  font-size: 13px;
+}
+.passage-tray p {
+  font-size: 12px;
+  margin: 4px 0 0;
+  line-height: 1.4;
+  opacity: 0.7;
+}
+.passage-tray .button {
+  flex-shrink: 0;
+  padding: 10px 14px;
+}
+.reader-focused .passage-tray {
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+.mark-editor .editor-actions {
+  flex-wrap: wrap;
+}
+.mark-editor .editor-actions .button {
+  min-height: 44px;
+}
+@media (max-width: 600px) {
+  .passage-tray {
+    inset-inline: 8px;
+    gap: 6px;
+    padding: 10px;
+  }
+  .passage-tray p {
+    display: none;
+  }
+  .passage-tray .button {
+    font-size: 12px;
+    padding: 9px;
+  }
+}
 .page-curl-edge {
   position: absolute;
   top: 0;

@@ -25,6 +25,12 @@ import { readerText } from "../lib/reader-i18n";
 import { studioText } from "../lib/studio-i18n";
 import { QuoteStudio, QuotePreview } from "./QuoteStudio";
 import { quotePalettes } from "../lib/quote-design";
+import {
+  MAX_QUOTE_LENGTH,
+  passagePages,
+  fragmentsOf,
+} from "../lib/reader-collection";
+import { readingViewsText } from "../lib/reading-views-i18n";
 
 type StateProps = {
   state: AppState;
@@ -39,13 +45,18 @@ export function MarkEditor({
   update,
   notify,
   onClose,
+  onContinue,
+  onSaved,
 }: StateProps & {
   book: Book;
   selection: ReaderSelection;
   existing?: ReadingMark;
   onClose: () => void;
+  onContinue?: (selection: ReaderSelection) => void;
+  onSaved?: () => void;
 }) {
   const r = readerText(state.language);
+  const v = readingViewsText(state.language);
   const editor = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -59,8 +70,8 @@ export function MarkEditor({
     existing?.color || state.settings.highlightColor,
   );
   const save = (quoted: boolean) => {
-    if (!text.trim() || text.length > 5000) {
-      notify(r("quoteTooLong"));
+    if (!text.trim() || text.length > MAX_QUOTE_LENGTH) {
+      notify(v.limit);
       return;
     }
     const mark: ReadingMark = {
@@ -68,6 +79,7 @@ export function MarkEditor({
       book,
       text,
       anchor: selection.anchor,
+      fragments: selection.fragments,
       color,
       note: note.trim(),
       tags: normalizeTags(tags),
@@ -84,6 +96,7 @@ export function MarkEditor({
     }));
     window.getSelection()?.removeAllRanges();
     notify(r(quoted ? "quoteSaved" : "highlightSaved"));
+    onSaved?.();
     onClose();
   };
   return (
@@ -92,6 +105,7 @@ export function MarkEditor({
       ref={editor}
       tabIndex={-1}
       role="dialog"
+      data-reader-overlay
       aria-label={r("highlights")}
       dir={state.language === "ar" ? "rtl" : "ltr"}
       onKeyDown={(e) => {
@@ -138,13 +152,14 @@ export function MarkEditor({
         <span>{book.authors.join(" · ")}</span>
       </p>
       {selection.anchor.ocr && <p>{studioText(state.language)("ocrReview")}</p>}
-      {selection.anchor.type === "source" || selection.anchor.ocr ? (
+      {(selection.anchor.type === "source" || selection.anchor.ocr) &&
+      !selection.fragments?.length ? (
         <label>
           {r("quoteText")}
           <textarea
             aria-label={r("quoteText")}
             autoFocus
-            maxLength={5000}
+            maxLength={MAX_QUOTE_LENGTH}
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={4}
@@ -153,6 +168,12 @@ export function MarkEditor({
         </label>
       ) : (
         <blockquote dir="auto">{text}</blockquote>
+      )}
+      {selection.fragments && (
+        <p className="source-hint">
+          {v.collected}: {selection.fragments.length} · {v.pages}{" "}
+          {passagePages(selection)}
+        </p>
       )}
       <div className="highlight-colors" role="group" aria-label={r("color")}>
         {(Object.keys(highlightColors) as HighlightColor[]).map((c) => (
@@ -187,6 +208,23 @@ export function MarkEditor({
         />
       </label>
       <div className="editor-actions">
+        {onContinue && !existing && selection.anchor.type !== "source" && (
+          <button
+            className="button secondary"
+            onClick={() =>
+              onContinue({
+                ...selection,
+                text,
+                ...(selection.fragments
+                  ? { fragments: fragmentsOf(selection) }
+                  : {}),
+              })
+            }
+          >
+            <Plus size={17} />
+            {v.collect}
+          </button>
+        )}
         {selection.anchor.type !== "source" && (
           <button className="button secondary" onClick={() => save(false)}>
             {r(existing ? "saveChanges" : "saveHighlight")}

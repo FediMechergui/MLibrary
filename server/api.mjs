@@ -26,6 +26,7 @@ import { getReaderFileChunk } from "./reading.mjs";
 import { diagnose } from "./source-policy.mjs";
 import { sourceAudit } from "./source-audit.mjs";
 import { coverOptions, coverOptionsInput } from "./covers.mjs";
+import { discoveryPreview } from "./annas.mjs";
 import {
   standardBook,
   standardFileChunk,
@@ -56,6 +57,10 @@ export default async function handler(request) {
   const url = new URL(request.url),
     path = url.pathname.replace(/^\/(?:api|\.netlify\/functions\/api)/, "");
   try {
+    if (path === "/discovery-preview")
+      return Response.json(discoveryPreview(), {
+        headers: { ...headers, "Cache-Control": "public, max-age=900" },
+      });
     if (path === "/covers") {
       const data = await coverOptions(coverOptionsInput(url.searchParams));
       return Response.json(data, {
@@ -72,7 +77,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.7.0", time: new Date().toISOString() },
+        { status: "ok", version: "1.8.0", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")

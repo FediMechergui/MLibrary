@@ -16,6 +16,7 @@ export const defaults: AppState = {
   settings: {
     theme: "paper",
     mode: "flip",
+    layout: "single",
     fontSize: 20,
     lineHeight: 1.8,
     font: "serif",

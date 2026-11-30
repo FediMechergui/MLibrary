@@ -76,7 +76,7 @@ export async function upstreamFetch(
           ? AbortSignal.any([options.signal, timeout])
           : timeout,
         headers: {
-          "User-Agent": `MLibrary/1.7 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
+          "User-Agent": `MLibrary/1.8 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
           ...options.headers,
         },
       });

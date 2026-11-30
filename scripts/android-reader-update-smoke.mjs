@@ -136,9 +136,9 @@ try {
     "Android system bars hidden",
   );
   console.log("PASS native system bars hidden");
-  await screenshot("v1-7-android-fullscreen");
+  await screenshot("v1-8-android-fullscreen");
   await writeFile(
-    "artifacts/v1-7-android-device-fullscreen.png",
+    "artifacts/v1-8-android-device-fullscreen.png",
     execFileSync(adb, ["-s", serial, "exec-out", "screencap", "-p"]),
   );
   await click("Exit fullscreen");
@@ -185,15 +185,52 @@ try {
   console.log("Fold canvas", foldPixels);
   assert.ok(foldPixels.ink > 100, "fold canvas contains book text pixels");
   await writeFile(
-    "artifacts/v1-7-android-device-fold.png",
+    "artifacts/v1-8-android-device-fold.png",
     execFileSync(adb, ["-s", serial, "exec-out", "screencap", "-p"]),
   );
-  await screenshot("v1-7-android-fold");
+  await screenshot("v1-8-android-fold");
   await swipe;
   await until(
     "!document.querySelector('.page-turn-overlay') && document.querySelector('.page-indicator').textContent.includes('Page 2')",
     "fold commits only on release",
   );
+  await click("Reading settings");
+  await click("Pages");
+  await click("Two pages");
+  await evaluate(
+    "document.querySelector('.reader-panel .panel-heading button').click()",
+  );
+  await until(
+    "document.querySelectorAll('.text-reader .text-page').length===1",
+    "two-page preference adapts to phone width",
+  );
+  const selectPassage = async () => {
+    await evaluate(
+      `(()=>{const el=document.querySelector('.text-page [data-reading-text]');const node=document.createTreeWalker(el,NodeFilter.SHOW_TEXT).nextNode();const range=document.createRange();range.setStart(node,0);range.setEnd(node,24);getSelection().removeAllRanges();getSelection().addRange(range);document.dispatchEvent(new Event('selectionchange'));})()`,
+    );
+    await until(
+      "document.querySelector('.mark-editor')",
+      "native text selection editor",
+    );
+  };
+  await selectPassage();
+  await click("Add passage & continue");
+  await click("Next page");
+  await selectPassage();
+  await click("Save quote");
+  await until(
+    "document.querySelector('.text-page mark')",
+    "native collected passage painted",
+  );
+  const collected = await evaluate(
+    "Object.values(JSON.parse(localStorage.getItem('mlibrary:v1')).marks).find(m=>m.book.title==='Immersive folding test' && m.fragments?.length===2)",
+  );
+  assert.ok(collected, "native quote has two passage anchors");
+  assert.notEqual(
+    collected.fragments[0].anchor.page,
+    collected.fragments[1].anchor.page,
+  );
+  await screenshot("v1-8-android-collected-quote");
   await click("Back to library");
   await importFile(
     "Native chapter fixture.epub",
@@ -208,11 +245,41 @@ try {
     "document.querySelector('.chapter-row [aria-pressed=true]')",
     "native chapter bookmark saved",
   );
-  await screenshot("v1-7-android-chapters");
+  await screenshot("v1-8-android-chapters");
   assert.equal(
     await evaluate("document.documentElement.scrollWidth<=innerWidth"),
     true,
     "mobile has no horizontal overflow",
+  );
+  await click("Close");
+  await click("Back to library");
+  await importFile(
+    "Native zoom fixture.pdf",
+    await readFile("tests/fixtures/reader.pdf"),
+  );
+  await until(
+    "document.querySelector('.pdf-page canvas')",
+    "native PDF canvas",
+  );
+  const fitted = await evaluate(
+    "document.querySelector('.pdf-page canvas').getBoundingClientRect().width",
+  );
+  await click("Zoom in");
+  await click("Zoom in");
+  await until(
+    `document.querySelector('.pdf-page canvas').getBoundingClientRect().width > ${fitted * 1.45}`,
+    "native PDF rerendered at 150%",
+  );
+  assert.equal(
+    await evaluate("document.documentElement.scrollWidth<=innerWidth"),
+    true,
+    "zoom stays inside reader viewport",
+  );
+  await screenshot("v1-8-android-pdf-zoom");
+  await click("Fit to view");
+  await until(
+    "document.querySelector('.pdf-zoom-toolbar output').textContent==='100%'",
+    "native fit reset",
   );
   console.log("PASS Android reader update smoke");
 } finally {

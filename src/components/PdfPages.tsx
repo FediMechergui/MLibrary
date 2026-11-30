@@ -1,0 +1,732 @@
+import { useEffect, useRef, useState } from "react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import { Scan, Plus, Minus, ArrowsInSimple } from "@phosphor-icons/react";
+import type {
+  Bookmark,
+  Language,
+  Progress,
+  ReaderChapter,
+  ReaderSelection,
+  ReaderSettings,
+  ReadingAnchor,
+  ReadingMark,
+} from "../types";
+import { paintTextMarks } from "../lib/selection";
+import { combinePassages, MAX_QUOTE_LENGTH } from "../lib/reader-collection";
+import {
+  capturePage,
+  installPageGestures,
+  previewStage,
+  turnPage,
+  waitForPage,
+} from "../lib/page-curl";
+import { studioText } from "../lib/studio-i18n";
+import { ScanQuote } from "./ScanQuote";
+import { readingViewsText } from "../lib/reading-views-i18n";
+
+type Props = {
+  pdf: PDFDocumentProxy;
+  settings: ReaderSettings;
+  language: Language;
+  direction: "ltr" | "rtl";
+  initial?: Progress;
+  jump: Bookmark | null;
+  marks: ReadingMark[];
+  chapters: ReaderChapter[];
+  navigation: React.RefObject<{ next: () => void; prev: () => void } | null>;
+  onProgress: (p: Progress) => void;
+  onSelect: (p: ReaderSelection) => void;
+  onEdit: (p: ReadingMark) => void;
+  onError: (message: string) => void;
+};
+
+function PageSurface({
+  pdf,
+  page,
+  width,
+  height,
+  fit,
+  zoom,
+  scrollRoot,
+  marks,
+  onEdit,
+  onReady,
+  onScan,
+  onError,
+  language,
+}: {
+  pdf: PDFDocumentProxy;
+  page: number;
+  width: number;
+  height: number;
+  fit: boolean;
+  zoom: number;
+  scrollRoot: React.RefObject<HTMLDivElement | null>;
+  marks: ReadingMark[];
+  language: Language;
+  onEdit: Props["onEdit"];
+  onReady: (page: number) => void;
+  onError: Props["onError"];
+  onScan: (page: number, canvas: HTMLCanvasElement) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
+    text = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(fit),
+    [ready, setReady] = useState(false);
+  const [size, setSize] = useState({
+    width,
+    height: Math.min(fit ? height : Infinity, width * 1.414),
+    scale: 1,
+  });
+  const latest = useRef({ onReady, onError });
+  latest.current = { onReady, onError };
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { root: scrollRoot.current, rootMargin: "100% 0px" },
+    );
+    if (box.current) observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [scrollRoot]);
+  useEffect(() => {
+    if (!visible) {
+      setReady(false);
+      return;
+    }
+    let active = true,
+      render: { cancel: () => void } | undefined,
+      layer: { cancel: () => void } | undefined;
+    setReady(false);
+    void (async () => {
+      try {
+        const source = await pdf.getPage(page + 1),
+          base = source.getViewport({ scale: 1 });
+        const viewport = source.getViewport({
+          scale:
+            zoom *
+            Math.min(
+              2,
+              width / base.width,
+              fit ? height / base.height : Infinity,
+            ),
+        });
+        if (!active || !canvas.current || !text.current) return;
+        setSize({
+          width: viewport.width,
+          height: viewport.height,
+          scale: viewport.scale,
+        });
+        // Bound bitmap memory while retaining the full-resolution text layer.
+        const ratio = Math.min(
+            devicePixelRatio || 1,
+            2,
+            Math.sqrt(16000000 / (viewport.width * viewport.height)),
+          ),
+          image = canvas.current;
+        image.width = Math.ceil(viewport.width * ratio);
+        image.height = Math.ceil(viewport.height * ratio);
+        image.style.width = `${viewport.width}px`;
+        image.style.height = `${viewport.height}px`;
+        render = source.render({
+          canvas: image,
+          viewport,
+          transform: [ratio, 0, 0, ratio, 0, 0],
+        });
+        await (render as ReturnType<typeof source.render>).promise;
+        if (!active || !text.current) return;
+        const { TextLayer } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+        const content = await source.getTextContent();
+        if (!active) return;
+        text.current.replaceChildren();
+        const task = new TextLayer({
+          textContentSource: content,
+          container: text.current,
+          viewport,
+        });
+        layer = task;
+        await task.render();
+        if (active) {
+          setReady(true);
+          latest.current.onReady(page);
+        }
+      } catch (error) {
+        if (
+          active &&
+          !(
+            error instanceof Error &&
+            error.name === "RenderingCancelledException"
+          )
+        )
+          latest.current.onError(
+            error instanceof Error
+              ? error.message
+              : "Could not display the PDF page.",
+          );
+      }
+    })();
+    return () => {
+      active = false;
+      render?.cancel();
+      layer?.cancel();
+    };
+  }, [pdf, page, width, height, fit, visible, zoom]);
+  useEffect(() => {
+    if (ready && text.current)
+      paintTextMarks(
+        text.current,
+        marks.filter(
+          (m) =>
+            m.anchor.type === "pdf" && m.anchor.page === page && !m.anchor.ocr,
+        ),
+      );
+  }, [marks, ready, page]);
+  return (
+    <section
+      className="pdf-sheet"
+      data-pdf-page={page}
+      ref={box}
+      style={{ minHeight: size.height }}
+    >
+      <div
+        className="pdf-page"
+        style={
+          {
+            width: size.width,
+            height: size.height,
+            "--total-scale-factor": size.scale,
+          } as React.CSSProperties
+        }
+      >
+        {visible && (
+          <>
+            <canvas ref={canvas} aria-label={`PDF page ${page + 1}`} />
+            <div
+              ref={text}
+              className="textLayer"
+              data-reading-text
+              data-offset="0"
+              data-pdf-text-page={page}
+              onClick={(event) => {
+                const id = (event.target as HTMLElement).closest<HTMLElement>(
+                  "[data-mark]",
+                )?.dataset.mark;
+                const mark = marks.find((m) => m.id === id);
+                if (mark && !window.getSelection()?.toString()) onEdit(mark);
+              }}
+            />
+          </>
+        )}
+      </div>
+      {ready && (
+        <button
+          className="button secondary scan-page-button"
+          aria-label={studioText(language)("scan")}
+          aria-describedby={`pdf-page-number-${page}`}
+          onClick={() => canvas.current && onScan(page, canvas.current)}
+        >
+          <Scan size={18} />
+          {studioText(language)("scan")} · {page + 1}
+        </button>
+      )}
+      <small className="pdf-page-number" id={`pdf-page-number-${page}`}>
+        {page + 1}
+      </small>
+    </section>
+  );
+}
+
+export function PdfPages(props: Props) {
+  const {
+    pdf,
+    settings,
+    initial,
+    jump,
+    navigation,
+    onProgress,
+    onSelect,
+    onEdit,
+    marks,
+    language,
+    direction,
+    chapters,
+    onError,
+  } = props;
+  const root = useRef<HTMLDivElement>(null),
+    rendered = useRef(new Set<number>());
+  const [index, setIndex] = useState(
+    Math.max(0, Math.min(pdf.numPages - 1, initial?.position || 0)),
+  );
+  const [size, setSize] = useState({ width: 700, height: 700 });
+  const [zoom, setZoom] = useState(1),
+    [pinching, setPinching] = useState(false);
+  const zoomRef = useRef(zoom),
+    contentRoot = useRef<HTMLDivElement>(null);
+  zoomRef.current = zoom;
+  const zoomCopy = readingViewsText(language);
+  const suppressSelection = useRef(0);
+  const zoomAnchor = useRef<{
+    page: number;
+    x: number;
+    y: number;
+    clientX: number;
+    clientY: number;
+  } | null>(null);
+  const changeZoom = (value: number, point?: { x: number; y: number }) => {
+    const next = Math.round(Math.max(0.5, Math.min(3, value)) * 100) / 100;
+    const viewport = root.current;
+    if (!viewport || next === zoomRef.current) return;
+    const bounds = viewport.getBoundingClientRect();
+    const clientX = point?.x ?? bounds.x + bounds.width / 2;
+    const clientY = point?.y ?? bounds.y + bounds.height / 2;
+    const sheets = [
+      ...viewport.querySelectorAll<HTMLElement>("[data-pdf-page]"),
+    ];
+    const sheet =
+      sheets.find((el) => {
+        const b = el.getBoundingClientRect();
+        return (
+          clientY >= b.top &&
+          clientY <= b.bottom &&
+          clientX >= b.left &&
+          clientX <= b.right
+        );
+      }) ||
+      viewport.querySelector<HTMLElement>(`[data-pdf-page="${index}"]`) ||
+      sheets[0];
+    if (sheet) {
+      const b = sheet.getBoundingClientRect();
+      zoomAnchor.current = {
+        page: Number(sheet.dataset.pdfPage),
+        x: Math.max(0, Math.min(1, (clientX - b.x) / b.width)),
+        y: Math.max(0, Math.min(1, (clientY - b.y) / b.height)),
+        clientX: clientX - bounds.x,
+        clientY: clientY - bounds.y,
+      };
+    }
+    getSelection()?.removeAllRanges();
+    suppressSelection.current = Math.max(
+      suppressSelection.current,
+      Date.now() + 100,
+    );
+    setZoom(next);
+  };
+  const zoomAction = useRef(changeZoom);
+  zoomAction.current = changeZoom;
+  const pageReady = (page: number) => {
+    rendered.current.add(page);
+    const anchor = zoomAnchor.current,
+      viewport = root.current;
+    if (!anchor || anchor.page !== page || !viewport) return;
+    zoomAnchor.current = null;
+    requestAnimationFrame(() => {
+      const sheet = viewport.querySelector<HTMLElement>(
+        `[data-pdf-page="${page}"]`,
+      );
+      if (!sheet) return;
+      const b = sheet.getBoundingClientRect(),
+        r = viewport.getBoundingClientRect();
+      viewport.scrollLeft += b.x + anchor.x * b.width - r.x - anchor.clientX;
+      viewport.scrollTop += b.y + anchor.y * b.height - r.y - anchor.clientY;
+    });
+  };
+  useEffect(() => {
+    const viewport = root.current;
+    if (!viewport) return;
+    let gesture: {
+      distance: number;
+      zoom: number;
+      target: number;
+      point: { x: number; y: number };
+    } | null = null;
+    const distance = (touches: TouchList) =>
+      Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY,
+      );
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 2) return;
+      event.preventDefault();
+      const point = {
+        x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
+        y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
+      };
+      gesture = {
+        distance: distance(event.touches),
+        zoom: zoomRef.current,
+        target: zoomRef.current,
+        point,
+      };
+      getSelection()?.removeAllRanges();
+      suppressSelection.current = Infinity;
+      setPinching(true);
+      if (contentRoot.current) {
+        const b = contentRoot.current.getBoundingClientRect();
+        contentRoot.current.style.transformOrigin = `${point.x - b.x}px ${point.y - b.y}px`;
+      }
+    };
+    const move = (event: TouchEvent) => {
+      if (!gesture || event.touches.length !== 2) return;
+      event.preventDefault();
+      gesture.target = Math.max(
+        0.5,
+        Math.min(
+          3,
+          (gesture.zoom * distance(event.touches)) /
+            Math.max(1, gesture.distance),
+        ),
+      );
+      if (contentRoot.current)
+        contentRoot.current.style.transform = `scale(${gesture.target / gesture.zoom})`;
+    };
+    const finish = (event: TouchEvent) => {
+      if (!gesture || event.touches.length >= 2) return;
+      if (contentRoot.current) contentRoot.current.style.transform = "";
+      const value = gesture;
+      gesture = null;
+      suppressSelection.current = Date.now() + 600;
+      setPinching(false);
+      if (event.type !== "touchcancel")
+        zoomAction.current(value.target, value.point);
+    };
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      zoomAction.current(zoomRef.current * (event.deltaY < 0 ? 1.1 : 1 / 1.1), {
+        x: event.clientX,
+        y: event.clientY,
+      });
+    };
+    viewport.addEventListener("touchstart", start, { passive: false });
+    viewport.addEventListener("touchmove", move, { passive: false });
+    viewport.addEventListener("touchend", finish);
+    viewport.addEventListener("touchcancel", finish);
+    viewport.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      viewport.removeEventListener("touchstart", start);
+      viewport.removeEventListener("touchmove", move);
+      viewport.removeEventListener("touchend", finish);
+      viewport.removeEventListener("touchcancel", finish);
+      viewport.removeEventListener("wheel", wheel);
+    };
+  }, []);
+  const [scan, setScan] = useState<{
+    page: number;
+    canvas: HTMLCanvasElement;
+  } | null>(null);
+  const scrolling = settings.mode === "scroll",
+    spread = !scrolling && settings.layout === "spread" && size.width >= 640,
+    step = spread ? 2 : 1;
+  const current = Math.floor(index / step) * step;
+  const width = (size.width - (spread ? 24 : 0)) / step;
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (root.current)
+        setSize({
+          width: root.current.clientWidth - 32,
+          height: root.current.clientHeight - 32,
+        });
+    });
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const chapter = [...chapters]
+      .filter((c) => (c.page || 0) <= current)
+      .sort((a, b) => (b.page || 0) - (a.page || 0))[0];
+    onProgress({
+      position: current,
+      total: pdf.numPages,
+      percent:
+        current + step >= pdf.numPages
+          ? 100
+          : (current / (pdf.numPages - 1)) * 100,
+      chapterId: chapter?.id,
+      chapterTitle: chapter?.title,
+      updatedAt: Date.now(),
+    });
+  }, [current, step, pdf, onProgress, chapters]);
+  const commit = async (target: number) => {
+    const next =
+      Math.floor(Math.max(0, Math.min(pdf.numPages - 1, target)) / step) * step;
+    setIndex(next);
+    if (scrolling)
+      root.current
+        ?.querySelector(`[data-pdf-page="${next}"]`)
+        ?.scrollIntoView({ block: "start" });
+    else {
+      rendered.current.clear();
+      root.current?.scrollTo(0, 0);
+      await waitForPage(() => rendered.current.has(next), root.current);
+    }
+  };
+  const preview = async (dir: "next" | "prev") => {
+    const target = current + (dir === "next" ? step : -step);
+    if (!root.current || target < 0 || target >= pdf.numPages) return null;
+    const stage = previewStage(root.current);
+    const row = document.createElement("div");
+    row.className = spread ? "pdf-spread" : "pdf-single";
+    row.dir = direction;
+    stage.append(row);
+    try {
+      for (let at = target; at < Math.min(pdf.numPages, target + step); at++) {
+        const page = await pdf.getPage(at + 1),
+          base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({
+          scale:
+            zoom * Math.min(2, width / base.width, size.height / base.height),
+        });
+        const image = document.createElement("canvas");
+        image.width = viewport.width;
+        image.height = viewport.height;
+        row.append(image);
+        await page.render({ canvas: image, viewport }).promise;
+      }
+      return await capturePage(stage);
+    } finally {
+      stage.remove();
+    }
+  };
+  useEffect(
+    () =>
+      pinching || zoom > 1
+        ? () => {}
+        : installPageGestures(
+            root.current,
+            settings,
+            direction === "rtl",
+            preview,
+            (dir) => commit(current + (dir === "next" ? step : -step)),
+            (dir) =>
+              !scan &&
+              (dir === "next" ? current + step < pdf.numPages : current > 0),
+          ),
+    [current, step, settings, scan, size, pdf, direction, zoom, pinching],
+  );
+  useEffect(() => {
+    const go = (dir: "next" | "prev") => {
+      if (
+        scan ||
+        (dir === "next" ? current + step >= pdf.numPages : current === 0)
+      )
+        return;
+      void turnPage(
+        root.current,
+        zoom > 1 ? { ...settings, mode: "page" } : settings,
+        dir,
+        () => commit(current + (dir === "next" ? step : -step)),
+        direction === "rtl",
+        preview,
+      );
+    };
+    navigation.current = { next: () => go("next"), prev: () => go("prev") };
+  }, [current, step, settings, size, scan, direction, navigation, zoom]);
+  useEffect(() => {
+    if (jump) void commit(jump.position);
+  }, [jump]);
+  useEffect(() => {
+    if (!scrolling || !root.current) return;
+    root.current
+      .querySelector(`[data-pdf-page="${current}"]`)
+      ?.scrollIntoView({ block: "start" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length)
+          setIndex(Number((visible[0].target as HTMLElement).dataset.pdfPage));
+      },
+      { root: root.current, rootMargin: "0px 0px -65% 0px", threshold: 0 },
+    );
+    root.current
+      .querySelectorAll("[data-pdf-page]")
+      .forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [scrolling, pdf]);
+  const capture = () => {
+    const selection = document.getSelection();
+    if (
+      !root.current ||
+      !selection ||
+      selection.isCollapsed ||
+      !selection.rangeCount ||
+      scan ||
+      Date.now() < suppressSelection.current ||
+      document.querySelector("[data-reader-overlay]")
+    )
+      return;
+    const range = selection.getRangeAt(0);
+    if (
+      !root.current.contains(range.startContainer) ||
+      !root.current.contains(range.endContainer)
+    )
+      return;
+    const fragments: ReaderSelection[] = [];
+    root.current
+      .querySelectorAll<HTMLElement>("[data-pdf-text-page]")
+      .forEach((layer) => {
+        if (!range.intersectsNode(layer)) return;
+        const part = document.createRange();
+        part.selectNodeContents(layer);
+        if (layer.contains(range.startContainer))
+          part.setStart(range.startContainer, range.startOffset);
+        if (layer.contains(range.endContainer))
+          part.setEnd(range.endContainer, range.endOffset);
+        const text = part.cloneContents().textContent || "";
+        if (!text.trim()) return;
+        const prefix = document.createRange();
+        prefix.selectNodeContents(layer);
+        prefix.setEnd(part.startContainer, part.startOffset);
+        const start = prefix.toString().length;
+        fragments.push({
+          text,
+          anchor: {
+            type: "pdf",
+            page: Number(layer.dataset.pdfTextPage),
+            start,
+            end: start + text.length,
+          },
+        });
+      });
+    try {
+      const value =
+        fragments.length === 1 ? fragments[0] : combinePassages(fragments);
+      if (value && value.text.length <= MAX_QUOTE_LENGTH) onSelect(value);
+    } catch {
+      /* Oversized selections are not saved. */
+    }
+  };
+  const captureRef = useRef(capture);
+  captureRef.current = capture;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const changed = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => captureRef.current(), 450);
+    };
+    document.addEventListener("selectionchange", changed);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", changed);
+    };
+  }, []);
+  const crop = async (
+    region: NonNullable<ReadingAnchor["region"]>,
+    signal: AbortSignal,
+  ) => {
+    const page = await pdf.getPage(scan!.page + 1);
+    signal.throwIfAborted();
+    const base = page.getViewport({ scale: 1 }),
+      viewport = page.getViewport({
+        scale: Math.min(
+          4,
+          2400 /
+            Math.max(base.width * region.width, base.height * region.height),
+        ),
+      });
+    const output = document.createElement("canvas");
+    output.width = Math.max(1, Math.round(viewport.width * region.width));
+    output.height = Math.max(1, Math.round(viewport.height * region.height));
+    const task = page.render({
+      canvas: output,
+      viewport,
+      transform: [
+        1,
+        0,
+        0,
+        1,
+        -viewport.width * region.x,
+        -viewport.height * region.y,
+      ],
+    });
+    const cancel = () => task.cancel();
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      await task.promise;
+      signal.throwIfAborted();
+      return output;
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
+  };
+  const pages = scrolling
+    ? Array.from({ length: pdf.numPages }, (_, n) => n)
+    : Array.from(
+        { length: Math.min(step, pdf.numPages - current) },
+        (_, n) => current + n,
+      );
+  return (
+    <div className="pdf-reader-shell">
+      <div className="pdf-zoom-toolbar" role="group" aria-label={zoomCopy.zoom}>
+        <button
+          className="icon-button"
+          aria-label={zoomCopy.zoomOut}
+          disabled={zoom <= 0.5}
+          onClick={() => changeZoom(zoom - 0.25)}
+        >
+          <Minus size={18} />
+        </button>
+        <output aria-live="polite">{Math.round(zoom * 100)}%</output>
+        <button
+          className="icon-button"
+          aria-label={zoomCopy.zoomIn}
+          disabled={zoom >= 3}
+          onClick={() => changeZoom(zoom + 0.25)}
+        >
+          <Plus size={18} />
+        </button>
+        <button
+          className="button secondary"
+          aria-label={zoomCopy.fit}
+          title={zoomCopy.fit}
+          onClick={() => changeZoom(1)}
+        >
+          <ArrowsInSimple size={18} />
+          <span className="pdf-fit-label">{zoomCopy.fit}</span>
+        </button>
+      </div>
+      <div
+        className={`pdf-reader mode-${settings.mode}${zoom > 1 ? " is-zoomed" : ""}`}
+        ref={root}
+        onPointerUp={capture}
+        onKeyUp={capture}
+      >
+        <div
+          ref={contentRoot}
+          className={spread ? "pdf-spread" : "pdf-single"}
+          dir={direction}
+        >
+          {pages.map((page) => (
+            <PageSurface
+              key={page}
+              pdf={pdf}
+              page={page}
+              width={width}
+              height={size.height}
+              fit={!scrolling}
+              zoom={zoom}
+              scrollRoot={root}
+              marks={marks}
+              language={language}
+              onEdit={onEdit}
+              onReady={pageReady}
+              onScan={(page, canvas) => setScan({ page, canvas })}
+              onError={onError}
+            />
+          ))}
+        </div>
+        {scan && (
+          <ScanQuote
+            preview={scan.canvas}
+            language={language}
+            page={scan.page}
+            onCrop={crop}
+            onSelect={onSelect}
+            onClose={() => setScan(null)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

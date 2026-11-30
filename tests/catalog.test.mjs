@@ -87,7 +87,7 @@ test("one failed source does not discard working sources", async (t) => {
   });
   assert.ok(result.books.length);
   assert.ok(result.sources.some((s) => s.source === "gutenberg"));
-  assert.equal(result.errors.length, 3);
+  assert.deepEqual(result.errors.map(e => e.source).sort(), ["archive", "memory", "openlibrary", "wikisource"]);
 });
 test("cache avoids redundant upstream calls but does not cache failures as empty results", async () => {
   const options = { q: "test-cache", page: 1 };

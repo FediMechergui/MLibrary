@@ -21,6 +21,8 @@ import {
   importCollectionBook,
 } from "../lib/api";
 const names: Record<string, string> = {
+  annas: "Anna’s Archive",
+  memory: "Memory of the World",
   openiti: "OpenITI · KITAB",
   unglue: "Unglue.it",
   fadedpage: "Faded Page",
@@ -129,7 +131,7 @@ export function SourceSettings({
               )}
               <details className="source-settings">
                 <summary>{t("settings")}</summary>
-                {["unglue", "fadedpage", "globalgrey"].includes(source.id) && (
+                {["unglue", "fadedpage", "globalgrey", "memory"].includes(source.id) && (
                   <CommunityImport
                     source={source.id}
                     language={state.language}

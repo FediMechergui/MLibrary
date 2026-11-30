@@ -15,6 +15,7 @@ const defaults = {
   oapen: { timeoutMs: 12000, retries: 0 },
   qdl: { timeoutMs: 8000, retries: 0 },
   annas: { timeoutMs: 8000, retries: 0 },
+  memory: { timeoutMs: 10000, retries: 1 },
 };
 export function sourcePolicy(source) {
   let overrides = {};
@@ -50,6 +51,7 @@ export function sourceFromUrl(value) {
     "annas-archive.gd": "annas",
     "annas-archive.gl": "annas",
     "annas-archive.pk": "annas",
+    "library.memoryoftheworld.org": "memory",
   }))
     if (domain(name)) return source;
   if (host === "standardebooks.org") return "standardebooks";

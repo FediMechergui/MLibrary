@@ -1,4 +1,5 @@
 import { communityContent } from "./community.mjs";
+import { annaContent, annaId } from "./annas.mjs";
 import { communitySources, communityId } from "./community-parsers.mjs";
 import { fetchUpstream } from "./catalog.mjs";
 import { parseHTML } from "linkedom";
@@ -37,6 +38,8 @@ export async function readLimited(response, maxBytes = LIMIT) {
 }
 export function parseBookId(id) {
   const [provider, key] = id.split(":");
+  if (provider === "annas" && id.split(":").length === 2 && annaId.test(key))
+    return { source: provider, id: key };
   if (communitySources.includes(provider) && id.split(":").length === 2)
     return { source: provider, id: communityId(provider, key) };
   if (id.startsWith("openiti:") && openitiId.test(id.slice(8)))
@@ -68,6 +71,7 @@ export async function getContent(
   if (!["auto", "text", "epub", "pdf"].includes(format))
     throw new Error("Invalid reader format");
   const book = parseBookId(bookId);
+  if (book.source === "annas") return annaContent(book.id);
   if (communitySources.includes(book.source))
     return communityContent(book.source, book.id, format);
   if (book.source === "openiti") return openitiContent(book.id, chapter);

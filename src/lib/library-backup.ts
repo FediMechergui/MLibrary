@@ -115,6 +115,21 @@ export function validateLibrary(value: unknown): AppState {
         ["text", "pdf", "epub", "source"].includes(mark.anchor.type) &&
         Number.isFinite(mark.anchor.page),
     );
+    if (mark.fragments !== undefined)
+      assert(
+        Array.isArray(mark.fragments) &&
+          mark.fragments.length <= 40 &&
+          mark.fragments.every(
+            (part: any) =>
+              object(part) &&
+              typeof part.text === "string" &&
+              part.text.length <= 20000 &&
+              object(part.anchor) &&
+              ["text", "pdf", "epub", "source"].includes(part.anchor.type) &&
+              Number.isSafeInteger(part.anchor.page) &&
+              part.anchor.page >= 0,
+          ),
+      );
     assert(["honey", "sage", "rose", "sky"].includes(mark.color));
     if (mark.cardDesign) {
       const d = mark.cardDesign;
@@ -164,6 +179,7 @@ export function validateLibrary(value: unknown): AppState {
   assert(
     ["paper", "sepia", "night"].includes(s.theme) &&
       ["flip", "page", "scroll"].includes(s.mode) &&
+      ["single", "spread"].includes(s.layout) &&
       ["serif", "sans"].includes(s.font),
   );
   assert(

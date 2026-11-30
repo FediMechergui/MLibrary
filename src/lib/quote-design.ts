@@ -1,3 +1,4 @@
+import { passagePages } from "./reader-collection";
 import type { QuoteDesign, ReadingMark } from "../types";
 export const quoteFormats = {
   story: [1080, 1920],
@@ -198,7 +199,7 @@ export async function renderQuote(
   if (design.showPage) {
     ctx.textAlign = "right";
     ctx.fillText(
-      `${mark.anchor.page + 1}${pages.length > 1 ? `  ·  ${page + 1}/${pages.length}` : ""}`,
+      `${passagePages(mark)}${pages.length > 1 ? `  ·  ${page + 1}/${pages.length}` : ""}`,
       w - pad,
       h - safe - 24,
     );

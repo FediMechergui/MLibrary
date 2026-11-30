@@ -20,7 +20,7 @@ test("per-source preferences persist, exclude providers and select a fallback li
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Our sources", exact: true }).click();
-  await expect(page.locator(".source-row")).toHaveCount(15);
+  await expect(page.locator(".source-row")).toHaveCount(16);
   const archive = page.locator('[data-source="archive"]');
   await archive.locator("summary").click();
   await archive.getByLabel("Download format").selectOption("pdf");
@@ -200,9 +200,9 @@ test("phone layouts keep books visible, navigation reachable and reader controls
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    expect((await page.locator(".book-grid").boundingBox())!.y).toBeLessThan(
-      height - 120,
-    );
+    expect(
+      (await page.locator(".book-card").first().boundingBox())!.y,
+    ).toBeLessThan(height - 120);
     for (const nav of await page.locator(".sidebar .nav-item").all())
       expect((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: `artifacts/v1-mobile-${language}.png` });
@@ -227,7 +227,10 @@ test("phone layouts keep books visible, navigation reachable and reader controls
     const summary = source.locator(".source-settings > summary");
     await summary.scrollIntoViewIfNeeded();
     await summary.click();
-    await expect(source.locator(".source-settings")).toHaveAttribute("open", "");
+    await expect(source.locator(".source-settings")).toHaveAttribute(
+      "open",
+      "",
+    );
     const body = (await source.locator(".source-body").boundingBox())!;
     const actions = (await source.locator(".source-actions").boundingBox())!;
     expect(actions.y).toBeGreaterThanOrEqual(body.y + body.height - 1);

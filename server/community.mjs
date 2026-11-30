@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseHTML } from "linkedom";
 import { upstreamFetch } from "./upstream.mjs";
+import { searchMemory, memoryEdition, memoryFileUrl } from "./memory.mjs";
 import {
   communitySources,
   communityId,
@@ -31,6 +32,7 @@ export function searchCommunity({
   language = "all",
   page = 1,
 }) {
+  if (source === "memory") return searchMemory({ q, language, page });
   const terms = normalize(q).split(/\s+/).filter(Boolean);
   searchIndex ||= data().records.map((book) => ({
     book,
@@ -58,6 +60,7 @@ export function communityStatus() {
   return { updatedAt: data().updatedAt, sources: data().report };
 }
 export function allowedCommunityUrl(source, value) {
+  if (source === "memory") return memoryFileUrl(value);
   try {
     const u = new URL(value);
     if (
@@ -149,6 +152,7 @@ async function upstream(source, value, headers = {}) {
   throw new Error("Too many publisher redirects");
 }
 export async function communityEdition(source, id) {
+  if (source === "memory") return memoryEdition(id);
   communityId(source, id);
   const key = `${source}:${id}`,
     cached = editions.get(key);
@@ -352,7 +356,8 @@ export async function communityFileChunk(source, id, format, start, end) {
         if (!file) throw new Error("No publicly accessible reader file");
         const r = await upstream(source, file.url, {
           ...(cookie ? { Cookie: cookie } : {}),
-          Referer: book.sourceUrl,
+          // Fragments never belong in an HTTP Referer header.
+          Referer: book.sourceUrl.split("#")[0],
           "Accept-Encoding": "identity",
         });
         if (/text\/html/.test(r.headers.get("content-type") || "")) {

@@ -65,6 +65,9 @@ public class BookDownloadRulesTest {
         catch (IOException error) { assertEquals("unsupported", error.getMessage()); }
     }
     @Test public void attributionNeverPersistsSessionParameters() {
+        assertEquals("memory", BookDownloadRules.publisher("https://library.memoryoftheworld.org/"));
+        assertEquals("", BookDownloadRules.publisher("https://library.memoryoftheworld.org.evil.test/"));
+        assertEquals("https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152", BookDownloadRules.sourcePage("https://library.memoryoftheworld.org/?token=private#/book/976737d4-071b-5469-8323-f63e02102152"));
         assertEquals("https://www.qdl.qa/en/archive/book", BookDownloadRules.sourcePage("https://qdl.qa/en/archive/book?token=private#fragment"));
         assertEquals("", BookDownloadRules.sourcePage("https://other.test/book"));
     }

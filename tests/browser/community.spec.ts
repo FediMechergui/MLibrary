@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 for (const [source, id, url] of [
   ["unglue", "140714", "https://unglue.it/work/140714/"],
+  ["memory", "976737d4-071b-5469-8323-f63e02102152", "https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152"],
   [
     "fadedpage",
     "201410E7",

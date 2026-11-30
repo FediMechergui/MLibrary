@@ -23,7 +23,6 @@ import {
   Highlighter,
   CornersOut,
   PencilSimple,
-  Scan,
 } from "@phosphor-icons/react";
 import type {
   AppState,
@@ -35,7 +34,6 @@ import type {
   ReadingMark,
   ReaderSelection,
   ReaderFormat,
-  ReadingAnchor,
   Language,
   ReaderChapter,
 } from "../types";
@@ -57,14 +55,19 @@ import { MarkEditor } from "./ReadingNotes";
 import { SourcePanel } from "./SourceReader";
 import { FormatChoice } from "./SourceSettings";
 import { sourceText } from "../lib/source-i18n";
-import { selectedOffsets, paintTextMarks } from "../lib/selection";
-import { ScanQuote } from "./ScanQuote";
+import { selectedOffsets } from "../lib/selection";
+import {
+  combinePassages,
+  markFragments,
+  MAX_QUOTE_LENGTH,
+} from "../lib/reader-collection";
+import { readingViewsText } from "../lib/reading-views-i18n";
+import { PdfPages } from "./PdfPages";
 import { BookDetailsEditor } from "./BookDetailsEditor";
 import { updateBookDetails } from "../lib/book-metadata";
 import { studioText } from "../lib/studio-i18n";
 import {
   turnPage,
-  waitForPage,
   capturePage,
   previewStage,
   pageFrame,
@@ -100,6 +103,7 @@ export default function Reader({
   const book = state.shelf[suppliedBook.id]?.book || suppliedBook;
   const [editingDetails, setEditingDetails] = useState(false);
   const studio = studioText(state.language);
+  const views = readingViewsText(state.language);
   const t = translator(state.language),
     settings = state.settings;
   const r = readerText(state.language);
@@ -116,20 +120,58 @@ export default function Reader({
     initialMark?.anchor.chapter || state.shelf[book.id]?.progress?.chapter,
   );
   const [selection, setSelection] = useState<ReaderSelection | null>(null);
+  const [collected, setCollected] = useState<ReaderSelection | null>(() => {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem(`passages:${book.id}`) || "null",
+      );
+    } catch {
+      return null;
+    }
+  });
+  const collectedRef = useRef(collected);
+  collectedRef.current = collected;
+  useEffect(() => {
+    try {
+      if (collected)
+        sessionStorage.setItem(
+          `passages:${book.id}`,
+          JSON.stringify(collected),
+        );
+      else sessionStorage.removeItem(`passages:${book.id}`);
+    } catch {
+      /* A draft remains usable in memory if device storage is full. */
+    }
+  }, [collected, book.id]);
   const [editing, setEditing] = useState<ReadingMark | undefined>();
   const [sourceView, setSourceView] = useState("");
   const marks = useMemo(
     () => Object.values(state.marks).filter((m) => m.book.id === book.id),
     [state.marks, book.id],
   );
-  const select = useCallback((value: ReaderSelection) => {
-    setEditing(undefined);
-    setSelection(value);
-  }, []);
-  const editMark = useCallback((value: ReadingMark) => {
-    setEditing(value);
-    setSelection(value);
-  }, []);
+  const select = useCallback(
+    (value: ReaderSelection) => {
+      setEditing(undefined);
+      try {
+        setSelection(
+          collectedRef.current
+            ? combinePassages([collectedRef.current, value])
+            : value,
+        );
+      } catch {
+        notify(views.limit);
+      }
+    },
+    [notify, views.limit],
+  );
+  const editMark = useCallback(
+    (value: ReadingMark) => {
+      const original = marks.find((mark) => mark.id === value.id) || value;
+      setEditing(original);
+      setSelection(original);
+    },
+    [marks],
+  );
   const [content, setContent] = useState<BookContent | null>(null);
   const [error, setError] = useState("");
   const [transfer, setTransfer] = useState<DownloadProgress | null>(null);
@@ -442,7 +484,7 @@ export default function Reader({
         shelf: { ...s.shelf, [book.id]: { ...entry, bookmarks } },
       };
     });
-  const viewerMarks = marks.filter(
+  const viewerMarks = markFragments(marks).filter(
     (m) =>
       !m.anchor.chapter ||
       m.anchor.chapter === chapter ||
@@ -862,20 +904,43 @@ export default function Reader({
                   </div>
                   <label className="setting-label">{t("readingMode")}</label>
                   <div className="segmented">
-                    {(["flip", "page", "scroll"] as const)
-                      .filter(
-                        (mode) => content?.type === "text" || mode !== "scroll",
-                      )
-                      .map((mode) => (
-                        <button
-                          key={mode}
-                          className={settings.mode === mode ? "selected" : ""}
-                          onClick={() => patchSettings({ mode })}
-                        >
-                          {t(mode === "page" ? "paged" : mode)}
-                        </button>
-                      ))}
+                    {(["flip", "page", "scroll"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        className={settings.mode === mode ? "selected" : ""}
+                        onClick={() => patchSettings({ mode })}
+                      >
+                        {t(mode === "page" ? "paged" : mode)}
+                      </button>
+                    ))}
                   </div>
+                  <label className="setting-label">{views.layout}</label>
+                  <div
+                    className="segmented"
+                    role="group"
+                    aria-label={views.layout}
+                  >
+                    {(["single", "spread"] as const).map((layout) => (
+                      <button
+                        key={layout}
+                        aria-pressed={settings.layout === layout}
+                        className={settings.layout === layout ? "selected" : ""}
+                        onClick={() =>
+                          patchSettings({
+                            layout,
+                            ...(settings.mode === "scroll"
+                              ? { mode: "page" as const }
+                              : {}),
+                          })
+                        }
+                      >
+                        {views[layout]}
+                      </button>
+                    ))}
+                  </div>
+                  {settings.layout === "spread" && (
+                    <p className="panel-note">{views.narrow}</p>
+                  )}
                   {content?.type !== "pdf" && content?.type !== "pdf-url" && (
                     <>
                       <label className="setting-label" htmlFor="font-size">
@@ -1075,6 +1140,32 @@ export default function Reader({
           </button>
         )}
       </footer>
+      {collected && !selection && !panel && (
+        <aside className="passage-tray" aria-label={views.collected}>
+          <div>
+            <strong>
+              {views.collected} · {collected.fragments?.length || 1}
+            </strong>
+            <p>{views.hint}</p>
+          </div>
+          <button
+            className="button secondary"
+            onClick={() => {
+              setEditing(undefined);
+              setSelection(collected);
+            }}
+          >
+            {views.review}
+          </button>
+          <button
+            className="icon-button"
+            aria-label={views.discard}
+            onClick={() => setCollected(null)}
+          >
+            <X size={20} />
+          </button>
+        </aside>
+      )}
       {selection && (
         <MarkEditor
           key={
@@ -1087,6 +1178,23 @@ export default function Reader({
           state={state}
           update={update}
           notify={notify}
+          onSaved={() => {
+            if (!editing) setCollected(null);
+          }}
+          onContinue={(value) => {
+            try {
+              setCollected(combinePassages([value]));
+              setSelection(null);
+              window.getSelection()?.removeAllRanges();
+              document
+                .querySelectorAll<HTMLIFrameElement>(".epub-reader iframe")
+                .forEach((frame) =>
+                  frame.contentWindow?.getSelection()?.removeAllRanges(),
+                );
+            } catch {
+              notify(views.limit);
+            }
+          }}
           onClose={() => {
             setSelection(null);
             window.getSelection()?.removeAllRanges();
@@ -1257,12 +1365,24 @@ function TextViewer({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  const spread =
+    settings.layout === "spread" &&
+    settings.mode !== "scroll" &&
+    dimensions.width >= 560;
+  const step = spread ? 2 : 1;
   const pages = useMemo(
     () =>
-      paginate(text, dimensions.width, dimensions.height, settings, direction),
+      paginate(
+        text,
+        spread ? (dimensions.width - 32) / 2 : dimensions.width,
+        dimensions.height,
+        settings,
+        direction,
+      ),
     [
       text,
       dimensions,
+      spread,
       settings.fontSize,
       settings.lineHeight,
       settings.font,
@@ -1280,19 +1400,22 @@ function TextViewer({
   useEffect(() => {
     setIndex(indexFor(offset.current));
   }, [pages]);
-  const safeIndex = Math.min(index, pages.length - 1);
+  const safeIndex = Math.floor(Math.min(index, pages.length - 1) / step) * step;
   const previewText = async (direction: "next" | "prev") => {
-    const next = safeIndex + (direction === "next" ? 1 : -1),
+    const next = safeIndex + (direction === "next" ? step : -step),
       el = root.current;
     if (!el || !pages[next]) return null;
     const stage = previewStage(el);
     try {
-      const article = el
-        .querySelector(".text-page")!
-        .cloneNode(true) as HTMLElement;
-      article.querySelector("[data-reading-text]")!.textContent =
-        pages[next].text;
-      stage.append(article);
+      const spreadBox = document.createElement("div");
+      spreadBox.className = spread ? "text-spread" : "";
+      for (let i = next; i < Math.min(next + step, pages.length); i++) {
+        const article = document.createElement("article");
+        article.className = "text-page";
+        article.textContent = pages[i].text;
+        spreadBox.append(article);
+      }
+      stage.append(spreadBox);
       return await capturePage(stage);
     } finally {
       stage.remove();
@@ -1314,9 +1437,9 @@ function TextViewer({
         settings,
         direction === "rtl",
         previewText,
-        (dir) => commitText(safeIndex + (dir === "next" ? 1 : -1)),
+        (dir) => commitText(safeIndex + (dir === "next" ? step : -step)),
         (dir) =>
-          dir === "next" ? safeIndex < pages.length - 1 : safeIndex > 0,
+          dir === "next" ? safeIndex + step < pages.length : safeIndex > 0,
       ),
     [safeIndex, pages, settings, direction],
   );
@@ -1327,16 +1450,19 @@ function TextViewer({
       position: safeIndex,
       total: pages.length,
       percent:
-        pages.length === 1 ? 100 : (safeIndex / (pages.length - 1)) * 100,
+        safeIndex + step >= pages.length
+          ? 100
+          : (safeIndex / (pages.length - 1)) * 100,
       offset: offset.current,
       updatedAt: Date.now(),
     });
   }, [safeIndex, pages, onProgress, fontsReady]);
   const go = useCallback(
     (next: number) => {
-      const value = Math.max(0, Math.min(pages.length - 1, next));
+      const value =
+        Math.floor(Math.max(0, Math.min(pages.length - 1, next)) / step) * step;
       if (value === index) return;
-      if (Math.abs(value - index) > 1) {
+      if (Math.abs(value - safeIndex) > step) {
         commitText(value);
         return;
       }
@@ -1358,14 +1484,14 @@ function TextViewer({
         previewText,
       );
     },
-    [index, pages, settings],
+    [index, pages, settings, step],
   );
   useLayoutEffect(() => {
     navigation.current = {
-      next: () => go(index + 1),
-      prev: () => go(index - 1),
+      next: () => go(safeIndex + step),
+      prev: () => go(safeIndex - step),
     };
-  }, [go, index, navigation]);
+  }, [go, safeIndex, step, navigation]);
   useEffect(() => {
     if (jump)
       go(jump.offset !== undefined ? indexFor(jump.offset) : jump.position);
@@ -1389,11 +1515,12 @@ function TextViewer({
   }, [settings.mode, pages]);
   const touch = useRef({ x: 0, y: 0 });
   const capture = () => {
-    if (!root.current) return;
+    if (!root.current || document.querySelector("[data-reader-overlay]"))
+      return;
     const value = selectedOffsets(root.current);
     if (
       value &&
-      value.end - value.start <= 5000 &&
+      value.end - value.start <= MAX_QUOTE_LENGTH &&
       text.slice(value.start, value.end).trim()
     )
       onSelect({
@@ -1402,7 +1529,7 @@ function TextViewer({
           type: "text",
           start: value.start,
           end: value.end,
-          page: safeIndex,
+          page: indexFor(value.start),
           chapter,
         },
       });
@@ -1446,7 +1573,7 @@ function TextViewer({
   return (
     <div
       ref={root}
-      className={`text-reader mode-${settings.mode} font-${settings.font}`}
+      className={`text-reader mode-${settings.mode} font-${settings.font} layout-${settings.layout || "single"}`}
       dir={direction}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
       onPointerUp={capture}
@@ -1463,7 +1590,7 @@ function TextViewer({
           Math.abs(dx) > 70 &&
           Math.abs(dx) > Math.abs(dy) * 1.5
         )
-          go(index + (dx < 0 !== (direction === "rtl") ? 1 : -1));
+          go(safeIndex + (dx < 0 !== (direction === "rtl") ? step : -step));
       }}
     >
       {settings.mode === "scroll" ? (
@@ -1478,9 +1605,17 @@ function TextViewer({
           </section>
         ))
       ) : (
-        <article className="text-page" key={`${safeIndex}-${pages.length}`}>
-          {pageContent(pages[safeIndex])}
-        </article>
+        <div className={spread ? "text-spread" : ""}>
+          {pages.slice(safeIndex, safeIndex + step).map((page, n) => (
+            <article
+              className="text-page"
+              data-page={safeIndex + n}
+              key={`${page.offset}-${pages.length}`}
+            >
+              {pageContent(page)}
+            </article>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -1591,8 +1726,16 @@ function EpubViewer({
         let lastSize = size();
         const view = book.renderTo(container.current, {
           ...lastSize,
-          flow: "paginated",
-          spread: "none",
+          flow:
+            currentSettings.current.mode === "scroll"
+              ? "scrolled-doc"
+              : "paginated",
+          spread:
+            currentSettings.current.layout === "spread" &&
+            currentSettings.current.mode !== "scroll"
+              ? "auto"
+              : "none",
+          minSpreadWidth: 680,
           allowScriptedContent: false,
         });
         rendition.current = view;
@@ -1637,7 +1780,11 @@ function EpubViewer({
         view.hooks.render.register(prepareFrame);
         view.on("selected", (cfi: string, contents: { window: Window }) => {
           const text = contents.window.getSelection()?.toString() || "";
-          if (text.trim() && text.length <= 5000)
+          if (
+            text.trim() &&
+            text.length <= MAX_QUOTE_LENGTH &&
+            !document.querySelector("[data-reader-overlay]")
+          )
             selectRef.current({
               text,
               anchor: { type: "epub", cfi, page: currentPage.current },
@@ -1690,7 +1837,9 @@ function EpubViewer({
           const shadow = new EpubRendition(book, {
             ...size(),
             flow: "paginated",
-            spread: "none",
+            spread:
+              currentSettings.current.layout === "spread" ? "auto" : "none",
+            minSpreadWidth: 680,
             allowScriptedContent: false,
           });
           try {
@@ -1793,6 +1942,19 @@ function EpubViewer({
     refreshEdges.current?.();
   }, [settings]);
   useEffect(() => {
+    const view = rendition.current;
+    if (!view) return;
+    const cfi = currentCfi.current;
+    view.flow(settings.mode === "scroll" ? "scrolled-doc" : "paginated");
+    view.spread(
+      settings.layout === "spread" && settings.mode !== "scroll"
+        ? "auto"
+        : "none",
+      680,
+    );
+    if (cfi) void view.display(cfi);
+  }, [settings.mode, settings.layout]);
+  useEffect(() => {
     applyTheme();
   }, [
     settings.theme,
@@ -1829,57 +1991,8 @@ function PdfViewer({
   url?: string;
   onError: (s: string) => void;
 }) {
-  const root = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null);
-  const textLayer = useRef<HTMLDivElement>(null),
-    pageBox = useRef<HTMLDivElement>(null);
-  const marksRef = useRef(marks);
-  marksRef.current = marks;
-  const [textReady, setTextReady] = useState(0);
-  const [scanning, setScanning] = useState(false);
-  const renderedPage = useRef(-1);
-  const [availableHeight, setAvailableHeight] = useState(700);
-  const pdfChapters = useRef<ReaderChapter[]>([]);
-  const cropPage = async (
-    region: NonNullable<ReadingAnchor["region"]>,
-    signal: AbortSignal,
-  ) => {
-    const page = await pdf!.getPage(index + 1);
-    signal.throwIfAborted();
-    const base = page.getViewport({ scale: 1 });
-    const scale = Math.min(
-      4,
-      2400 / Math.max(base.width * region.width, base.height * region.height),
-    );
-    const viewport = page.getViewport({ scale });
-    const output = document.createElement("canvas");
-    output.width = Math.max(1, Math.round(viewport.width * region.width));
-    output.height = Math.max(1, Math.round(viewport.height * region.height));
-    const task = page.render({
-      canvas: output,
-      viewport,
-      transform: [
-        1,
-        0,
-        0,
-        1,
-        -viewport.width * region.x,
-        -viewport.height * region.y,
-      ],
-    });
-    const cancel = () => task.cancel();
-    signal.addEventListener("abort", cancel, { once: true });
-    try {
-      await task.promise;
-      signal.throwIfAborted();
-      return output;
-    } finally {
-      signal.removeEventListener("abort", cancel);
-    }
-  };
-  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null),
-    [index, setIndex] = useState(initial?.position || 0),
-    [width, setWidth] = useState(700);
+  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+  const [pdfChapters, setPdfChapters] = useState<ReaderChapter[]>([]);
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -1998,7 +2111,7 @@ function PdfViewer({
             };
             await walk(await document.getOutline(), 0);
             if (active) {
-              pdfChapters.current = chapters;
+              setPdfChapters(chapters);
               onChapters?.(chapters);
             }
           })().catch(() => {
@@ -2018,270 +2131,27 @@ function PdfViewer({
       void task?.destroy();
     };
   }, [data, url]);
-  useEffect(() => {
-    if (!root.current) return;
-    const observer = new ResizeObserver(() => {
-      setWidth(root.current!.clientWidth - 32);
-      setAvailableHeight(root.current!.clientHeight - 32);
-    });
-    observer.observe(root.current);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!pdf || !canvas.current) return;
-    let active = true;
-    let render: { cancel: () => void } | undefined;
-    let layerTask: { cancel: () => void } | undefined;
-    (async () => {
-      try {
-        const page = await pdf.getPage(Math.min(index + 1, pdf.numPages));
-        if (!active || !canvas.current) return;
-        const viewport = page.getViewport({
-          scale: Math.min(
-            2,
-            width / page.getViewport({ scale: 1 }).width,
-            settings.mode === "flip"
-              ? availableHeight / page.getViewport({ scale: 1 }).height
-              : Infinity,
-          ),
-        });
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        const el = canvas.current;
-        el.width = viewport.width * ratio;
-        el.height = viewport.height * ratio;
-        el.style.width = `${viewport.width}px`;
-        el.style.height = `${viewport.height}px`;
-        if (pageBox.current) {
-          pageBox.current.style.width = `${viewport.width}px`;
-          pageBox.current.style.height = `${viewport.height}px`;
-          pageBox.current.style.setProperty(
-            "--total-scale-factor",
-            String(viewport.scale),
-          );
-        }
-        const task = page.render({
-          canvas: el,
-          viewport,
-          transform: [ratio, 0, 0, ratio, 0, 0],
-        });
-        render = task;
-        await task.promise;
-        if (active && textLayer.current) {
-          textLayer.current.replaceChildren();
-          const { TextLayer } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-          const layer = new TextLayer({
-            textContentSource: await page.getTextContent(),
-            container: textLayer.current,
-            viewport,
-          });
-          layerTask = layer;
-          await layer.render();
-          if (active) {
-            renderedPage.current = index;
-            setTextReady((n) => n + 1);
-          }
-        }
-        if (active)
-          onProgress({
-            position: index,
-            chapterId: [...pdfChapters.current]
-              .filter((c) => (c.page || 0) <= index)
-              .sort((a, b) => (b.page || 0) - (a.page || 0))[0]?.id,
-            chapterTitle: [...pdfChapters.current]
-              .filter((c) => (c.page || 0) <= index)
-              .sort((a, b) => (b.page || 0) - (a.page || 0))[0]?.title,
-            total: pdf.numPages,
-            percent:
-              pdf.numPages === 1 ? 100 : (index / (pdf.numPages - 1)) * 100,
-            updatedAt: Date.now(),
-          });
-      } catch (e) {
-        if (
-          active &&
-          !(e instanceof Error && e.name === "RenderingCancelledException")
-        )
-          onError(
-            e instanceof Error ? e.message : "Could not display the PDF page.",
-          );
-      }
-    })();
-    return () => {
-      active = false;
-      render?.cancel();
-      layerTask?.cancel();
-    };
-  }, [pdf, index, width, availableHeight, settings.mode, onProgress, onError]);
-  const previewPdf = async (dir: "next" | "prev") => {
-    const target = index + (dir === "next" ? 1 : -1);
-    if (!pdf || !root.current || target < 0 || target >= pdf.numPages)
-      return null;
-    const stage = previewStage(root.current);
-    try {
-      const page = await pdf.getPage(target + 1),
-        base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({
-        scale: Math.min(2, width / base.width, availableHeight / base.height),
-      });
-      const image = document.createElement("canvas");
-      image.width = viewport.width;
-      image.height = viewport.height;
-      Object.assign(image.style, { display: "block", margin: "0 auto" });
-      stage.append(image);
-      await page.render({ canvas: image, viewport }).promise;
-      return await capturePage(stage);
-    } finally {
-      stage.remove();
-    }
-  };
-  const commitPdf = async (target: number) => {
-    renderedPage.current = -1;
-    setIndex(target);
-    root.current?.scrollTo(0, 0);
-    await waitForPage(() => renderedPage.current === target, root.current);
-  };
-  useEffect(
-    () =>
-      installPageGestures(
-        root.current,
-        settings,
-        direction === "rtl",
-        previewPdf,
-        (dir) => commitPdf(index + (dir === "next" ? 1 : -1)),
-        (dir) =>
-          !scanning &&
-          (dir === "next" ? index < (pdf?.numPages || 1) - 1 : index > 0),
-      ),
-    [pdf, index, width, availableHeight, settings, scanning, direction],
-  );
-  useEffect(() => {
-    const go = (target: number) => {
-      if (target === index || scanning) return;
-      void turnPage(
-        root.current,
-        settings,
-        target > index ? "next" : "prev",
-        async () => {
-          renderedPage.current = -1;
-          setIndex(target);
-          root.current?.scrollTo(0, 0);
-          await waitForPage(
-            () => renderedPage.current === target,
-            root.current,
-          );
-        },
-        direction === "rtl",
-        previewPdf,
-      );
-    };
-    navigation.current = {
-      next: () => {
-        go(Math.min((pdf?.numPages || 1) - 1, index + 1));
-      },
-      prev: () => {
-        go(Math.max(0, index - 1));
-      },
-    };
-  }, [
-    pdf,
-    navigation,
-    index,
-    settings,
-    scanning,
-    direction,
-    width,
-    availableHeight,
-  ]);
-  useEffect(() => {
-    if (jump) setIndex(jump.position);
-  }, [jump]);
-  useEffect(() => {
-    if (textLayer.current)
-      paintTextMarks(
-        textLayer.current,
-        marks.filter(
-          (m) =>
-            m.anchor.type === "pdf" && m.anchor.page === index && !m.anchor.ocr,
-        ),
-      );
-  }, [marks, index, textReady]);
-  const capture = () => {
-    if (
-      !root.current ||
-      scanning ||
-      document.querySelector("[data-reader-overlay]")
-    )
-      return;
-    const value = selectedOffsets(root.current);
-    if (value?.text.trim() && value.text.length <= 5000)
-      onSelect({
-        text: value.text,
-        anchor: {
-          type: "pdf",
-          page: index,
-          start: value.start,
-          end: value.end,
-        },
-      });
-  };
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(capture, 450);
-    };
-    document.addEventListener("selectionchange", changed);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("selectionchange", changed);
-    };
-  }, [index, onSelect, scanning]);
-  return (
-    <div
-      ref={root}
-      className="pdf-reader"
-      onPointerUp={capture}
-      onKeyUp={capture}
-    >
-      {!pdf && (
-        <span className="pdf-loading" role="status" aria-label="Loading PDF">
-          <CircleNotch className="spin" size={30} />
-        </span>
-      )}
-      {pdf && textReady > 0 && (
-        <button
-          className="button secondary scan-page-button"
-          onClick={() => setScanning(true)}
-        >
-          <Scan size={20} />
-          {studioText(language)("scan")}
-        </button>
-      )}
-      <div className="pdf-page" ref={pageBox}>
-        <canvas ref={canvas} key={index} aria-label={`PDF page ${index + 1}`} />
-        <div
-          ref={textLayer}
-          className="textLayer"
-          data-reading-text
-          data-offset="0"
-          onClick={(e) => {
-            const id = (e.target as HTMLElement).closest<HTMLElement>(
-              "[data-mark]",
-            )?.dataset.mark;
-            const mark = marks.find((m) => m.id === id);
-            if (mark && !window.getSelection()?.toString()) onEdit(mark);
-          }}
-        />
-      </div>
-      {scanning && canvas.current && (
-        <ScanQuote
-          preview={canvas.current}
-          language={language}
-          page={index}
-          onCrop={cropPage}
-          onSelect={onSelect}
-          onClose={() => setScanning(false)}
-        />
-      )}
+  return pdf ? (
+    <PdfPages
+      pdf={pdf}
+      language={language}
+      direction={direction}
+      settings={settings}
+      initial={initial}
+      jump={jump}
+      navigation={navigation}
+      onProgress={onProgress}
+      marks={marks}
+      onSelect={onSelect}
+      onEdit={onEdit}
+      onError={onError}
+      chapters={pdfChapters}
+    />
+  ) : (
+    <div className="pdf-reader">
+      <span className="pdf-loading" role="status" aria-label="Loading PDF">
+        <CircleNotch className="spin" size={30} />
+      </span>
     </div>
   );
 }
