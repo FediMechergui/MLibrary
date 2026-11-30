@@ -27,13 +27,11 @@ async function importScan(page: Page) {
   pdf
     .addPage([600, 300])
     .drawImage(image, { x: 0, y: 0, width: 600, height: 300 });
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "Scanned pages.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from(await pdf.save()),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Scanned pages.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await pdf.save()),
+  });
   await page.getByLabel("Book title", { exact: true }).fill("The Open Library");
   await page.getByLabel("Author", { exact: true }).fill("M. Reader");
   await page.getByRole("button", { name: "Save details", exact: true }).click();
@@ -176,20 +174,47 @@ test("page curl renders a real animation and settles on a selectable page", asyn
   page,
 }) => {
   await page.goto("/");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "Page turns.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(
-        "Every new page opens a different world. ".repeat(1000),
-      ),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Page turns.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Every new page opens a different world. ".repeat(1000),
+    ),
+  });
   await page
     .getByRole("button", { name: "Start reading", exact: true })
     .click();
+  // The fold lasts 550 ms. Observe it in-page before clicking so CI tracing
+  // cannot finish recording the click after the overlay has already gone.
+  await page.evaluate(() => {
+    const state = window as Window & { observedPageCurl?: boolean };
+    state.observedPageCurl = false;
+    const observer = new MutationObserver(() => {
+      const fold = document.querySelector(
+        '.page-turn-overlay[data-phase="settling"] .stf__parent',
+      );
+      const bounds = fold?.getBoundingClientRect();
+      if (bounds && bounds.width > 0 && bounds.height > 0) {
+        state.observedPageCurl = true;
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-phase", "style", "class"],
+    });
+  });
   await page.getByRole("button", { name: "Next page", exact: true }).click();
-  await expect(page.locator(".page-turn-overlay .stf__parent")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as Window & { observedPageCurl?: boolean }).observedPageCurl,
+      ),
+    )
+    .toBe(true);
   await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
   await expect(page.locator(".page-indicator")).toContainText("Page 2");
   await expect(page.locator("[data-reading-text]").first()).toBeVisible();
