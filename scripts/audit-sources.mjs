@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { sourceDirectory, searchCatalog } from "../server/catalog.mjs";
 import { getContent } from "../server/content.mjs";
 import { getReaderFileChunk } from "../server/reading.mjs";
+import { communityFileChunk, sourceMonitor } from "../server/community.mjs";
+import { upstreamDiagnostics } from "../server/upstream.mjs";
 
 // A bounded, repeatable live audit; no crawling or authentication bypass.
 const checks = [];
@@ -40,7 +42,11 @@ async function probe(url, expected) {
   }
   return {
     status:
-      response.ok && (!expected || signature?.startsWith(expected))
+      response.ok &&
+      !/<title[^>]*>[^<]*(?:just a moment|ddos.guard|access denied|captcha)/i.test(
+        sample,
+      ) &&
+      (!expected || signature?.startsWith(expected))
         ? "pass"
         : "fail",
     http: response.status,
@@ -105,6 +111,9 @@ for (let i = 0; i < endpoints.length; i += 2)
       ),
   );
 const queries = {
+  fadedpage: ["Flatland", "Le Feu", null],
+  globalgrey: ["On Liberty", null, null],
+  unglue: ["Mapping", "temps loups", null],
   gutenberg: ["Alice", "Candide", "كتاب"],
   wikisource: ["Alice", "Candide", "مقدمة"],
   openlibrary: ["Abroad", "Madame Bovary", "ألف ليلة"],
@@ -167,23 +176,48 @@ await check("archive", "actual scanned PDF bytes", async () => {
   if (signature !== "%PDF-") throw new Error("PDF signature missing");
   return { bytes: result.bytes.length, total: result.size, signature };
 });
-await check('hindawi', 'advertised Arabic PDF reader import', async () => {
-  const data = await getContent('hindawi:86869064');
-  return { type: data.type, format: data.format, status: data.type === 'remote' ? 'pass' : 'unavailable' };
+await check("hindawi", "advertised Arabic PDF reader import", async () => {
+  const data = await getContent("hindawi:86869064");
+  return {
+    type: data.type,
+    format: data.format,
+    status: data.type === "remote" ? "pass" : "unavailable",
+  };
 });
-await check('standardebooks', 'individual EPUB reader import', async () => {
-  const data = await getContent('standardebooks:jane-austen/pride-and-prejudice');
-  return { type: data.type, format: data.format, status: data.type === 'remote' ? 'pass' : 'unavailable' };
+await check("standardebooks", "individual EPUB reader import", async () => {
+  const data = await getContent(
+    "standardebooks:jane-austen/pride-and-prejudice",
+  );
+  return {
+    type: data.type,
+    format: data.format,
+    status: data.type === "remote" ? "pass" : "unavailable",
+  };
 });
 await mkdir("artifacts", { recursive: true });
+for (const [source, id] of [
+  ["fadedpage", "20140519"],
+  ["globalgrey", "on-liberty"],
+  ["unglue", "140714"],
+])
+  await check(source, "real EPUB bytes", async () => {
+    const result = await communityFileChunk(source, id, "epub", 0, 65535);
+    if (result.bytes[0] !== 0x50 || result.bytes[1] !== 0x4b)
+      throw new Error("EPUB signature missing");
+    return { bytes: result.bytes.length, total: result.size };
+  });
+await check("open-slum", "provider status", async () => {
+  const data = await sourceMonitor();
+  return { status: data.stale ? "unavailable" : "pass", ...data };
+});
 await writeFile(
-  "artifacts/source-audit-1.5.json",
+  "artifacts/source-audit-1.7.json",
   JSON.stringify(
     {
       checkedAt: new Date().toISOString(),
-      scope:
-        `All ${sourceDirectory.length} listed sources; representative searches and books, not every catalogue record.`,
+      scope: `All ${sourceDirectory.length} listed sources; representative searches and books, not every catalogue record.`,
       checks,
+      upstream: upstreamDiagnostics(),
     },
     null,
     2,

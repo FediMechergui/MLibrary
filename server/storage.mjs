@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 const memory = new Map();
+const searches = new Map();
 export function store() {
   if (
     process.env.NETLIFY ||
@@ -24,10 +25,28 @@ export function store() {
 }
 export function cacheKey(options) {
   return createHash("sha256")
-    .update(JSON.stringify({ revision: 5, ...options }))
+    .update(
+      JSON.stringify({
+        revision: 6,
+        ...options,
+        q: options.q?.normalize("NFKC").trim().replace(/\s+/g, " "),
+        excluded: options.excluded?.slice().sort(),
+      }),
+    )
     .digest("hex");
 }
 export async function cachedSearch(options, fetcher) {
+  const fingerprint = cacheKey(options);
+  if (searches.has(fingerprint)) return searches.get(fingerprint);
+  const work = searchOnce(options, fetcher);
+  if (searches.size < 128) searches.set(fingerprint, work);
+  try {
+    return await work;
+  } finally {
+    if (searches.get(fingerprint) === work) searches.delete(fingerprint);
+  }
+}
+async function searchOnce(options, fetcher) {
   const s = store(),
     fingerprint = cacheKey(options);
   // Bounded slots prevent arbitrary user queries from creating unbounded storage.
@@ -40,15 +59,24 @@ export async function cachedSearch(options, fetcher) {
   }
   if (
     previous?.fingerprint === fingerprint &&
-    Date.now() - previous.savedAt < 900000
+    Date.now() - previous.savedAt < (previous.ttl || 900000)
   )
     return { ...previous.data, cached: true };
   const data = await fetcher(options);
-  if (!data.sources.length && previous?.fingerprint === fingerprint)
+  if (
+    !data.sources.length &&
+    previous?.fingerprint === fingerprint &&
+    Date.now() - previous.savedAt < 86400000
+  )
     return { ...previous.data, stale: true, errors: data.errors };
-  if (!data.errors.length) {
+  if (data.sources.length) {
     try {
-      await s.setJSON(key, { fingerprint, savedAt: Date.now(), data });
+      await s.setJSON(key, {
+        fingerprint,
+        savedAt: Date.now(),
+        ttl: data.errors.length ? 30000 : 900000,
+        data,
+      });
     } catch {
       /* Cache failure must not break reading. */
     }

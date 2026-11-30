@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseHTML } from "linkedom";
+import { upstreamFetch } from "./upstream.mjs";
 import {
   communitySources,
   communityId,
@@ -12,6 +13,7 @@ import {
 } from "./community-parsers.mjs";
 
 let snapshot;
+let searchIndex;
 const editions = new Map(),
   files = new Map(),
   pending = new Map();
@@ -30,14 +32,18 @@ export function searchCommunity({
   page = 1,
 }) {
   const terms = normalize(q).split(/\s+/).filter(Boolean);
-  const records = data().records.filter(
-    (b) =>
-      b.source === source &&
-      (language === "all" || b.languages.includes(language)) &&
-      terms.every((t) =>
-        normalize(`${b.title} ${b.authors.join(" ")}`).includes(t),
-      ),
-  );
+  searchIndex ||= data().records.map((book) => ({
+    book,
+    text: normalize(`${book.title} ${book.authors.join(" ")}`),
+  }));
+  const records = searchIndex
+    .filter(
+      ({ book: b, text }) =>
+        b.source === source &&
+        (language === "all" || b.languages.includes(language)) &&
+        terms.every((t) => text.includes(t)),
+    )
+    .map((row) => row.book);
   return {
     source,
     count: records.length,
@@ -109,7 +115,9 @@ async function upstream(source, value, headers = {}) {
       throw new Error(
         "This publisher hosts the file outside the supported download service. Open its page to download and import the edition.",
       );
-    const r = await fetch(url, {
+    const r = await upstreamFetch(url, {
+      timeoutMs: 25000,
+      retries: 0,
       redirect: "manual",
       signal: AbortSignal.timeout(25000),
       headers: {
@@ -420,7 +428,9 @@ export async function sourceMonitor() {
     let target = "https://open-slum.org/",
       r;
     for (let hop = 0; hop < 3; hop++) {
-      r = await fetch(target, {
+      r = await upstreamFetch(target, {
+        timeoutMs: 12000,
+        retries: 0,
         redirect: "manual",
         headers: {
           "User-Agent":

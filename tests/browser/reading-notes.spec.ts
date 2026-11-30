@@ -296,7 +296,7 @@ test("old shelves migrate, tags filter the library, and preferences survive Arab
   await page.screenshot({ path: "artifacts/preferences-arabic.png" });
 });
 
-test("unavailable editions never open a website and an imported copy opens in the app reader", async ({
+test("unavailable editions offer explicit source recovery and imported copies open in the app reader", async ({
   page,
 }) => {
   const book = {
@@ -353,7 +353,17 @@ test("unavailable editions never open a website and an imported copy opens in th
   await expect(page.locator(".reader iframe")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Open source reader", exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
+  // Recovery stays opt-in: a failed download never opens the provider itself.
+  await page
+    .getByRole("button", { name: "Open source reader", exact: true })
+    .click();
+  await expect(page.locator(".source-panel iframe")).toHaveAttribute(
+    "src",
+    book.sourceUrl,
+  );
+  await page.locator(".source-panel header button").click();
+  await expect(page.locator(".reader iframe")).toHaveCount(0);
   await page.locator(".unavailable-edition input[type=file]").setInputFiles({
     name: "My copy.txt",
     mimeType: "text/plain",

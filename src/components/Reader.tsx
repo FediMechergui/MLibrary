@@ -37,6 +37,7 @@ import type {
   ReaderFormat,
   ReadingAnchor,
   Language,
+  ReaderChapter,
 } from "../types";
 import { translator } from "../lib/i18n";
 import {
@@ -61,7 +62,21 @@ import { ScanQuote } from "./ScanQuote";
 import { BookDetailsEditor } from "./BookDetailsEditor";
 import { updateBookDetails } from "../lib/book-metadata";
 import { studioText } from "../lib/studio-i18n";
-import { turnPage, waitForPage } from "../lib/page-turn";
+import {
+  turnPage,
+  waitForPage,
+  capturePage,
+  previewStage,
+  pageFrame,
+  installPageGestures,
+} from "../lib/page-curl";
+import { ChapterBrowser } from "./ChapterBrowser";
+import { epubChapters, chapterAtHref } from "../lib/reader-chapters";
+import { readerUpdateText } from "../lib/reader-update-i18n";
+import {
+  setReaderFullscreen,
+  useReaderFullscreen,
+} from "../lib/reader-fullscreen";
 type Props = {
   book: Book;
   state: AppState;
@@ -88,6 +103,8 @@ export default function Reader({
   const t = translator(state.language),
     settings = state.settings;
   const r = readerText(state.language);
+  const rt = readerUpdateText(state.language);
+  const [fileChapters, setFileChapters] = useState<ReaderChapter[]>([]);
   const st = sourceText(state.language);
   const [format, setFormat] = useState<ReaderFormat>(
     state.sources[book.source]?.format || "auto",
@@ -150,6 +167,25 @@ export default function Reader({
   const entry = state.shelf[book.id];
   const patchSettings = (patch: Partial<ReaderSettings>) =>
     update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  useReaderFullscreen(settings.focus, () => patchSettings({ focus: false }));
+  const fullscreen = (enabled: boolean) => {
+    void setReaderFullscreen(enabled).catch(() => {
+      /* Focus reading is also available when browser fullscreen is unsupported. */
+    });
+    patchSettings({ focus: enabled });
+    setPanel(null);
+  };
+  const chapters: ReaderChapter[] =
+    content?.type === "text"
+      ? content.chapters.map((c) => {
+          const id =
+            c.id ||
+            decodeURIComponent(
+              new URL(c.url).pathname.replace(/^\/wiki\//, ""),
+            );
+          return { id, chapter: id, title: c.title, depth: 0, page: 0 };
+        })
+      : fileChapters;
   const saveProgress = useCallback(
     (progress: Progress) => {
       progress = { ...progress, chapter };
@@ -293,7 +329,9 @@ export default function Reader({
       offset: position.offset,
       chapter,
       fragment: position.fragment,
-      label: `${t("page")} ${position.position + 1}`,
+      kind: "page",
+      chapterId: position.chapterId || chapter,
+      label: `${position.chapterTitle ? `${position.chapterTitle} · ` : ""}${t("page")} ${position.position + 1}`,
       createdAt: Date.now(),
     };
     update((s) => ({
@@ -303,10 +341,12 @@ export default function Reader({
         [book.id]: {
           ...s.shelf[book.id],
           bookmarks: [
-            ...s.shelf[book.id].bookmarks.filter((b) =>
-              b.cfi
-                ? b.cfi !== mark.cfi
-                : b.position !== mark.position || b.chapter !== mark.chapter,
+            ...s.shelf[book.id].bookmarks.filter(
+              (b) =>
+                b.kind === "chapter" ||
+                (b.cfi
+                  ? b.cfi !== mark.cfi
+                  : b.position !== mark.position || b.chapter !== mark.chapter),
             ),
             mark,
           ],
@@ -360,7 +400,7 @@ export default function Reader({
   };
   const isEnd = ready && position.percent >= 99.5;
   const jumpTo = (mark: Bookmark) => {
-    if (mark.chapter !== chapter) {
+    if (content?.type === "text" && mark.chapter !== chapter) {
       initial.current = {
         position: mark.position,
         offset: mark.offset,
@@ -376,6 +416,32 @@ export default function Reader({
     setPanel(null);
     setSelection(null);
   };
+  const chapterMark = (c: ReaderChapter): Bookmark => ({
+    id: crypto.randomUUID(),
+    kind: "chapter",
+    chapterId: c.id,
+    chapter: c.chapter,
+    href: c.href,
+    position: c.page || 0,
+    offset: c.chapter ? 0 : undefined,
+    label: c.title,
+    createdAt: Date.now(),
+  });
+  const bookmarkChapter = (c: ReaderChapter) =>
+    update((s) => {
+      const entry = s.shelf[book.id];
+      const exists = entry.bookmarks.some(
+        (b) => b.kind === "chapter" && b.chapterId === c.id,
+      );
+      const bookmarks = entry.bookmarks.filter(
+        (b) => !(b.kind === "chapter" && b.chapterId === c.id),
+      );
+      if (!exists) bookmarks.push(chapterMark(c));
+      return {
+        ...s,
+        shelf: { ...s.shelf, [book.id]: { ...entry, bookmarks } },
+      };
+    });
   const viewerMarks = marks.filter(
     (m) =>
       !m.anchor.chapter ||
@@ -387,13 +453,40 @@ export default function Reader({
       className={`reader theme-${settings.theme} ${settings.focus ? "reader-focused" : ""}`}
     >
       {settings.focus && (
-        <button
-          className="focus-exit"
-          aria-label={r("exitFocus")}
-          onClick={() => patchSettings({ focus: false })}
-        >
-          <CornersOut size={20} />
-        </button>
+        <>
+          <button
+            className="focus-exit"
+            aria-label={rt.exitFullscreen}
+            onClick={() => fullscreen(false)}
+          >
+            <CornersOut size={20} />
+          </button>
+          <nav className="fullscreen-navigation" aria-label={rt.fullscreen}>
+            <button
+              className="icon-button"
+              aria-label={t("previous")}
+              disabled={!ready}
+              onClick={() => navigation.current?.prev()}
+            >
+              <CaretLeft size={20} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label={t("contents")}
+              onClick={() => setPanel(panel === "contents" ? null : "contents")}
+            >
+              <List size={20} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label={t("next")}
+              disabled={!ready || isEnd}
+              onClick={() => navigation.current?.next()}
+            >
+              <CaretRight size={20} />
+            </button>
+          </nav>
+        </>
       )}
       <header className="reader-topbar">
         <button
@@ -408,6 +501,13 @@ export default function Reader({
           <span>{book.authors[0] || "MLibrary"}</span>
         </div>
         <div className="reader-actions">
+          <button
+            className="icon-button"
+            aria-label={rt.fullscreen}
+            onClick={() => fullscreen(true)}
+          >
+            <CornersOut size={22} />
+          </button>
           <button
             className="icon-button"
             aria-label={studio("editDetails")}
@@ -442,7 +542,14 @@ export default function Reader({
             <BookmarkSimple
               size={22}
               weight={
-                entry?.bookmarks.some((b) => b.position === position.position)
+                entry?.bookmarks.some(
+                  (b) =>
+                    b.kind !== "chapter" &&
+                    (position.cfi
+                      ? b.cfi === position.cfi
+                      : b.position === position.position &&
+                        b.chapter === chapter),
+                )
                   ? "fill"
                   : "regular"
               }
@@ -515,6 +622,14 @@ export default function Reader({
             <button className="text-button" onClick={onFindEdition}>
               {r("findEdition")}
             </button>
+            {book.sourceUrl && (
+              <button
+                className="button secondary"
+                onClick={() => setSourceView(book.sourceUrl)}
+              >
+                {r("openSource")}
+              </button>
+            )}
           </div>
         )}
         {content && !error && (
@@ -536,6 +651,8 @@ export default function Reader({
               />
             ) : content.type === "epub" ? (
               <EpubViewer
+                onChapters={setFileChapters}
+                direction={book.language === "ar" ? "rtl" : "ltr"}
                 marks={viewerMarks}
                 onSelect={select}
                 onEdit={editMark}
@@ -549,6 +666,8 @@ export default function Reader({
               />
             ) : content.type === "pdf" || content.type === "pdf-url" ? (
               <PdfViewer
+                onChapters={setFileChapters}
+                direction={book.language === "ar" ? "rtl" : "ltr"}
                 language={state.language}
                 marks={viewerMarks}
                 onSelect={select}
@@ -567,6 +686,14 @@ export default function Reader({
                 <BookOpen size={40} weight="thin" />
                 <h2>{r("unreadable")}</h2>
                 <p>{r("unavailableCopy")}</p>
+                {book.sourceUrl && (
+                  <button
+                    className="button secondary"
+                    onClick={() => setSourceView(book.sourceUrl)}
+                  >
+                    {r("openSource")}
+                  </button>
+                )}
                 {content.reason && (
                   <p className="edition-reason">
                     {st(
@@ -712,12 +839,11 @@ export default function Reader({
                   <button
                     className="button secondary focus-setting"
                     onClick={() => {
-                      patchSettings({ focus: true });
-                      setPanel(null);
+                      fullscreen(true);
                     }}
                   >
                     <CornersOut size={19} />
-                    {r("focusMode")}
+                    {rt.fullscreen}
                   </button>
                   <label className="setting-label">{t("theme")}</label>
                   <div className="theme-options">
@@ -827,6 +953,19 @@ export default function Reader({
                 </>
               ) : (
                 <>
+                  <ChapterBrowser
+                    chapters={chapters}
+                    current={
+                      position.chapterId ||
+                      (content?.type === "text" &&
+                        (content.chapter || chapter)) ||
+                      undefined
+                    }
+                    bookmarks={entry?.bookmarks || []}
+                    language={state.language}
+                    onOpen={(c) => jumpTo(chapterMark(c))}
+                    onBookmark={bookmarkChapter}
+                  />
                   <label className="setting-label">{t("bookmarks")}</label>
                   {entry?.bookmarks.length ? (
                     entry.bookmarks.map((mark) => (
@@ -868,35 +1007,6 @@ export default function Reader({
                     ))
                   ) : (
                     <p className="panel-note">{t("noBookmarks")}</p>
-                  )}
-                  {content?.type === "text" && content.chapters.length > 0 && (
-                    <>
-                      <label className="setting-label">{t("original")}</label>
-                      {content.chapters.map((ch) => (
-                        <button
-                          className="chapter-link"
-                          key={ch.id || ch.url}
-                          onClick={() => {
-                            initial.current = undefined;
-                            setJump(null);
-                            setChapter(
-                              ch.id ||
-                                decodeURIComponent(
-                                  new URL(ch.url).pathname.replace(
-                                    /^\/wiki\//,
-                                    "",
-                                  ),
-                                ),
-                            );
-                            setPanel(null);
-                          }}
-                          dir="auto"
-                        >
-                          {ch.title}
-                          <ArrowUpRight size={15} />
-                        </button>
-                      ))}
-                    </>
                   )}
                   <div className="panel-divider" />
                   <label className="setting-label">{t("attribution")}</label>
@@ -1034,6 +1144,8 @@ export default function Reader({
 }
 
 type ViewerProps = {
+  direction?: "rtl" | "ltr";
+  onChapters?: (chapters: ReaderChapter[]) => void;
   marks: ReadingMark[];
   onSelect: (selection: ReaderSelection) => void;
   onEdit: (mark: ReadingMark) => void;
@@ -1169,6 +1281,45 @@ function TextViewer({
     setIndex(indexFor(offset.current));
   }, [pages]);
   const safeIndex = Math.min(index, pages.length - 1);
+  const previewText = async (direction: "next" | "prev") => {
+    const next = safeIndex + (direction === "next" ? 1 : -1),
+      el = root.current;
+    if (!el || !pages[next]) return null;
+    const stage = previewStage(el);
+    try {
+      const article = el
+        .querySelector(".text-page")!
+        .cloneNode(true) as HTMLElement;
+      article.querySelector("[data-reading-text]")!.textContent =
+        pages[next].text;
+      stage.append(article);
+      return await capturePage(stage);
+    } finally {
+      stage.remove();
+    }
+  };
+  const commitText = (value: number) => {
+    offset.current = pages[value].offset;
+    setIndex(value);
+    if (settings.mode === "scroll")
+      root.current
+        ?.querySelector(`[data-page="${value}"]`)
+        ?.scrollIntoView({ block: "start", behavior: "smooth" });
+    else root.current?.scrollTo(0, 0);
+  };
+  useEffect(
+    () =>
+      installPageGestures(
+        root.current,
+        settings,
+        direction === "rtl",
+        previewText,
+        (dir) => commitText(safeIndex + (dir === "next" ? 1 : -1)),
+        (dir) =>
+          dir === "next" ? safeIndex < pages.length - 1 : safeIndex > 0,
+      ),
+    [safeIndex, pages, settings, direction],
+  );
   useEffect(() => {
     if (!fontsReady) return;
     offset.current = pages[safeIndex].offset;
@@ -1185,6 +1336,10 @@ function TextViewer({
     (next: number) => {
       const value = Math.max(0, Math.min(pages.length - 1, next));
       if (value === index) return;
+      if (Math.abs(value - index) > 1) {
+        commitText(value);
+        return;
+      }
       void turnPage(
         root.current,
         settings,
@@ -1200,9 +1355,10 @@ function TextViewer({
           else root.current?.scrollTo(0, 0);
         },
         root.current?.dir === "rtl",
+        previewText,
       );
     },
-    [index, pages, settings.mode],
+    [index, pages, settings],
   );
   useLayoutEffect(() => {
     navigation.current = {
@@ -1303,7 +1459,7 @@ function TextViewer({
           dy = e.changedTouches[0].clientY - touch.current.y;
         if (
           !window.getSelection()?.toString() &&
-          settings.mode !== "scroll" &&
+          settings.mode === "page" &&
           Math.abs(dx) > 70 &&
           Math.abs(dx) > Math.abs(dy) * 1.5
         )
@@ -1341,6 +1497,8 @@ function EpubViewer({
   marks,
   onSelect,
   onEdit,
+  onChapters,
+  direction = "ltr",
 }: ViewerProps & { data: ArrayBuffer; onError: (s: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const bookRef = useRef<EpubBook | null>(null);
@@ -1354,6 +1512,10 @@ function EpubViewer({
   editRef.current = onEdit;
   const painted = useRef<string[]>([]);
   const currentPage = useRef(0);
+  const chaptersRef = useRef<ReaderChapter[]>([]);
+  const currentCfi = useRef(initial?.cfi);
+  const boundary = useRef({ start: true, end: false });
+  const refreshEdges = useRef<(() => void) | undefined>(undefined);
   const paint = () => {
     const view = rendition.current;
     if (!view) return;
@@ -1381,7 +1543,7 @@ function EpubViewer({
       });
   };
   currentSettings.current = settings;
-  const applyTheme = useCallback(() => {
+  const applyTheme = useCallback((target = rendition.current) => {
     const s = currentSettings.current;
     const colors =
       s.theme === "night"
@@ -1389,7 +1551,7 @@ function EpubViewer({
         : s.theme === "sepia"
           ? ["#f1e7d3", "#493c2b"]
           : ["#fbfaf6", "#30352f"];
-    rendition.current?.themes.default({
+    target?.themes.default({
       body: {
         background: `${colors[0]} !important`,
         color: `${colors[1]} !important`,
@@ -1398,14 +1560,17 @@ function EpubViewer({
       },
       a: { color: "inherit !important" },
     });
-    rendition.current?.themes.fontSize(`${s.fontSize}px`);
+    target?.themes.fontSize(`${s.fontSize}px`);
   }, []);
   useEffect(() => {
     let active = true;
     let resize: ResizeObserver | undefined;
+    let removeEdges = () => {};
     (async () => {
       try {
-        const { default: ePub } = await import("epubjs");
+        const { default: ePub, Rendition: EpubRendition } = await import(
+          "epubjs"
+        );
         if (!active || !container.current) return;
         const book = ePub(data.slice(0));
         bookRef.current = book;
@@ -1431,46 +1596,45 @@ function EpubViewer({
           allowScriptedContent: false,
         });
         rendition.current = view;
-        view.hooks.render.register(
-          (frame: {
-            contents?: { document: Document; window: Window };
-            expand: () => void;
-          }) => {
-            const contents = frame.contents;
-            if (!contents) return;
-            let changed = false;
-            // Some editions place accessible image captions at left:-999em.
-            // epub.js measures their text range as hundreds of blank columns.
-            // Keep those captions in the accessibility tree, clipped in place.
-            for (const element of contents.document.body.querySelectorAll<HTMLElement>(
-              "*",
-            )) {
-              const css = contents.window.getComputedStyle(element);
-              if (
-                css.position !== "absolute" ||
-                parseFloat(css.left) >= -1000 ||
-                !Number.isFinite(parseFloat(css.left))
-              )
-                continue;
-              for (const [property, value] of Object.entries({
-                left: contents.window.getComputedStyle(contents.document.body)
-                  .paddingLeft,
-                top: contents.window.getComputedStyle(contents.document.body)
-                  .paddingTop,
-                width: "1px",
-                height: "1px",
-                "font-size": "0",
-                "line-height": "0",
-                margin: "0",
-                overflow: "hidden",
-                "clip-path": "inset(50%)",
-              }))
-                element.style.setProperty(property, value, "important");
-              changed = true;
-            }
-            if (changed) frame.expand();
-          },
-        );
+        const prepareFrame = (frame: {
+          contents?: { document: Document; window: Window };
+          expand: () => void;
+        }) => {
+          const contents = frame.contents;
+          if (!contents) return;
+          let changed = false;
+          // Some editions place accessible image captions at left:-999em.
+          // epub.js measures their text range as hundreds of blank columns.
+          // Keep those captions in the accessibility tree, clipped in place.
+          for (const element of contents.document.body.querySelectorAll<HTMLElement>(
+            "*",
+          )) {
+            const css = contents.window.getComputedStyle(element);
+            if (
+              css.position !== "absolute" ||
+              parseFloat(css.left) >= -1000 ||
+              !Number.isFinite(parseFloat(css.left))
+            )
+              continue;
+            for (const [property, value] of Object.entries({
+              left: contents.window.getComputedStyle(contents.document.body)
+                .paddingLeft,
+              top: contents.window.getComputedStyle(contents.document.body)
+                .paddingTop,
+              width: "1px",
+              height: "1px",
+              "font-size": "0",
+              "line-height": "0",
+              margin: "0",
+              overflow: "hidden",
+              "clip-path": "inset(50%)",
+            }))
+              element.style.setProperty(property, value, "important");
+            changed = true;
+          }
+          if (changed) frame.expand();
+        };
+        view.hooks.render.register(prepareFrame);
         view.on("selected", (cfi: string, contents: { window: Window }) => {
           const text = contents.window.getSelection()?.toString() || "";
           if (text.trim() && text.length <= 5000)
@@ -1484,13 +1648,17 @@ function EpubViewer({
           (loc: {
             start: {
               cfi: string;
+              href: string;
               index: number;
               displayed: { page: number; total: number };
             };
             atEnd: boolean;
+            atStart: boolean;
           }) => {
             if (!active) return;
             currentPage.current = loc.start.displayed.page - 1;
+            currentCfi.current = loc.start.cfi;
+            boundary.current = { start: loc.atStart, end: loc.atEnd };
             const length =
               (book.spine as unknown as { length: number }).length || 1;
             const fraction =
@@ -1502,12 +1670,54 @@ function EpubViewer({
               position: loc.start.displayed.page - 1,
               total: loc.start.displayed.total,
               cfi: loc.start.cfi,
+              chapterId: chapterAtHref(chaptersRef.current, loc.start.href)?.id,
+              chapterTitle: chapterAtHref(chaptersRef.current, loc.start.href)
+                ?.title,
               percent: loc.atEnd ? 100 : Math.min(99, fraction * 100),
               updatedAt: Date.now(),
             });
           },
         );
         // Imported EPUBs are untrusted: iframe scripting remains disabled.
+        const preview = async (dir: "next" | "prev") => {
+          if (
+            !container.current ||
+            !currentCfi.current ||
+            (dir === "next" ? boundary.current.end : boundary.current.start)
+          )
+            return null;
+          const stage = previewStage(container.current);
+          const shadow = new EpubRendition(book, {
+            ...size(),
+            flow: "paginated",
+            spread: "none",
+            allowScriptedContent: false,
+          });
+          try {
+            shadow.hooks.render.register(prepareFrame);
+            await shadow.attachTo(stage);
+            applyTheme(shadow);
+            await shadow.display(currentCfi.current);
+            await (dir === "next" ? shadow.next() : shadow.prev());
+            await pageFrame();
+            return await capturePage(stage);
+          } finally {
+            shadow.destroy();
+            stage.remove();
+          }
+        };
+        refreshEdges.current = () => {
+          removeEdges();
+          removeEdges = installPageGestures(
+            container.current,
+            currentSettings.current,
+            direction === "rtl",
+            preview,
+            (dir) => (dir === "next" ? view.next() : view.prev()),
+            (dir) =>
+              !(dir === "next" ? boundary.current.end : boundary.current.start),
+          );
+        };
         navigation.current = {
           next: () => {
             void turnPage(
@@ -1515,7 +1725,8 @@ function EpubViewer({
               currentSettings.current,
               "next",
               () => view.next(),
-              container.current?.closest("[dir=rtl]") !== null,
+              direction === "rtl",
+              preview,
             );
           },
           prev: () => {
@@ -1524,15 +1735,27 @@ function EpubViewer({
               currentSettings.current,
               "prev",
               () => view.prev(),
-              container.current?.closest("[dir=rtl]") !== null,
+              direction === "rtl",
+              preview,
             );
           },
         };
         await book.ready;
         if (!active) return;
+        const toc = await book.loaded.navigation;
+        chaptersRef.current = epubChapters(
+          toc.toc,
+          (
+            book.spine as unknown as {
+              spineItems: { href: string; idref?: string }[];
+            }
+          ).spineItems,
+        );
+        onChapters?.(chaptersRef.current);
         applyTheme();
         await view.display(initial?.cfi);
         paint();
+        refreshEdges.current();
         if (!active) return;
         resize = new ResizeObserver(() => {
           if (!container.current) return;
@@ -1556,6 +1779,8 @@ function EpubViewer({
     return () => {
       active = false;
       resize?.disconnect();
+      removeEdges();
+      refreshEdges.current = undefined;
       rendition.current?.destroy();
       bookRef.current?.destroy();
       rendition.current = null;
@@ -1564,6 +1789,9 @@ function EpubViewer({
   useEffect(() => {
     paint();
   }, [marks]);
+  useEffect(() => {
+    refreshEdges.current?.();
+  }, [settings]);
   useEffect(() => {
     applyTheme();
   }, [
@@ -1574,9 +1802,10 @@ function EpubViewer({
     applyTheme,
   ]);
   useEffect(() => {
-    if (jump?.cfi) void rendition.current?.display(jump.cfi);
+    if (jump?.cfi || jump?.href)
+      void rendition.current?.display(jump.cfi || jump.href);
   }, [jump]);
-  return <div className="epub-reader" ref={container} />;
+  return <div className="epub-reader" dir={direction} ref={container} />;
 }
 
 function PdfViewer({
@@ -1592,6 +1821,8 @@ function PdfViewer({
   marks,
   onSelect,
   onEdit,
+  onChapters,
+  direction = "ltr",
 }: ViewerProps & {
   language: Language;
   data?: ArrayBuffer | Blob;
@@ -1607,6 +1838,8 @@ function PdfViewer({
   const [textReady, setTextReady] = useState(0);
   const [scanning, setScanning] = useState(false);
   const renderedPage = useRef(-1);
+  const [availableHeight, setAvailableHeight] = useState(700);
+  const pdfChapters = useRef<ReaderChapter[]>([]);
   const cropPage = async (
     region: NonNullable<ReadingAnchor["region"]>,
     signal: AbortSignal,
@@ -1725,7 +1958,53 @@ function PdfViewer({
         });
         task = loading;
         const document = await loading.promise;
-        if (active) setPdf(document);
+        if (active) {
+          setPdf(document);
+          void (async () => {
+            const chapters: ReaderChapter[] = [];
+            const walk = async (
+              items: Awaited<ReturnType<PDFDocumentProxy["getOutline"]>>,
+              depth: number,
+            ) => {
+              if (!items || depth > 12) return;
+              for (const item of items) {
+                if (chapters.length >= 500 || !active) break;
+                try {
+                  const dest =
+                    typeof item.dest === "string"
+                      ? await document.getDestination(item.dest)
+                      : item.dest;
+                  const page =
+                    dest &&
+                    (typeof dest[0] === "number"
+                      ? dest[0]
+                      : await document.getPageIndex(dest[0]));
+                  if (
+                    typeof page === "number" &&
+                    page >= 0 &&
+                    page < document.numPages
+                  )
+                    chapters.push({
+                      id: `pdf:${page}:${chapters.length}`,
+                      title: item.title,
+                      page,
+                      depth,
+                    });
+                } catch {
+                  /* An invalid outline entry must not prevent reading. */
+                }
+                await walk(item.items, depth + 1);
+              }
+            };
+            await walk(await document.getOutline(), 0);
+            if (active) {
+              pdfChapters.current = chapters;
+              onChapters?.(chapters);
+            }
+          })().catch(() => {
+            if (active) onChapters?.([]);
+          });
+        }
       } catch (e) {
         if (active)
           onError(
@@ -1741,9 +2020,10 @@ function PdfViewer({
   }, [data, url]);
   useEffect(() => {
     if (!root.current) return;
-    const observer = new ResizeObserver(() =>
-      setWidth(root.current!.clientWidth - 32),
-    );
+    const observer = new ResizeObserver(() => {
+      setWidth(root.current!.clientWidth - 32);
+      setAvailableHeight(root.current!.clientHeight - 32);
+    });
     observer.observe(root.current);
     return () => observer.disconnect();
   }, []);
@@ -1757,7 +2037,13 @@ function PdfViewer({
         const page = await pdf.getPage(Math.min(index + 1, pdf.numPages));
         if (!active || !canvas.current) return;
         const viewport = page.getViewport({
-          scale: Math.min(2, width / page.getViewport({ scale: 1 }).width),
+          scale: Math.min(
+            2,
+            width / page.getViewport({ scale: 1 }).width,
+            settings.mode === "flip"
+              ? availableHeight / page.getViewport({ scale: 1 }).height
+              : Infinity,
+          ),
         });
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         const el = canvas.current;
@@ -1798,6 +2084,12 @@ function PdfViewer({
         if (active)
           onProgress({
             position: index,
+            chapterId: [...pdfChapters.current]
+              .filter((c) => (c.page || 0) <= index)
+              .sort((a, b) => (b.page || 0) - (a.page || 0))[0]?.id,
+            chapterTitle: [...pdfChapters.current]
+              .filter((c) => (c.page || 0) <= index)
+              .sort((a, b) => (b.page || 0) - (a.page || 0))[0]?.title,
             total: pdf.numPages,
             percent:
               pdf.numPages === 1 ? 100 : (index / (pdf.numPages - 1)) * 100,
@@ -1818,7 +2110,49 @@ function PdfViewer({
       render?.cancel();
       layerTask?.cancel();
     };
-  }, [pdf, index, width, onProgress, onError]);
+  }, [pdf, index, width, availableHeight, settings.mode, onProgress, onError]);
+  const previewPdf = async (dir: "next" | "prev") => {
+    const target = index + (dir === "next" ? 1 : -1);
+    if (!pdf || !root.current || target < 0 || target >= pdf.numPages)
+      return null;
+    const stage = previewStage(root.current);
+    try {
+      const page = await pdf.getPage(target + 1),
+        base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({
+        scale: Math.min(2, width / base.width, availableHeight / base.height),
+      });
+      const image = document.createElement("canvas");
+      image.width = viewport.width;
+      image.height = viewport.height;
+      Object.assign(image.style, { display: "block", margin: "0 auto" });
+      stage.append(image);
+      await page.render({ canvas: image, viewport }).promise;
+      return await capturePage(stage);
+    } finally {
+      stage.remove();
+    }
+  };
+  const commitPdf = async (target: number) => {
+    renderedPage.current = -1;
+    setIndex(target);
+    root.current?.scrollTo(0, 0);
+    await waitForPage(() => renderedPage.current === target, root.current);
+  };
+  useEffect(
+    () =>
+      installPageGestures(
+        root.current,
+        settings,
+        direction === "rtl",
+        previewPdf,
+        (dir) => commitPdf(index + (dir === "next" ? 1 : -1)),
+        (dir) =>
+          !scanning &&
+          (dir === "next" ? index < (pdf?.numPages || 1) - 1 : index > 0),
+      ),
+    [pdf, index, width, availableHeight, settings, scanning, direction],
+  );
   useEffect(() => {
     const go = (target: number) => {
       if (target === index || scanning) return;
@@ -1835,7 +2169,8 @@ function PdfViewer({
             root.current,
           );
         },
-        language === "ar",
+        direction === "rtl",
+        previewPdf,
       );
     };
     navigation.current = {
@@ -1846,7 +2181,16 @@ function PdfViewer({
         go(Math.max(0, index - 1));
       },
     };
-  }, [pdf, navigation, index, settings, scanning, language]);
+  }, [
+    pdf,
+    navigation,
+    index,
+    settings,
+    scanning,
+    direction,
+    width,
+    availableHeight,
+  ]);
   useEffect(() => {
     if (jump) setIndex(jump.position);
   }, [jump]);

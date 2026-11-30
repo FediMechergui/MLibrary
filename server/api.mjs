@@ -25,6 +25,7 @@ import { gallicaLink, gallicaMetadata } from "./gallica.mjs";
 import { getReaderFileChunk } from "./reading.mjs";
 import { diagnose } from "./source-policy.mjs";
 import { sourceAudit } from "./source-audit.mjs";
+import { coverOptions, coverOptionsInput } from "./covers.mjs";
 import {
   standardBook,
   standardFileChunk,
@@ -55,9 +56,23 @@ export default async function handler(request) {
   const url = new URL(request.url),
     path = url.pathname.replace(/^\/(?:api|\.netlify\/functions\/api)/, "");
   try {
+    if (path === "/covers") {
+      const data = await coverOptions(coverOptionsInput(url.searchParams));
+      return Response.json(data, {
+        headers: {
+          ...headers,
+          "Cache-Control": data.partial
+            ? "public, max-age=300"
+            : "public, max-age=3600",
+          "Netlify-CDN-Cache-Control": data.partial
+            ? "public, s-maxage=300"
+            : "public, s-maxage=86400",
+        },
+      });
+    }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.6.0", time: new Date().toISOString() },
+        { status: "ok", version: "1.7.0", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
@@ -229,39 +244,41 @@ export default async function handler(request) {
       },
       {
         status:
-          path === "/import-community" && /Invalid/.test(error.message)
+          path === "/covers" && error.status === 400
             ? 400
-            : [401, 403, 429].includes(error.status)
-              ? error.status
-              : (path === "/import-collection" &&
-                    error.message.startsWith("Invalid ")) ||
-                  (path === "/import-openaccess" &&
-                    error.message === "Invalid open-access book link") ||
-                  (path === "/content" &&
-                    [
-                      "Unsupported book identifier",
-                      "Invalid reader format",
-                      "Invalid Standard Ebooks edition",
-                      "Invalid community edition",
-                    ].includes(error.message)) ||
-                  (path === "/import-standard" &&
-                    [
-                      "Invalid URL",
-                      "Invalid Standard Ebooks edition",
-                      "Paste an individual Standard Ebooks book page URL.",
-                    ].includes(error.message)) ||
-                  (path === "/file" &&
-                    [
-                      "Invalid reader file range",
-                      "Invalid open-access edition",
-                    ].includes(error.message))
-                ? 400
-                : path === "/file" &&
-                    error.message === "No publicly accessible reader file"
-                  ? 404
-                  : error.status === 404
+            : path === "/import-community" && /Invalid/.test(error.message)
+              ? 400
+              : [401, 403, 429].includes(error.status)
+                ? error.status
+                : (path === "/import-collection" &&
+                      error.message.startsWith("Invalid ")) ||
+                    (path === "/import-openaccess" &&
+                      error.message === "Invalid open-access book link") ||
+                    (path === "/content" &&
+                      [
+                        "Unsupported book identifier",
+                        "Invalid reader format",
+                        "Invalid Standard Ebooks edition",
+                        "Invalid community edition",
+                      ].includes(error.message)) ||
+                    (path === "/import-standard" &&
+                      [
+                        "Invalid URL",
+                        "Invalid Standard Ebooks edition",
+                        "Paste an individual Standard Ebooks book page URL.",
+                      ].includes(error.message)) ||
+                    (path === "/file" &&
+                      [
+                        "Invalid reader file range",
+                        "Invalid open-access edition",
+                      ].includes(error.message))
+                  ? 400
+                  : path === "/file" &&
+                      error.message === "No publicly accessible reader file"
                     ? 404
-                    : 502,
+                    : error.status === 404
+                      ? 404
+                      : 502,
         headers: { ...headers, "Cache-Control": "no-store" },
       },
     );

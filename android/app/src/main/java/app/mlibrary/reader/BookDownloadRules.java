@@ -18,6 +18,8 @@ public final class BookDownloadRules {
             if (host.equals("unglue.it") || host.equals("files.unglue.it")) return "unglue";
             if (host.equals("www.fadedpage.com")) return "fadedpage";
             if (host.equals("www.globalgreyebooks.com")) return "globalgrey";
+            // DOAB records can lead to an OAPEN-hosted public edition.
+            if (host.equals("library.oapen.org") || host.equals("directory.doabooks.org")) return "openaccess";
             for (String domain : new String[]{"annas-archive.gd", "annas-archive.gl", "annas-archive.pk"})
                 if (host.equals(domain) || host.endsWith("." + domain)) return "annas";
             return "";

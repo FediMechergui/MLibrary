@@ -12,6 +12,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +23,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run catalog:openiti
+        id: openiti
+        continue-on-error: true
       - run: node scripts/seed-community.mjs
+        id: community
+        continue-on-error: true
+      - name: Require at least one successful refresh
+        if: steps.openiti.outcome == 'failure' && steps.community.outcome == 'failure'
+        run: exit 1
       - name: Validate catalogue before committing
         run: node --test tests/openiti.test.mjs tests/community.test.mjs
       - name: Save changed official metadata and run deployment checks

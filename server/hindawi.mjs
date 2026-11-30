@@ -1,5 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { readBytes } from "./openaccess.mjs";
+import { upstreamFetch } from "./upstream.mjs";
 
 const copies = new Map(),
   pending = new Map();
@@ -74,10 +75,12 @@ async function download(id) {
   await queue;
   // The publisher advertises this public PDF server on its ordinary book pages.
   // Request the complete file; do not solve challenges or fall back to restricted EPUBs.
-  const response = await fetch(
+  const response = await upstreamFetch(
     `https://downloads.hindawi.org/books/${id}.pdf`,
     {
       redirect: "error",
+      timeoutMs: 25000,
+      retries: 0,
       signal: AbortSignal.timeout(25000),
       headers: {
         "User-Agent":

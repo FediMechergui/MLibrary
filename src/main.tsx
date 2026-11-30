@@ -14,6 +14,7 @@ import "./reading-room.css";
 import "./release.css";
 import "./studio.css";
 import "./backup.css";
+import "./reader-update.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

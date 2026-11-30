@@ -1,5 +1,5 @@
 import type { Book } from "../types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 export function BookCover({
   book,
   large = false,
@@ -8,6 +8,7 @@ export function BookCover({
   large?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [book.cover]);
   const hash = [...book.id].reduce((a, c) => a + c.charCodeAt(0), 0);
   const useImage = book.cover && !failed;
   return (

@@ -15,6 +15,9 @@ export type Book = {
   formats: string[];
   year?: number;
   downloads?: number;
+  isbn?: string[];
+  coverSource?: string;
+  originalCover?: string | null;
 };
 export type BookContent =
   | {
@@ -100,6 +103,8 @@ export type Progress = {
   offset?: number;
   chapter?: string;
   fragment?: string;
+  chapterId?: string;
+  chapterTitle?: string;
   updatedAt: number;
 };
 export type Bookmark = {
@@ -111,6 +116,17 @@ export type Bookmark = {
   createdAt: number;
   chapter?: string;
   fragment?: string;
+  kind?: "page" | "chapter";
+  chapterId?: string;
+  href?: string;
+};
+export type ReaderChapter = {
+  id: string;
+  title: string;
+  depth: number;
+  href?: string;
+  page?: number;
+  chapter?: string;
 };
 export type ShelfEntry = {
   book: Book;

@@ -1,5 +1,6 @@
 import { DOMParser } from "linkedom";
 import { oapenId } from "./openaccess-catalog.mjs";
+import { upstreamFetch } from "./upstream.mjs";
 
 const repositories = {
   oapen: {
@@ -100,7 +101,9 @@ async function pacedFetch(url, options = {}) {
     });
   queues.set(host, turn);
   await turn;
-  const response = await fetch(url, {
+  const response = await upstreamFetch(url, {
+    timeoutMs: 20000,
+    retries: 0,
     ...options,
     redirect: "manual",
     signal: AbortSignal.timeout(20000),

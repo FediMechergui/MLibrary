@@ -6,6 +6,8 @@ A multilingual book-discovery and reading app for the web and Android. React 19,
 
 **Repository:** https://github.com/FediMechergui/MLibrary
 
+**Version 1.7.0:** [Android update](https://github.com/FediMechergui/MLibrary/releases/tag/v1.7.0). Immersive fullscreen, finger-controlled page folds, searchable chapters and chapter bookmarks, alternate edition covers, and more resilient source requests/refreshes. [Release details](docs/RELEASE-1.7.md) · [Current 15-source audit](docs/SOURCE-AUDIT-1.7.md).
+
 **Version 1.6.0:** [Android release](https://github.com/FediMechergui/MLibrary/releases/tag/v1.6.0). Faded Page, Global Grey and Unglue.it add **11,157 source editions** with automatic download into the offline reader. Anna’s Archive has browser-assisted search/import; Open SLUM supplies provider status. [Coverage, verification and limitations](docs/CANDIDATES-1.6.md).
 
 **Version 1.5.0:** [Android release](https://github.com/FediMechergui/MLibrary/releases/tag/v1.5.0). Portable backups with offline book files, optional encrypted device sync, 7,098 primary Arabic OpenITI editions, 710 French Gallica texts, automatic checked deployments, and a separately signed store bundle. [Release details](docs/RELEASE-1.5.md) · [Play preparation](docs/STORE-READINESS.md).
@@ -71,19 +73,19 @@ The Gutenberg CSV has no copyright field. Before serving an online Gutenberg tex
 
 ## API
 
-| Endpoint                                            | Purpose                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------ |
-| `GET /api/search?q=&language=all&source=all&page=1` | Search with source-level totals and partial-failure status   |
-| `GET /api/content?id=gutenberg:84`                  | Rights-checked Gutenberg text                                |
-| `GET /api/content?id=wikisource:ar:123`             | Selected Wikisource page, attribution, and links to subpages |
-| `GET /api/content?id=wikisource:fr:123&chapter=Title/Chapter` | Read a chapter belonging to the selected work |
-| `GET /api/content?id=archive:ITEM` | Publicly downloadable book text/file or explicit unavailable status |
-| `GET /api/content?id=openlibrary:OL123W&language=en` | Resolve a matching edition, then check its actual availability |
-| `GET /api/file?id=ARCHIVE_ID&name=FILE&start=0&end=262143` | Deliver a validated public EPUB/PDF byte range, at most 1 MiB, for the app reader |
-| `GET /api/sources`                                  | Integrated, discovery, and directory sources                 |
-| `GET /api/sync-status`                              | Last scheduled update                                        |
-| `GET /api/health`                                   | Backend health                                               |
-| `GET /api/import-standard?url=BOOK_PAGE` | Resolve one public Standard Ebooks edition for automatic EPUB import |
+| Endpoint                                                      | Purpose                                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `GET /api/search?q=&language=all&source=all&page=1`           | Search with source-level totals and partial-failure status                        |
+| `GET /api/content?id=gutenberg:84`                            | Rights-checked Gutenberg text                                                     |
+| `GET /api/content?id=wikisource:ar:123`                       | Selected Wikisource page, attribution, and links to subpages                      |
+| `GET /api/content?id=wikisource:fr:123&chapter=Title/Chapter` | Read a chapter belonging to the selected work                                     |
+| `GET /api/content?id=archive:ITEM`                            | Publicly downloadable book text/file or explicit unavailable status               |
+| `GET /api/content?id=openlibrary:OL123W&language=en`          | Resolve a matching edition, then check its actual availability                    |
+| `GET /api/file?id=ARCHIVE_ID&name=FILE&start=0&end=262143`    | Deliver a validated public EPUB/PDF byte range, at most 1 MiB, for the app reader |
+| `GET /api/sources`                                            | Integrated, discovery, and directory sources                                      |
+| `GET /api/sync-status`                                        | Last scheduled update                                                             |
+| `GET /api/health`                                             | Backend health                                                                    |
+| `GET /api/import-standard?url=BOOK_PAGE`                      | Resolve one public Standard Ebooks edition for automatic EPUB import              |
 
 `/content` accepts `format=auto|text|epub|pdf` for Archive and Open Library, and `standardebooks:author/title` IDs for individual publisher EPUBs. `/search` accepts `exclude=wikisource,archive` for combined searches. `/sources` includes dated audit findings and tailored recovery instructions. `SOURCE_POLICIES` configures bounded per-provider network timeouts/retries; see `.env.example`.
 

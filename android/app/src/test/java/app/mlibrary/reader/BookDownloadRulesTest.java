@@ -6,6 +6,13 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public class BookDownloadRulesTest {
+    @Test public void openAccessBrowserCanImportOapenButNeverUnlistedPublishers() {
+        assertEquals("openaccess", BookDownloadRules.publisher("https://directory.doabooks.org/handle/20.500.12854/184783"));
+        assertTrue(BookDownloadRules.publisherDownload("https://library.oapen.org/bitstream/20.500.12657/100945/1/book.pdf", "openaccess"));
+        assertFalse(BookDownloadRules.publisherDownload("https://library.oapen.org.evil.test/book.pdf", "openaccess"));
+        assertFalse(BookDownloadRules.publisherDownload("https://other-publisher.test/book.pdf", "openaccess"));
+        assertEquals("https://library.oapen.org/handle/20.500.12657/100945", BookDownloadRules.sourcePage("https://library.oapen.org/handle/20.500.12657/100945?session=private"));
+    }
     @Test public void publisherBrowserUsesFixedHostsAndStripsPrivateQueryParameters() {
         assertEquals("annas", BookDownloadRules.publisher("https://annas-archive.gd/search?q=history"));
         assertTrue(BookDownloadRules.publisherDownload("https://files.unglue.it/ebf/abcd.epub", "unglue"));

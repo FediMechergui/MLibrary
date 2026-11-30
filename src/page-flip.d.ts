@@ -22,6 +22,9 @@ declare module "page-flip" {
     loadFromImages(images: string[]): void;
     flipNext(): void;
     flipPrev(): void;
+    startUserTouch(point: { x: number; y: number }): void;
+    userMove(point: { x: number; y: number }, isTouch: boolean): void;
+    userStop(point: { x: number; y: number }): void;
     destroy(): void;
   }
 }

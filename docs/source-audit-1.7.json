@@ -1,0 +1,1170 @@
+{
+  "checkedAt": "2026-11-30T09:55:51.744Z",
+  "scope": "All 15 listed sources; representative searches and books, not every catalogue record.",
+  "checks": [
+    {
+      "source": "fadedpage",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://www.fadedpage.com/",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 19642,
+      "signature": "090d0a0d0a",
+      "title": "fadedpage.com",
+      "ms": 409
+    },
+    {
+      "source": "unglue",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://unglue.it/",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 59708,
+      "signature": "3c21444f43",
+      "title": "unglue.it &#151; Support Free eBooks",
+      "ms": 1622
+    },
+    {
+      "source": "globalgrey",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://www.globalgreyebooks.com/index.html",
+      "contentType": "text/html",
+      "bytes": 19817,
+      "signature": "3c21444f43",
+      "title": "Global Grey Ebooks: beautifully formatted free ebooks in a variety of genres",
+      "ms": 686
+    },
+    {
+      "source": "annas",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://annas-archive.gd/",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 131072,
+      "signature": "3c21646f63",
+      "title": "Anna’s Archive: LibGen (Library Genesis), Sci-Hub, Z-Library in one place - Anna’s Archive",
+      "ms": 1641
+    },
+    {
+      "source": "openiti",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://openiti.org/",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 43708,
+      "signature": "3c21444f43",
+      "title": "Open Islamicate Texts Initiative",
+      "ms": 448
+    },
+    {
+      "source": "gutenberg",
+      "name": "collection page",
+      "status": "fail",
+      "http": 503,
+      "url": "https://www.gutenberg.org/",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 913,
+      "signature": "3c21444f43",
+      "title": "Temporarily Down for Maintenance",
+      "ms": 720
+    },
+    {
+      "source": "wikisource",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://wikisource.org/wiki/Wikisource:Main_Page",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 131072,
+      "signature": "3c21444f43",
+      "title": "Wikisource",
+      "ms": 501
+    },
+    {
+      "source": "openlibrary",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://openlibrary.org/",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 94846,
+      "signature": "3c21444f43",
+      "title": "Welcome to Open Library | Open Library",
+      "ms": 993
+    },
+    {
+      "source": "hindawi",
+      "name": "collection page",
+      "status": "fail",
+      "http": 403,
+      "url": "https://www.safahat.org/books/",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5562,
+      "signature": "3c21444f43",
+      "title": "Just a moment...",
+      "ms": 261
+    },
+    {
+      "source": "archive",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://archive.org/details/texts",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 2138,
+      "signature": "3c21444f43",
+      "title": "Internet Archive: Digital Library of Free &amp; Borrowable Texts, Movies, Music &amp; Wayback Machine",
+      "ms": 703
+    },
+    {
+      "source": "gallica",
+      "name": "collection page",
+      "status": "fail",
+      "http": 403,
+      "url": "https://gallica.bnf.fr/",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5662,
+      "signature": "3c21444f43",
+      "title": "Attention Required! | Cloudflare",
+      "ms": 286
+    },
+    {
+      "source": "standardebooks",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://standardebooks.org/ebooks",
+      "contentType": "application/xhtml+xml; charset=utf-8",
+      "bytes": 35210,
+      "signature": "3c3f786d6c",
+      "title": "Browse Standard Ebooks - Standard Ebooks: Free and liberated ebooks, carefully produced for the true book lover",
+      "ms": 595
+    },
+    {
+      "source": "doab",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://doabooks.org/",
+      "contentType": "text/html;charset=UTF-8",
+      "bytes": 55126,
+      "signature": "3c21646f63",
+      "title": "Directory of Open Access Books | Directory of Open Access Books",
+      "ms": 709
+    },
+    {
+      "source": "oapen",
+      "name": "collection page",
+      "status": "pass",
+      "http": 200,
+      "url": "https://library.oapen.org/",
+      "contentType": "text/html;charset=utf-8",
+      "bytes": 34966,
+      "signature": "3c21444f43",
+      "title": "OAPEN Home",
+      "ms": 3463
+    },
+    {
+      "source": "qdl",
+      "name": "collection page",
+      "status": "fail",
+      "http": 403,
+      "url": "https://www.qdl.qa/",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5518,
+      "signature": "3c21444f43",
+      "title": "Just a moment...",
+      "ms": 260
+    },
+    {
+      "source": "hindawi",
+      "name": "original publisher redirect",
+      "status": "fail",
+      "http": 403,
+      "url": "https://www.safahat.org/books/",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5562,
+      "signature": "3c21444f43",
+      "title": "Just a moment...",
+      "ms": 437
+    },
+    {
+      "source": "standardebooks",
+      "name": "anonymous OPDS",
+      "status": "fail",
+      "http": 401,
+      "url": "https://standardebooks.org/feeds/opds",
+      "contentType": "application/xhtml+xml; charset=utf-8",
+      "bytes": 7665,
+      "signature": "3c3f786d6c",
+      "title": "The Standard Ebooks OPDS feed - Standard Ebooks: Free and liberated ebooks, carefully produced for the true book lover",
+      "ms": 456
+    },
+    {
+      "source": "standardebooks",
+      "name": "EPUB link returns landing HTML",
+      "status": "fail",
+      "http": 200,
+      "url": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub",
+      "contentType": "application/xhtml+xml; charset=utf-8",
+      "bytes": 9991,
+      "signature": "3c3f786d6c",
+      "title": "Your Download Has Started! - Standard Ebooks: Free and liberated ebooks, carefully produced for the true book lover",
+      "ms": 443
+    },
+    {
+      "source": "standardebooks",
+      "name": "individual EPUB via publisher download action",
+      "status": "pass",
+      "http": 200,
+      "url": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub?source=download",
+      "contentType": "application/epub+zip",
+      "bytes": 135391,
+      "signature": "504b030414",
+      "ms": 884
+    },
+    {
+      "source": "gallica",
+      "name": "document metadata",
+      "status": "fail",
+      "http": 403,
+      "url": "https://gallica.bnf.fr/services/OAIRecord?ark=ark:/12148/bpt6k5619759j",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5662,
+      "signature": "3c21444f43",
+      "title": "Attention Required! | Cloudflare",
+      "ms": 188
+    },
+    {
+      "source": "gallica",
+      "name": "scan manifest",
+      "status": "fail",
+      "http": 403,
+      "url": "https://gallica.bnf.fr/iiif/ark:/12148/bpt6k5619759j/manifest.json",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5662,
+      "signature": "3c21444f43",
+      "title": "Attention Required! | Cloudflare",
+      "ms": 189
+    },
+    {
+      "source": "oapen",
+      "name": "documented REST search",
+      "status": "fail",
+      "http": 403,
+      "url": "https://library.oapen.org/rest/search?query=history&expand=metadata,bitstreams&limit=1",
+      "contentType": "text/html; charset=utf-8",
+      "bytes": 46,
+      "signature": "596f752061",
+      "ms": 74
+    },
+    {
+      "source": "doab",
+      "name": "OAI identify",
+      "status": "pass",
+      "http": 200,
+      "url": "https://directory.doabooks.org/oai/request?verb=Identify",
+      "contentType": "text/xml;charset=UTF-8",
+      "bytes": 1299,
+      "signature": "3c3f786d6c",
+      "ms": 300
+    },
+    {
+      "source": "qdl",
+      "name": "English catalogue",
+      "status": "fail",
+      "http": 403,
+      "url": "https://www.qdl.qa/en/search/site",
+      "contentType": "text/html; charset=UTF-8",
+      "bytes": 5560,
+      "signature": "3c21444f43",
+      "title": "Just a moment...",
+      "ms": 173
+    },
+    {
+      "source": "fadedpage",
+      "name": "en search",
+      "status": "pass",
+      "count": 1,
+      "books": [
+        {
+          "id": "fadedpage:20140519",
+          "title": "Flatland--A Romance of Many Dimensions"
+        }
+      ],
+      "ms": 63
+    },
+    {
+      "source": "fadedpage",
+      "name": "en first result reader",
+      "status": "pass",
+      "id": "fadedpage:20140519",
+      "title": "Flatland--A Romance of Many Dimensions",
+      "type": "remote",
+      "format": "epub",
+      "ms": 453
+    },
+    {
+      "source": "fadedpage",
+      "name": "fr search",
+      "status": "pass",
+      "count": 1,
+      "books": [
+        {
+          "id": "fadedpage:20220141",
+          "title": "Le Feu sous la Cendre"
+        }
+      ],
+      "ms": 2
+    },
+    {
+      "source": "fadedpage",
+      "name": "fr first result reader",
+      "status": "pass",
+      "id": "fadedpage:20220141",
+      "title": "Le Feu sous la Cendre",
+      "type": "remote",
+      "format": "epub",
+      "ms": 209
+    },
+    {
+      "source": "globalgrey",
+      "name": "en search",
+      "status": "pass",
+      "count": 1,
+      "books": [
+        {
+          "id": "globalgrey:on-liberty",
+          "title": "On Liberty"
+        }
+      ],
+      "ms": 1
+    },
+    {
+      "source": "globalgrey",
+      "name": "en first result reader",
+      "status": "pass",
+      "id": "globalgrey:on-liberty",
+      "title": "On Liberty",
+      "type": "remote",
+      "format": "epub",
+      "ms": 264
+    },
+    {
+      "source": "unglue",
+      "name": "en search",
+      "status": "pass",
+      "count": 1,
+      "books": [
+        {
+          "id": "unglue:228329",
+          "title": "Mapping and the Citizen Sensor"
+        }
+      ],
+      "ms": 0
+    },
+    {
+      "source": "unglue",
+      "name": "en first result reader",
+      "status": "pass",
+      "id": "unglue:228329",
+      "title": "Mapping and the Citizen Sensor",
+      "type": "remote",
+      "format": "epub",
+      "ms": 0
+    },
+    {
+      "source": "unglue",
+      "name": "fr search",
+      "status": "pass",
+      "count": 1,
+      "books": [
+        {
+          "id": "unglue:140714",
+          "title": "Le temps des loups. Mission canis lupus"
+        }
+      ],
+      "ms": 0
+    },
+    {
+      "source": "unglue",
+      "name": "fr first result reader",
+      "status": "pass",
+      "id": "unglue:140714",
+      "title": "Le temps des loups. Mission canis lupus",
+      "type": "remote",
+      "format": "epub",
+      "ms": 0
+    },
+    {
+      "source": "gutenberg",
+      "name": "en search",
+      "status": "pass",
+      "count": 372,
+      "books": [
+        {
+          "id": "gutenberg:11",
+          "title": "Alice's Adventures in Wonderland"
+        },
+        {
+          "id": "gutenberg:12",
+          "title": "Through the Looking-Glass"
+        },
+        {
+          "id": "gutenberg:688",
+          "title": "The Goodness of St. Rocque, and Other Stories"
+        }
+      ],
+      "ms": 245
+    },
+    {
+      "source": "gutenberg",
+      "name": "en first result reader",
+      "status": "fail",
+      "error": "Source returned 503",
+      "ms": 946
+    },
+    {
+      "source": "gutenberg",
+      "name": "fr search",
+      "status": "pass",
+      "count": 2,
+      "books": [
+        {
+          "id": "gutenberg:4650",
+          "title": "Candide, ou l'optimisme"
+        },
+        {
+          "id": "gutenberg:59859",
+          "title": "Candide, ou l'optimisme"
+        }
+      ],
+      "ms": 17
+    },
+    {
+      "source": "gutenberg",
+      "name": "fr first result reader",
+      "status": "fail",
+      "error": "Source returned 503",
+      "ms": 1023
+    },
+    {
+      "source": "gutenberg",
+      "name": "ar search",
+      "status": "pass",
+      "count": 0,
+      "books": [],
+      "ms": 3
+    },
+    {
+      "source": "wikisource",
+      "name": "en search",
+      "status": "pass",
+      "count": 7575,
+      "books": [
+        {
+          "id": "wikisource:en:3600099",
+          "title": "Alice"
+        },
+        {
+          "id": "wikisource:en:1434",
+          "title": "Through the Looking-Glass, and What Alice Found There"
+        },
+        {
+          "id": "wikisource:en:619600",
+          "title": "Alice in Wonderland in Words of One Syllable"
+        }
+      ],
+      "ms": 398
+    },
+    {
+      "source": "wikisource",
+      "name": "en first result reader",
+      "status": "pass",
+      "id": "wikisource:en:3600099",
+      "title": "Alice",
+      "type": "text",
+      "chars": 629,
+      "chapters": 0,
+      "ms": 202
+    },
+    {
+      "source": "wikisource",
+      "name": "fr search",
+      "status": "pass",
+      "count": 7237,
+      "books": [
+        {
+          "id": "wikisource:fr:341801",
+          "title": "Candide, ou l’Optimisme"
+        },
+        {
+          "id": "wikisource:fr:341931",
+          "title": "Candide, ou l’Optimisme/Garnier 1877"
+        },
+        {
+          "id": "wikisource:fr:3280124",
+          "title": "Lyon en l’an 2000/Candide à Lyon"
+        }
+      ],
+      "ms": 398
+    },
+    {
+      "source": "wikisource",
+      "name": "fr first result reader",
+      "status": "pass",
+      "id": "wikisource:fr:341801",
+      "title": "Candide, ou l’Optimisme",
+      "type": "text",
+      "chars": 375,
+      "chapters": 2,
+      "ms": 322
+    },
+    {
+      "source": "wikisource",
+      "name": "ar search",
+      "status": "pass",
+      "count": 10910,
+      "books": [
+        {
+          "id": "wikisource:ar:9594",
+          "title": "مقدمة فتح الباري"
+        },
+        {
+          "id": "wikisource:ar:1898",
+          "title": "مقدمة ابن خلدون"
+        },
+        {
+          "id": "wikisource:ar:9700",
+          "title": "مقدمة ابن الصلاح"
+        }
+      ],
+      "ms": 385
+    },
+    {
+      "source": "wikisource",
+      "name": "ar first result reader",
+      "status": "pass",
+      "id": "wikisource:ar:9594",
+      "title": "مقدمة فتح الباري",
+      "type": "text",
+      "chars": 5154,
+      "chapters": 99,
+      "ms": 217
+    },
+    {
+      "source": "openlibrary",
+      "name": "en search",
+      "status": "pass",
+      "count": 12243,
+      "books": [
+        {
+          "id": "openlibrary:OL3845146W",
+          "title": "Innocent Abroad"
+        },
+        {
+          "id": "openlibrary:OL453668W",
+          "title": "Witches Abroad"
+        },
+        {
+          "id": "openlibrary:OL413674W",
+          "title": "Tom Sawyer Abroad"
+        }
+      ],
+      "ms": 777
+    },
+    {
+      "source": "openlibrary",
+      "name": "en first result reader",
+      "status": "unavailable",
+      "id": "openlibrary:OL3845146W",
+      "title": "Innocent Abroad",
+      "type": "source",
+      "message": "This catalogue record does not provide a readable digital edition in the selected language. Import your EPUB, PDF, or text copy to read and highlight it here.",
+      "ms": 2325
+    },
+    {
+      "source": "openlibrary",
+      "name": "fr search",
+      "status": "pass",
+      "count": 194,
+      "books": [
+        {
+          "id": "openlibrary:OL893707W",
+          "title": "Madame Bovary"
+        },
+        {
+          "id": "openlibrary:OL857580W",
+          "title": "La orgía perpetua"
+        },
+        {
+          "id": "openlibrary:OL43029832W",
+          "title": "Madame Bovary"
+        }
+      ],
+      "ms": 408
+    },
+    {
+      "source": "openlibrary",
+      "name": "fr first result reader",
+      "status": "pass",
+      "id": "openlibrary:OL893707W",
+      "title": "Madame Bovary",
+      "type": "text",
+      "chars": 1053942,
+      "chapters": 0,
+      "ms": 7747
+    },
+    {
+      "source": "openlibrary",
+      "name": "ar search",
+      "status": "pass",
+      "count": 10,
+      "books": [
+        {
+          "id": "openlibrary:OL39606924W",
+          "title": "ألف ليلة و ليلة"
+        },
+        {
+          "id": "openlibrary:OL39575373W",
+          "title": "ألف ليلة وليلة.com"
+        },
+        {
+          "id": "openlibrary:OL1599691W",
+          "title": "ليالي ألف ليلة"
+        }
+      ],
+      "ms": 984
+    },
+    {
+      "source": "openlibrary",
+      "name": "ar first result reader",
+      "status": "unavailable",
+      "id": "openlibrary:OL39606924W",
+      "title": "ألف ليلة و ليلة",
+      "type": "source",
+      "message": "This catalogue record does not provide a readable digital edition in the selected language. Import your EPUB, PDF, or text copy to read and highlight it here.",
+      "ms": 719
+    },
+    {
+      "source": "archive",
+      "name": "en search",
+      "status": "pass",
+      "count": 40023,
+      "books": [
+        {
+          "id": "archive:abroadcranethoma00craniala",
+          "title": "Abroad"
+        },
+        {
+          "id": "archive:Sampson_Option",
+          "title": "The Samson Option: Israel's Nuclear Arsenal & American Foreign Policy"
+        },
+        {
+          "id": "archive:TragedyAndHope_501",
+          "title": "Tragedy and Hope"
+        }
+      ],
+      "ms": 1027
+    },
+    {
+      "source": "archive",
+      "name": "en first result reader",
+      "status": "pass",
+      "id": "archive:abroadcranethoma00craniala",
+      "title": "Abroad",
+      "type": "text",
+      "chars": 36043,
+      "chapters": 0,
+      "ms": 3797
+    },
+    {
+      "source": "archive",
+      "name": "fr search",
+      "status": "pass",
+      "count": 65,
+      "books": [
+        {
+          "id": "archive:madamebovarymoeu00flau",
+          "title": "Madame Bovary : moeurs de province"
+        },
+        {
+          "id": "archive:MadameBovaryGustaveFlaubert_201711",
+          "title": "Madame Bovary - Gustave Flaubert"
+        },
+        {
+          "id": "archive:MadameBovaryMursDeProvincecavecUnePrfaceParAdolpheGondry",
+          "title": "Madame Bovary: moeurs de province /cavec une preface par Adolphe Gondry"
+        }
+      ],
+      "ms": 369
+    },
+    {
+      "source": "archive",
+      "name": "fr first result reader",
+      "status": "pass",
+      "id": "archive:madamebovarymoeu00flau",
+      "title": "Madame Bovary : moeurs de province",
+      "type": "text",
+      "chars": 1045667,
+      "chapters": 0,
+      "ms": 3913
+    },
+    {
+      "source": "archive",
+      "name": "ar search",
+      "status": "pass",
+      "count": 299,
+      "books": [
+        {
+          "id": "archive:1_20210618_202106",
+          "title": "شرح المثنوي المعنوي المسمى بالمنهج القوي الشيخ يوسف ابن أحمد المولوي"
+        },
+        {
+          "id": "archive:123boukrika44_maktoob_20140109_2134",
+          "title": "ألف ليلة وليلة كاملة"
+        },
+        {
+          "id": "archive:aliadnanzoom_2345555432",
+          "title": "نجيب محفوظ - الأعمال الكاملة (10 أجزاء)"
+        }
+      ],
+      "ms": 1710
+    },
+    {
+      "source": "archive",
+      "name": "ar first result reader",
+      "status": "pass",
+      "id": "archive:1_20210618_202106",
+      "title": "شرح المثنوي المعنوي المسمى بالمنهج القوي الشيخ يوسف ابن أحمد المولوي",
+      "type": "text",
+      "chars": 1205456,
+      "chapters": 0,
+      "ms": 9134
+    },
+    {
+      "source": "doab",
+      "name": "en search",
+      "status": "pass",
+      "count": 4785,
+      "books": [
+        {
+          "id": "doab:184783",
+          "title": "Passing to América"
+        },
+        {
+          "id": "doab:151966",
+          "title": "The Routledge Handbook of Human-Animal Relations in the Byzantine World"
+        },
+        {
+          "id": "doab:183969",
+          "title": "Combating the Hydra"
+        }
+      ],
+      "ms": 351
+    },
+    {
+      "source": "doab",
+      "name": "en first result reader",
+      "status": "fail",
+      "error": "Source returned 403",
+      "ms": 12035
+    },
+    {
+      "source": "doab",
+      "name": "fr search",
+      "status": "pass",
+      "count": 1242,
+      "books": [
+        {
+          "id": "doab:185679",
+          "title": "La publicité en Chine"
+        },
+        {
+          "id": "doab:185730",
+          "title": "Des banques sous surveillance ?"
+        },
+        {
+          "id": "doab:185726",
+          "title": "Révolutions et relectures du passé"
+        }
+      ],
+      "ms": 28
+    },
+    {
+      "source": "doab",
+      "name": "fr first result reader",
+      "status": "unavailable",
+      "id": "doab:185679",
+      "title": "La publicité en Chine",
+      "type": "source",
+      "message": "No supported public file is available for this edition. Try another format, edition, or import your copy.",
+      "ms": 1513
+    },
+    {
+      "source": "doab",
+      "name": "ar search",
+      "status": "pass",
+      "count": 3,
+      "books": [
+        {
+          "id": "doab:185482",
+          "title": "السودان من عصور ما قبل التاريخ إلى فتح محمد علي"
+        },
+        {
+          "id": "doab:87292",
+          "title": "أطلس مصر المعاصرة"
+        },
+        {
+          "id": "doab:144573",
+          "title": "السلطان الشريف – الجذور الدينية والسياسية للدولة المخزنية في المغرب"
+        }
+      ],
+      "ms": 7
+    },
+    {
+      "source": "doab",
+      "name": "ar first result reader",
+      "status": "unavailable",
+      "id": "doab:185482",
+      "title": "السودان من عصور ما قبل التاريخ إلى فتح محمد علي",
+      "type": "source",
+      "message": "No supported public file is available for this edition. Try another format, edition, or import your copy.",
+      "ms": 1341
+    },
+    {
+      "source": "oapen",
+      "name": "en search",
+      "status": "pass",
+      "count": 3395,
+      "books": [
+        {
+          "id": "oapen:100945",
+          "title": "Passing to América"
+        },
+        {
+          "id": "oapen:94221",
+          "title": "Combating the Hydra"
+        },
+        {
+          "id": "oapen:28341",
+          "title": "Modernism as Institution"
+        }
+      ],
+      "ms": 92
+    },
+    {
+      "source": "oapen",
+      "name": "en first result reader",
+      "status": "fail",
+      "error": "Source returned 403",
+      "ms": 5262
+    },
+    {
+      "source": "oapen",
+      "name": "fr search",
+      "status": "pass",
+      "count": 47,
+      "books": [
+        {
+          "id": "oapen:105624",
+          "title": "Histoire du texte des ›Parva naturalia‹ d’Aristote"
+        },
+        {
+          "id": "oapen:91710",
+          "title": "Le privilège d'une éducation transnationale"
+        },
+        {
+          "id": "oapen:25750",
+          "title": "Le Théâtre de Dumas père, entre héritage et renouvellement"
+        }
+      ],
+      "ms": 33
+    },
+    {
+      "source": "oapen",
+      "name": "fr first result reader",
+      "status": "fail",
+      "error": "Source returned 403",
+      "ms": 10448
+    },
+    {
+      "source": "oapen",
+      "name": "ar search",
+      "status": "pass",
+      "count": 0,
+      "books": [],
+      "ms": 5
+    },
+    {
+      "source": "gallica",
+      "name": "fr search",
+      "status": "pass",
+      "count": 1,
+      "books": [
+        {
+          "id": "gallica:bpt6k5493777b",
+          "title": "Germinal"
+        }
+      ],
+      "ms": 9
+    },
+    {
+      "source": "gallica",
+      "name": "fr first result reader",
+      "status": "pass",
+      "id": "gallica:bpt6k5493777b",
+      "title": "Germinal",
+      "type": "text",
+      "chars": 1015916,
+      "chapters": 0,
+      "ms": 15
+    },
+    {
+      "source": "openiti",
+      "name": "ar search",
+      "status": "pass",
+      "count": 33,
+      "books": [
+        {
+          "id": "openiti:0505Ghazali.AsnafMaghrurin.JK010255-ara1",
+          "title": "أصناف المغرورين"
+        },
+        {
+          "id": "openiti:0505Ghazali.BidayatHidaya.Shamela0012718-ara1",
+          "title": "بداية الهداية"
+        },
+        {
+          "id": "openiti:0505Ghazali.Fadaih.JK000345-ara1",
+          "title": "فضائح الباطنية"
+        }
+      ],
+      "ms": 93
+    },
+    {
+      "source": "openiti",
+      "name": "ar first result reader",
+      "status": "pass",
+      "id": "openiti:0505Ghazali.AsnafMaghrurin.JK010255-ara1",
+      "title": "أصناف المغرورين",
+      "type": "text",
+      "chars": 36962,
+      "chapters": 0,
+      "ms": 491
+    },
+    {
+      "source": "archive",
+      "name": "restricted edition remains unavailable",
+      "status": "pass",
+      "type": "source",
+      "message": "This edition requires borrowing or source authorization; a public reader file is not offered.",
+      "ms": 648
+    },
+    {
+      "source": "archive",
+      "name": "actual scanned PDF bytes",
+      "status": "pass",
+      "bytes": 65536,
+      "total": 7005056,
+      "signature": "%PDF-",
+      "ms": 5582
+    },
+    {
+      "source": "hindawi",
+      "name": "advertised Arabic PDF reader import",
+      "status": "pass",
+      "type": "remote",
+      "format": "pdf",
+      "ms": 4299
+    },
+    {
+      "source": "standardebooks",
+      "name": "individual EPUB reader import",
+      "status": "pass",
+      "type": "remote",
+      "format": "epub",
+      "ms": 580
+    },
+    {
+      "source": "fadedpage",
+      "name": "real EPUB bytes",
+      "status": "pass",
+      "bytes": 65536,
+      "total": 374810,
+      "ms": 894
+    },
+    {
+      "source": "globalgrey",
+      "name": "real EPUB bytes",
+      "status": "pass",
+      "bytes": 65536,
+      "total": 533451,
+      "ms": 479
+    },
+    {
+      "source": "unglue",
+      "name": "real EPUB bytes",
+      "status": "pass",
+      "bytes": 65536,
+      "total": 1298708,
+      "ms": 1613
+    },
+    {
+      "source": "open-slum",
+      "name": "provider status",
+      "status": "pass",
+      "checkedAt": "2026-11-30T09:55:51.708Z",
+      "url": "https://open-slum.org/",
+      "domains": [
+        {
+          "domain": "annas-archive.gd",
+          "status": "PROTECTED"
+        },
+        {
+          "domain": "annas-archive.gl",
+          "status": "PROTECTED"
+        },
+        {
+          "domain": "annas-archive.pk",
+          "status": "PROTECTED"
+        }
+      ],
+      "note": "Availability reports do not prove books can be downloaded. PROTECTED means verification is required.",
+      "ms": 436
+    }
+  ],
+  "upstream": [
+    {
+      "host": "www.fadedpage.com",
+      "requests": 3,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "www.globalgreyebooks.com",
+      "requests": 2,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "www.gutenberg.org",
+      "requests": 4,
+      "retries": 2,
+      "lastStatus": 503,
+      "cooldownUntil": null
+    },
+    {
+      "host": "en.wikisource.org",
+      "requests": 2,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "fr.wikisource.org",
+      "requests": 2,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "ar.wikisource.org",
+      "requests": 2,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "openlibrary.org",
+      "requests": 8,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "archive.org",
+      "requests": 16,
+      "retries": 0,
+      "lastStatus": 302,
+      "cooldownUntil": null
+    },
+    {
+      "host": "dn760006.eu.archive.org",
+      "requests": 3,
+      "retries": 0,
+      "lastStatus": 206,
+      "cooldownUntil": null
+    },
+    {
+      "host": "dn760104.eu.archive.org",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "dn760102.eu.archive.org",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "directory.doabooks.org",
+      "requests": 3,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "library.oapen.org",
+      "requests": 5,
+      "retries": 0,
+      "lastStatus": 403,
+      "cooldownUntil": null
+    },
+    {
+      "host": "downloads.hindawi.org",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "standardebooks.org",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "unglue.it",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 302,
+      "cooldownUntil": null
+    },
+    {
+      "host": "files.unglue.it",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    },
+    {
+      "host": "open-slum.org",
+      "requests": 1,
+      "retries": 0,
+      "lastStatus": 200,
+      "cooldownUntil": null
+    }
+  ]
+}

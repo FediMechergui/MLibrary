@@ -1,4 +1,4 @@
-// Evidence: docs/SOURCE-AUDIT-1.0.md and scripts/audit-sources.mjs.
+// Evidence: docs/SOURCE-AUDIT-1.7.md and docs/source-audit-1.7.json.
 // These are dated observations, not a claim of continuous availability.
 const findings = {
   openiti: [
@@ -7,9 +7,9 @@ const findings = {
     "Search in Arabic or transliterated author/title. Open Contents for large works. Download fetches every section before marking the complete work offline. Files above 50 MiB require a smaller volume. Preserve OpenITI attribution and the CC BY-NC-SA license.",
   ],
   gutenberg: [
-    "working",
-    "English and French searches and full texts passed. An intermittent English text timeout passed on recheck. The Arabic query returned no matches; Arabic coverage is very limited.",
-    "Use Wikisource for Arabic. Text editions preserve the original Gutenberg license; two starter books also work without a source connection.",
+    "limited",
+    "The catalogue snapshot remains searchable, but live metadata and English/French text downloads returned HTTP 503 maintenance responses on 30 November. PGLAF reports rebuilding the website. The documented mirror also timed out from this server.",
+    "Previously saved editions and the two complete starter books remain readable. Try Wikisource, another edition, or local import while the provider recovers. Refresh failures preserve the last good catalogue.",
   ],
   wikisource: [
     "working",
@@ -23,7 +23,7 @@ const findings = {
   ],
   archive: [
     "limited",
-    "All three language searches passed. English and French text and actual PDF bytes passed. The previously failing Arabic edition now resolves to EPUB. Restricted editions correctly stay unavailable.",
+    "All three language searches and sampled full texts passed, along with actual PDF bytes. Restricted editions correctly stay unavailable.",
     "Automatic tries text, then EPUB/PDF when text fails. Choose PDF for scans or EPUB for reflowable text. Downloads retry interrupted chunks and save only complete files.",
   ],
   hindawi: [
@@ -43,17 +43,17 @@ const findings = {
   ],
   doab: [
     "limited",
-    "The public metadata export added 38,614 English, French and Arabic book records. A linked Ledizioni PDF returned verified bytes. Other publishers may require separate adapters; catalogue inclusion does not guarantee a downloadable file.",
-    "Search DOAB here or paste a book link. Public OAPEN and supported Ledizioni editions download into the reader with their license. Unsupported publisher links offer another edition or local import. Metadata refresh runs daily.",
+    "Searchable public metadata and the OAI endpoint work. The sampled English OAPEN-hosted edition returned HTTP 403; the sampled French and Arabic OpenEdition links need a separate publisher adapter. Catalogue inclusion does not guarantee a downloadable file.",
+    "Supported public publisher files import with their license. Open the original source from a failed reader attempt; Android's DOAB/OAPEN browser can import a successful public download. Other publisher hosts use your browser and Share/Open with MLibrary. Unsupported editions offer local import or another edition.",
   ],
   oapen: [
     "limited",
-    "The REST API denies access, but the supported OAI metadata and public book files work. The tested book returned complete text. The repository also enforces request limits; rate-limited requests stop and show an explanation.",
-    "Search the OAPEN editions indexed through DOAB, or paste a repository book link. Automatic prefers text; choose PDF for original pages. Whole-file downloads without range support are limited to 32 MB and cached briefly. Request pacing and caching reduce repeated downloads.",
+    "Indexed English/French metadata remains searchable, but the sampled OAI records and direct public PDF now return HTTP 403 browser verification. Earlier successful downloads do not establish current availability.",
+    "Use Open source from the reader to complete any verification in the Android browser and import an available EPUB/PDF. Provider acceptance is not guaranteed. Saved files remain readable. Server requests are paced and stop on access denial or rate limits.",
   ],
   qdl: [
     "blocked",
-    "The collection, search, documented IIIF image/manifest and advertised PDF download all returned HTTP 403 verification pages. A British Library OCR training dataset contains sample pages, not complete QDL books.",
+    "The collection and search again returned HTTP 403 verification pages. Earlier probes also found challenged IIIF and PDF routes. A British Library OCR training dataset contains sample pages, not complete QDL books.",
     "On Android, use Browse & import PDF: complete any verification in the on-device browser, then choose QDL's PDF download. A successful download imports into the offline reader. If the embedded browser is refused, use Chrome, download, then Open with / Share to MLibrary. This user-assisted route does not unlock automated catalogue access; live QDL verification remains provider-dependent.",
   ],
 };
@@ -76,7 +76,7 @@ export function sourceAudit(id) {
     ],
     annas: [
       "limited",
-      "Anonymous server search currently encounters browser verification. The Rust crate also requires an interactive browser session; it does not remove that requirement.",
+      "The homepage responded in this audit; the availability monitor reports protected providers. This is not proof that search or book downloads work. The Rust crate requires an interactive browser session.",
       "Use Search & import on Android. Complete verification yourself, choose an available EPUB/PDF download, and MLibrary imports it. If the embedded browser is refused, download in your browser and Share/Open with MLibrary. Web users download then use Import.",
     ],
   };
@@ -85,14 +85,6 @@ export function sourceAudit(id) {
     status,
     finding,
     solution,
-    checkedAt: added[id]
-      ? "2026-11-12T17:00:00.000Z"
-      : ["openiti", "gallica"].includes(id)
-        ? "2026-11-11T18:00:00.000Z"
-        : ["hindawi", "qdl"].includes(id)
-          ? "2026-11-10T12:00:00.000Z"
-          : ["doab", "oapen"].includes(id)
-            ? "2026-11-10T10:22:43.462Z"
-            : "2026-11-10T08:48:20.420Z",
+    checkedAt: "2026-11-30T09:55:51.744Z",
   };
 }

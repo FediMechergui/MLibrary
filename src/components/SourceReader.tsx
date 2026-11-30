@@ -100,6 +100,14 @@ export function SourceReader({
       ) : (
         url && (
           <>
+            <a
+              className="button secondary"
+              href={trustedSourceUrl(content.url) || undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {r("openSource")}
+            </a>
             <iframe
               ref={frame}
               title={r("sourceReader")}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Book, Language } from "../types";
 import { studioText } from "../lib/studio-i18n";
+import { CoverPicker } from "./CoverPicker";
 export function BookDetailsEditor({
   book,
   language,
@@ -14,6 +15,8 @@ export function BookDetailsEditor({
 }) {
   const t = studioText(language),
     [error, setError] = useState("");
+  const [cover, setCover] = useState(book.cover);
+  const [coverSource, setCoverSource] = useState(book.coverSource);
   return (
     <form
       className="book-details-editor"
@@ -29,6 +32,10 @@ export function BookDetailsEditor({
           year = Number(data.get("year"));
         onSave({
           ...book,
+          cover,
+          coverSource,
+          originalCover:
+            book.originalCover === undefined ? book.cover : book.originalCover,
           title,
           authors: String(data.get("author") || "")
             .split(/[;؛\n]/)
@@ -98,6 +105,15 @@ export function BookDetailsEditor({
           dir="auto"
         />
       </label>
+      <CoverPicker
+        book={book}
+        language={language}
+        value={cover}
+        onChange={(value, source) => {
+          setCover(value);
+          setCoverSource(source);
+        }}
+      />
       {error && <p role="alert">{error}</p>}
       <div className="editor-actions">
         <button

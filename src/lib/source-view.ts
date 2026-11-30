@@ -45,6 +45,8 @@ export async function openNativeSource(url: string, language = "en") {
       "unglue.it",
       "www.fadedpage.com",
       "www.globalgreyebooks.com",
+      "library.oapen.org",
+      "directory.doabooks.org",
       "annas-archive.gd",
       "annas-archive.gl",
       "annas-archive.pk",

@@ -5,6 +5,16 @@ const defaults = {
   openlibrary: { timeoutMs: 10000, retries: 1 },
   archive: { timeoutMs: 12000, retries: 1 },
   standardebooks: { timeoutMs: 10000, retries: 1 },
+  fadedpage: { timeoutMs: 12000, retries: 1 },
+  globalgrey: { timeoutMs: 12000, retries: 1 },
+  unglue: { timeoutMs: 12000, retries: 1 },
+  openiti: { timeoutMs: 12000, retries: 1 },
+  hindawi: { timeoutMs: 12000, retries: 0 },
+  gallica: { timeoutMs: 10000, retries: 0 },
+  doab: { timeoutMs: 12000, retries: 1 },
+  oapen: { timeoutMs: 12000, retries: 0 },
+  qdl: { timeoutMs: 8000, retries: 0 },
+  annas: { timeoutMs: 8000, retries: 0 },
 };
 export function sourcePolicy(source) {
   let overrides = {};
@@ -25,10 +35,27 @@ export function sourcePolicy(source) {
 }
 export function sourceFromUrl(value) {
   const host = new URL(value).hostname;
+  const domain = (name) => host === name || host.endsWith(`.${name}`);
+  for (const [name, source] of Object.entries({
+    "fadedpage.com": "fadedpage",
+    "globalgreyebooks.com": "globalgrey",
+    "unglue.it": "unglue",
+    "hindawi.org": "hindawi",
+    "safahat.org": "hindawi",
+    "oapen.org": "oapen",
+    "doabooks.org": "doab",
+    "bnf.fr": "gallica",
+    "qdl.qa": "qdl",
+    "openiti.org": "openiti",
+    "annas-archive.gd": "annas",
+    "annas-archive.gl": "annas",
+    "annas-archive.pk": "annas",
+  }))
+    if (domain(name)) return source;
   if (host === "standardebooks.org") return "standardebooks";
   return host.endsWith(".wikisource.org")
     ? "wikisource"
-    : host.includes("gutenberg.org")
+    : domain("gutenberg.org")
       ? "gutenberg"
       : host === "openlibrary.org"
         ? "openlibrary"
@@ -62,6 +89,12 @@ export function diagnose(error) {
       code: "missing",
       message:
         "This file is no longer available at the source. Try another format or edition.",
+    };
+  if ([502, 503, 504].includes(status))
+    return {
+      code: "maintenance",
+      message:
+        "The source is temporarily unavailable or under maintenance. Your saved books still work. Try another edition or return later.",
     };
   if (["TimeoutError", "AbortError"].includes(error.name))
     return {

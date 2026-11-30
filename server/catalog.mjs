@@ -8,7 +8,8 @@ import { searchGutenberg } from "./gutenberg.mjs";
 import { searchOpenAccess } from "./openaccess-catalog.mjs";
 import { searchGallica } from "./gallica.mjs";
 import { searchOpenITI } from "./openiti.mjs";
-import { diagnose, sourceFromUrl, sourcePolicy } from "./source-policy.mjs";
+import { diagnose } from "./source-policy.mjs";
+import { upstreamFetch } from "./upstream.mjs";
 export const LANGUAGES = ["en", "fr", "ar"];
 export const SOURCES = [
   ...communitySources,
@@ -174,7 +175,7 @@ export async function fetchUpstream(url, options = {}) {
   const response = await fetchWithRetry(url, {
     ...options,
     headers: {
-      "User-Agent": `MLibrary/1.0 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
+      "User-Agent": `MLibrary/1.7 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
       Accept: "application/json",
       ...options.headers,
     },
@@ -187,29 +188,7 @@ export async function fetchUpstream(url, options = {}) {
   }
   return response;
 }
-export async function fetchWithRetry(
-  url,
-  { timeoutMs, retries, ...options } = {},
-) {
-  const policy = sourcePolicy(sourceFromUrl(url));
-  timeoutMs ??= policy.timeoutMs;
-  retries ??= policy.retries;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      return await fetch(url, {
-        ...options,
-        signal: options.signal ?? AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      if (
-        attempt >= retries ||
-        options.signal?.aborted ||
-        !(error instanceof TypeError || error.name === "TimeoutError")
-      )
-        throw error;
-    }
-  }
-}
+export const fetchWithRetry = upstreamFetch;
 async function json(url) {
   return (await fetchUpstream(url)).json();
 }
