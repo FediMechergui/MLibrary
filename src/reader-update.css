@@ -405,3 +405,41 @@
     display: none;
   }
 }
+.cover-upload,
+.cover-crop {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.cover-upload small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.cover-crop {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.cover-crop > img {
+  width: 120px;
+  height: 180px;
+  object-fit: contain;
+  margin: auto;
+}
+.cover-crop input[type="range"] {
+  width: 100%;
+  padding: 0;
+}
+.tag-picker {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

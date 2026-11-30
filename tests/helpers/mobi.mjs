@@ -3,6 +3,7 @@ export function mobiFixture({
   encrypted = false,
   compressed = false,
   exth = true,
+  headerLength = 232,
 } = {}) {
   const title = Buffer.from("MOBI reading test");
   const text = Buffer.from(
@@ -55,7 +56,13 @@ export function mobiFixture({
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
     "base64",
   );
-  const content = [Buffer.concat([header, extra, title]), textRecord, image];
+  header.writeUInt32BE(headerLength, 20);
+  header.writeUInt32BE(16 + headerLength + extra.length, 84);
+  const content = [
+    Buffer.concat([header.subarray(0, 16 + headerLength), extra, title]),
+    textRecord,
+    image,
+  ];
   const pdb = Buffer.alloc(78 + content.length * 8 + 2);
   pdb.write("MOBI reading test");
   pdb.write("BOOKMOBI", 60);

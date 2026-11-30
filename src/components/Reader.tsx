@@ -1233,9 +1233,10 @@ export default function Reader({
             <BookDetailsEditor
               book={book}
               language={state.language}
+              tags={state.shelf[book.id]?.tags}
               onCancel={() => setEditingDetails(false)}
-              onSave={(edited) => {
-                update((s) => updateBookDetails(s, edited));
+              onSave={(edited, tags) => {
+                update((s) => updateBookDetails(s, edited, tags));
                 setEditingDetails(false);
                 notify(studio("saved"));
               }}

@@ -1,22 +1,34 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Book, Language } from "../types";
 import { studioText } from "../lib/studio-i18n";
 import { CoverPicker } from "./CoverPicker";
+import { TagPicker } from "./TagPicker";
+import { normalizeTags } from "../lib/annotations";
+import { sourceTags } from "../lib/book-tags";
 export function BookDetailsEditor({
   book,
   language,
+  tags,
   onSave,
   onCancel,
 }: {
   book: Book;
   language: Language;
-  onSave: (book: Book) => void;
+  tags?: string[];
+  onSave: (book: Book, tags?: string[]) => void;
   onCancel: () => void;
 }) {
   const t = studioText(language),
     [error, setError] = useState("");
   const [cover, setCover] = useState(book.cover);
   const [coverSource, setCoverSource] = useState(book.coverSource);
+  const [tagValue, setTagValue] = useState(
+    (tags ?? sourceTags(book)).join(", "),
+  );
+  const [tagsEdited, setTagsEdited] = useState(false);
+  useEffect(() => {
+    if (!tagsEdited) setTagValue((tags ?? sourceTags(book)).join(", "));
+  }, [tags, book, tagsEdited]);
   return (
     <form
       className="book-details-editor"
@@ -30,23 +42,28 @@ export function BookDetailsEditor({
         }
         const lang = String(data.get("language") || "en"),
           year = Number(data.get("year"));
-        onSave({
-          ...book,
-          cover,
-          coverSource,
-          originalCover:
-            book.originalCover === undefined ? book.cover : book.originalCover,
-          title,
-          authors: String(data.get("author") || "")
-            .split(/[;؛\n]/)
-            .map((v) => v.trim())
-            .filter(Boolean)
-            .slice(0, 20),
-          language: lang,
-          languages: [lang],
-          description: String(data.get("description") || "").trim(),
-          year: year > 0 && year < 3000 ? year : undefined,
-        });
+        onSave(
+          {
+            ...book,
+            cover,
+            coverSource,
+            originalCover:
+              book.originalCover === undefined
+                ? book.cover
+                : book.originalCover,
+            title,
+            authors: String(data.get("author") || "")
+              .split(/[;؛\n]/)
+              .map((v) => v.trim())
+              .filter(Boolean)
+              .slice(0, 20),
+            language: lang,
+            languages: [lang],
+            description: String(data.get("description") || "").trim(),
+            year: year > 0 && year < 3000 ? year : undefined,
+          },
+          tagsEdited ? normalizeTags(tagValue) : undefined,
+        );
       }}
     >
       <h3>{t("details")}</h3>
@@ -112,6 +129,15 @@ export function BookDetailsEditor({
         onChange={(value, source) => {
           setCover(value);
           setCoverSource(source);
+        }}
+      />
+      <TagPicker
+        book={book}
+        language={language}
+        value={tagValue}
+        onChange={(value) => {
+          setTagValue(value);
+          setTagsEdited(true);
         }}
       />
       {error && <p role="alert">{error}</p>}

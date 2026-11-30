@@ -63,6 +63,9 @@ import { readerText } from "./lib/reader-i18n";
 import { normalizeTags } from "./lib/annotations";
 import { BookDetailsEditor } from "./components/BookDetailsEditor";
 import { updateBookDetails } from "./lib/book-metadata";
+import { lockModalScroll } from "./lib/modal-scroll";
+import { importErrorMessage } from "./lib/import-error";
+import { useAutoTags } from "./lib/use-auto-tags";
 import { studioText } from "./lib/studio-i18n";
 import { openNativeSource } from "./lib/source-view";
 import { useLibrarySync } from "./lib/use-library-sync";
@@ -101,6 +104,7 @@ const genreKeys: MessageKey[] = [
 ];
 export default function App() {
   const [state, update] = useLibraryState();
+  useAutoTags(state, update);
   const librarySync = useLibrarySync(state, update);
   const t = translator(state.language);
   const r = readerText(state.language);
@@ -375,10 +379,14 @@ export default function App() {
       }
     } catch (error) {
       notify(
-        t(
-          error instanceof Error && error.message === "MOBI_DRM"
-            ? "mobiProtected"
-            : "importError",
+        importErrorMessage(
+          error,
+          state.language,
+          t(
+            error instanceof Error && error.message === "MOBI_DRM"
+              ? "mobiProtected"
+              : "importError",
+          ),
         ),
       );
     } finally {
@@ -1283,38 +1291,44 @@ export default function App() {
                   <span key={f}>{f}</span>
                 ))}
               </div>
-              {editingDetails === detail.id ? (
-                <BookDetailsEditor
-                  key={detail.id}
-                  book={detail}
-                  language={state.language}
-                  onCancel={() => setEditingDetails(null)}
-                  onSave={(book) => {
-                    update((s) =>
-                      updateBookDetails(
-                        {
-                          ...s,
-                          shelf: {
-                            ...s.shelf,
-                            [book.id]: s.shelf[book.id] || newEntry(book),
+              <div
+                key={`details-editor-${detail.id}-${editingDetails === detail.id}`}
+              >
+                {editingDetails === detail.id ? (
+                  <BookDetailsEditor
+                    key={detail.id}
+                    book={detail}
+                    language={state.language}
+                    tags={state.shelf[detail.id]?.tags}
+                    onCancel={() => setEditingDetails(null)}
+                    onSave={(book, tags) => {
+                      update((s) =>
+                        updateBookDetails(
+                          {
+                            ...s,
+                            shelf: {
+                              ...s.shelf,
+                              [book.id]: s.shelf[book.id] || newEntry(book),
+                            },
                           },
-                        },
-                        book,
-                      ),
-                    );
-                    setDetail(book);
-                    setEditingDetails(null);
-                    notify(studioText(state.language)("saved"));
-                  }}
-                />
-              ) : (
-                <button
-                  className="button secondary"
-                  onClick={() => setEditingDetails(detail.id)}
-                >
-                  {studioText(state.language)("editDetails")}
-                </button>
-              )}
+                          book,
+                          tags,
+                        ),
+                      );
+                      setDetail(book);
+                      setEditingDetails(null);
+                      notify(studioText(state.language)("saved"));
+                    }}
+                  />
+                ) : (
+                  <button
+                    className="button secondary"
+                    onClick={() => setEditingDetails(detail.id)}
+                  >
+                    {studioText(state.language)("editDetails")}
+                  </button>
+                )}
+              </div>
               <p className="detail-description" dir="auto">
                 {detail.description || t("noDescription")}
               </p>
@@ -1377,6 +1391,7 @@ export default function App() {
                       [detail.id]: {
                         ...(s.shelf[detail.id] || newEntry(detail)),
                         tags,
+                        tagsMode: "custom",
                       },
                     },
                   }));
@@ -1452,7 +1467,6 @@ export default function App() {
       )}
       {toast && (
         <div className="toast" role="status">
-          <Check size={18} />
           {toast}
         </div>
       )}
@@ -1516,8 +1530,7 @@ export function Modal({
   closeRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockModalScroll();
     ref.current?.focus();
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -1546,7 +1559,7 @@ export function Modal({
     };
     document.addEventListener("keydown", key);
     return () => {
-      document.body.style.overflow = overflow;
+      unlockScroll();
       document.removeEventListener("keydown", key);
       previous?.focus();
     };

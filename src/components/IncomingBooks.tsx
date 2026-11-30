@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { CircleNotch } from "@phosphor-icons/react";
 import { BookImport, importIncoming } from "../lib/book-import";
 import { importText } from "../lib/import-i18n";
+import { importErrorMessage } from "../lib/import-error";
 import type { Book, Language } from "../types";
 
 export function useIncomingBooks(
@@ -16,6 +17,7 @@ export function useIncomingBooks(
     queued = useRef(false);
   const [phase, setPhase] = useState<"idle" | "importing" | "error">("idle");
   const [protectedBook, setProtectedBook] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
   const scan = useCallback(async () => {
     if (busy.current) {
       queued.current = true;
@@ -24,6 +26,7 @@ export function useIncomingBooks(
     if (failed.current !== null || !Capacitor.isNativePlatform()) return;
     busy.current = true;
     setProtectedBook(false);
+    setFailure(null);
     let id = "";
     try {
       do {
@@ -42,6 +45,7 @@ export function useIncomingBooks(
       } while (queued.current && failed.current === null);
       setPhase(failed.current === null ? "idle" : "error");
     } catch (error) {
+      setFailure(error);
       setProtectedBook(error instanceof Error && error.message === "MOBI_DRM");
       failed.current = id;
       setPhase("error");
@@ -98,7 +102,13 @@ export function useIncomingBooks(
           </>
         ) : (
           <>
-            <p role="alert">{t(protectedBook ? "mobiProtected" : "failed")}</p>
+            <p role="alert">
+              {importErrorMessage(
+                failure,
+                language,
+                t(protectedBook ? "mobiProtected" : "failed"),
+              )}
+            </p>
             <button
               className="button primary"
               onClick={() => {

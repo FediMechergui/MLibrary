@@ -96,7 +96,9 @@ export type ReadingMark = {
   createdAt: number;
 };
 export type ReadingFragment = { text: string; anchor: ReadingAnchor };
-export type ReaderSelection = ReadingFragment & { fragments?: ReadingFragment[] };
+export type ReaderSelection = ReadingFragment & {
+  fragments?: ReadingFragment[];
+};
 export type Progress = {
   position: number;
   total: number;
@@ -138,6 +140,8 @@ export type ShelfEntry = {
   bookmarks: Bookmark[];
   offline: boolean;
   tags?: string[];
+  tagsMode?: "auto" | "custom";
+  tagsCheckedAt?: number;
 };
 export type ReaderSettings = {
   theme: "paper" | "sepia" | "night";

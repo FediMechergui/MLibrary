@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Book, Language } from "../types";
 import { readerUpdateText } from "../lib/reader-update-i18n";
 import { API } from "../lib/api";
+import { CoverUpload } from "./CoverUpload";
 type Option = {
   id: string;
   url: string;
@@ -82,6 +83,7 @@ export function CoverPicker({
         </button>
       </div>
       {value && <img className="chosen-cover" src={value} alt={book.title} />}
+      <CoverUpload language={language} onChange={(value) => onChange(value)} />
       <button
         type="button"
         className="button secondary"

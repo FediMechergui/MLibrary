@@ -1,7 +1,7 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.8.2",
+  "version": "1.8.3",
   "type": "module",
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
@@ -38,6 +38,7 @@
     "@phosphor-icons/react": "^2.1.0",
     "csv-parse": "^7.0.3",
     "epubjs": "^0.3.93",
+    "heic-to": "1.6.7",
     "html2canvas": "1.4.1",
     "idb-keyval": "^6.2.2",
     "jszip": "3.10.2",
@@ -47,7 +48,8 @@
     "pdfjs-dist": "^6.2.108",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tesseract.js": "7.0.0"
+    "tesseract.js": "7.0.0",
+    "utif": "3.1.0"
   },
   "overrides": {
     "epubjs": {

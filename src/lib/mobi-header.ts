@@ -14,10 +14,10 @@ export function mobiVersion(data: ArrayBuffer) {
   const count = view.getUint16(76);
   if (!count || count > 20000 || 78 + count * 8 > data.byteLength)
     throw new Error("Invalid MOBI records");
-  let previous = 78 + count * 8 - 1;
+  let previous = 78 + count * 8;
   for (let i = 0; i < count; i++) {
     const offset = view.getUint32(78 + i * 8);
-    if (offset <= previous || offset >= data.byteLength)
+    if (offset < previous || offset > data.byteLength)
       throw new Error("Invalid MOBI records");
     previous = offset;
   }
@@ -28,7 +28,7 @@ export function mobiVersion(data: ArrayBuffer) {
       record + 1 < count
         ? view.getUint32(78 + (record + 1) * 8)
         : data.byteLength;
-    if (first + 248 > end || text(first + 16, 4) !== "MOBI")
+    if (first + 132 > end || text(first + 16, 4) !== "MOBI")
       throw new Error("Invalid MOBI header");
     if (view.getUint16(first + 12) !== 0) throw new Error("MOBI_DRM");
     if (
@@ -37,9 +37,10 @@ export function mobiVersion(data: ArrayBuffer) {
     )
       throw new Error("MOBI content too large or incomplete");
     const length = view.getUint32(first + 20);
-    if (length < 232 || first + 16 + length > end)
+    if (length < 116 || first + 16 + length > end)
       throw new Error("Invalid MOBI header");
     const version = view.getUint32(first + 36);
+    if (version >= 8 && length < 248) throw new Error("Invalid KF8 header");
     if (view.getUint32(first + 128) & 64) {
       const start = first + 16 + length;
       if (start + 12 > end || text(start, 4) !== "EXTH")
@@ -69,20 +70,30 @@ export function mobiVersion(data: ArrayBuffer) {
 export function withOptionalMetadata(data: ArrayBuffer) {
   const view = new DataView(data),
     first = view.getUint32(78);
-  if (view.getUint32(first + 128) & 64) return data;
-  // The parser expects EXTH even when a legacy MOBI legitimately omits it.
-  // Insert an empty metadata record and move subsequent Palm record offsets.
-  const position = first + 16 + view.getUint32(first + 20);
-  const bytes = new Uint8Array(data.byteLength + 12);
+  const length = view.getUint32(first + 20);
+  const padding = Math.max(0, 232 - length);
+  const missingMetadata = !(view.getUint32(first + 128) & 64);
+  const delta = padding + (missingMetadata ? 12 : 0);
+  if (!delta) return data;
+  // Legacy MOBI headers can end before the optional trailing-flags/index fields.
+  // Pad absent fields without reading EXTH/title bytes as header values. Preserve
+  // every content record, and supply empty EXTH only when it was omitted.
+  const position = first + 16 + length;
+  const bytes = new Uint8Array(data.byteLength + delta);
   bytes.set(new Uint8Array(data, 0, position));
-  bytes.set(new Uint8Array(data, position), position + 12);
+  bytes.set(new Uint8Array(data, position), position + delta);
   const output = new DataView(bytes.buffer);
-  bytes.set(new TextEncoder().encode("EXTH"), position);
-  output.setUint32(position + 4, 12);
+  output.setUint32(first + 20, length + padding);
+  if (length < 228) output.setUint32(first + 240, 0);
+  if (length < 232) output.setUint32(first + 244, 0xffffffff);
+  if (missingMetadata) {
+    bytes.set(new TextEncoder().encode("EXTH"), position + padding);
+    output.setUint32(position + padding + 4, 12);
+  }
   output.setUint32(first + 128, view.getUint32(first + 128) | 64);
   const title = view.getUint32(first + 84);
-  if (first + title >= position) output.setUint32(first + 84, title + 12);
+  if (first + title >= position) output.setUint32(first + 84, title + delta);
   for (let i = 1; i < view.getUint16(76); i++)
-    output.setUint32(78 + i * 8, view.getUint32(78 + i * 8) + 12);
+    output.setUint32(78 + i * 8, view.getUint32(78 + i * 8) + delta);
   return bytes.buffer;
 }

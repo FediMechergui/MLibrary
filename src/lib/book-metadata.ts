@@ -1,10 +1,21 @@
 import type { AppState, Book } from "../types";
-export function updateBookDetails(state: AppState, book: Book): AppState {
+export function updateBookDetails(
+  state: AppState,
+  book: Book,
+  tags?: string[],
+): AppState {
   const entry = state.shelf[book.id];
   return {
     ...state,
     shelf: entry
-      ? { ...state.shelf, [book.id]: { ...entry, book } }
+      ? {
+          ...state.shelf,
+          [book.id]: {
+            ...entry,
+            book,
+            ...(tags ? { tags, tagsMode: "custom" as const } : {}),
+          },
+        }
       : state.shelf,
     marks: Object.fromEntries(
       Object.entries(state.marks).map(([id, mark]) => [
@@ -33,6 +44,11 @@ export async function embeddedMetadata(
           .filter(Boolean)
           .slice(0, 20),
         description: pdf.getSubject()?.slice(0, 4000),
+        subjects: (pdf.getKeywords() || "")
+          .split(/[,;؛،]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 30),
       };
     }
     if (format === "epub") {
@@ -73,6 +89,7 @@ export async function embeddedMetadata(
         authors: values("creator").slice(0, 20),
         language: values("language")[0]?.split("-")[0],
         description: values("description")[0],
+        subjects: values("subject").slice(0, 30),
       };
     }
   } catch {

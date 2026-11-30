@@ -1,0 +1,127 @@
+import { useRef, useState, useEffect } from "react";
+import type { Book, Language } from "../types";
+import { normalizeTags } from "../lib/annotations";
+import { lookupTags, sourceTags } from "../lib/book-tags";
+const labels = {
+  en: {
+    title: "Tags & genres",
+    hint: "Separate your tags with commas. Suggestions come from book metadata; you can change or remove any tag.",
+    find: "Find tags & genres",
+    loading: "Finding tags…",
+    empty: "No matching tags found. Add your own.",
+    error: "Metadata is unavailable. You can still add your own tags.",
+  },
+  fr: {
+    title: "Étiquettes et genres",
+    hint: "Séparez les étiquettes par des virgules. Les suggestions proviennent des métadonnées et restent modifiables.",
+    find: "Trouver des étiquettes et genres",
+    loading: "Recherche…",
+    empty: "Aucune étiquette correspondante. Ajoutez les vôtres.",
+    error: "Métadonnées indisponibles. Vous pouvez ajouter vos étiquettes.",
+  },
+  ar: {
+    title: "الوسوم والأنواع",
+    hint: "افصل الوسوم بفواصل. تأتي الاقتراحات من بيانات الكتاب ويمكنك تعديلها أو حذفها.",
+    find: "البحث عن وسوم وأنواع",
+    loading: "جارٍ البحث…",
+    empty: "لا توجد وسوم مطابقة. أضف وسومك.",
+    error: "البيانات غير متاحة. يمكنك إضافة وسومك.",
+  },
+};
+export function TagPicker({
+  book,
+  language,
+  value,
+  onChange,
+}: {
+  book: Book;
+  language: Language;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const t = labels[language],
+    [suggestions, setSuggestions] = useState(sourceTags(book)),
+    [sources, setSources] = useState<{ name: string; url: string }[]>([]),
+    [status, setStatus] = useState("idle");
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const selected = normalizeTags(value);
+  return (
+    <fieldset className="tag-picker">
+      <legend>{t.title}</legend>
+      <small>{t.hint}</small>
+      <input
+        aria-label={t.title}
+        name="bookTags"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={500}
+        dir="auto"
+      />
+      <div className="tag-suggestions">
+        {suggestions.map((tag) => (
+          <button
+            type="button"
+            className="chip"
+            key={tag}
+            aria-pressed={selected.includes(tag)}
+            onClick={() =>
+              onChange(
+                (selected.includes(tag)
+                  ? selected.filter((s) => s !== tag)
+                  : normalizeTags([...selected, tag].join(", "))
+                ).join(", "),
+              )
+            }
+          >
+            {tag}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="button secondary"
+        disabled={status === "loading"}
+        onClick={async (e) => {
+          const data = e.currentTarget.form
+            ? new FormData(e.currentTarget.form)
+            : null;
+          const title = String(data?.get("title") || book.title),
+            authors = String(data?.get("author") || book.authors.join("; "))
+              .split(/[;؛]/)
+              .map((s) => s.trim());
+          request.current?.abort();
+          const controller = new AbortController();
+          request.current = controller;
+          setStatus("loading");
+          try {
+            const result = await lookupTags(
+              {
+                ...book,
+                title,
+                authors,
+                ...(title !== book.title ? { source: "local", isbn: [] } : {}),
+              },
+              controller.signal,
+            );
+            if (controller.signal.aborted) return;
+            setSuggestions(result.tags);
+            setSources(result.sources);
+            setStatus(result.tags.length ? "done" : "empty");
+          } catch {
+            if (!controller.signal.aborted) setStatus("error");
+          }
+        }}
+      >
+        {status === "loading" ? t.loading : t.find}
+      </button>
+      {status === "error" && <p role="alert">{t.error}</p>}
+      {status === "empty" && <p role="status">{t.empty}</p>}
+      {sources.map((s) => (
+        <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+          {s.name}
+        </a>
+      ))}
+    </fieldset>
+  );
+}

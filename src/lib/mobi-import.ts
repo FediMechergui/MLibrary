@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { initMobiFile, initKf8File } from "@lingo-reader/mobi-parser";
+import { prepareMobi } from "./mobi-worker-client";
 
 const LIMIT = 50 * 1024 * 1024;
 const xml = (s: string) =>
@@ -15,23 +15,18 @@ const xml = (s: string) =>
       })[c]!,
   );
 
-import { mobiVersion, withOptionalMetadata } from "./mobi-header";
-
 /** Produce a self-contained EPUB so MOBI shares the normal reader and annotations. */
 export async function mobiToEpub(
   data: ArrayBuffer,
   name: string,
   language: string,
 ) {
-  const version = mobiVersion(data);
-  const book = await (version >= 8 ? initKf8File : initMobiFile)(
-    new Uint8Array(withOptionalMetadata(data)),
-  );
+  const book = await prepareMobi(data);
   try {
-    const spine = book.getSpine();
+    const spine = book.spine;
     if (!spine.length || spine.length > 5000)
       throw new Error("Invalid MOBI chapters");
-    const metadata = book.getMetadata();
+    const metadata = book.metadata;
     const title = metadata.title || name.replace(/\.[^.]+$/, "");
     const lang =
       metadata.language && metadata.language !== "unknown"
@@ -95,31 +90,53 @@ export async function mobiToEpub(
         value = value.replace(match[0], `url("${await resource(match[1])}")`);
       return value;
     };
-    const chapters = spine.map((chapter, index) => {
-      const loaded = book.loadChapter(chapter.id);
+    const chapters: {
+      id: string;
+      path: string;
+      doc: Document;
+      css: { id: string; href: string }[];
+    }[] = [];
+    for (const [index, chapter] of spine.entries()) {
+      const loaded = book.chapters[index];
       if (!loaded) throw new Error("Missing MOBI chapter");
       account(loaded.html.length * 2);
       const doc = new DOMParser().parseFromString(loaded.html, "text/html");
       doc
         .querySelectorAll("script,iframe,object,embed,form,base,meta,link")
         .forEach((el) => el.remove());
-      return {
+      chapters.push({
         id: chapter.id,
         path: `chapter-${index}.xhtml`,
         doc,
         css: loaded.css,
-      };
-    });
+      });
+      if (index % 4 === 0) await new Promise((done) => setTimeout(done, 0));
+    }
+    const links = new Set(
+      chapters.flatMap((c) =>
+        [...c.doc.querySelectorAll("[href]")].map(
+          (el) => el.getAttribute("href")!,
+        ),
+      ),
+    );
+    const collect = (items: typeof book.toc) => {
+      for (const item of items) {
+        links.add(item.href);
+        if (item.children) collect(item.children);
+      }
+    };
+    collect(book.toc);
+    const targets = await book.resolve([...links]);
     const resolve = (href: string) => {
       try {
-        const target = book.resolveHref(href);
+        const target = targets[href];
         let chapter = target && chapters.find((c) => c.id === target.id);
         // Legacy files can point into the final chapter, whose end is unspecified.
         if (!chapter && /^filepos:\d+$/.test(href)) {
           const position = Number(href.slice(8));
           const item = spine.find(
             (c) =>
-              "start" in c &&
+              c.start !== undefined &&
               position >= c.start &&
               (c.end === undefined || position < c.end),
           );
@@ -138,12 +155,7 @@ export async function mobiToEpub(
         return "";
       }
     };
-    let coverUrl = "";
-    try {
-      coverUrl = book.getCoverImage();
-    } catch {
-      /* Some older files have no optional cover metadata. */
-    }
+    const coverUrl = book.cover;
     const cover = coverUrl ? await resource(coverUrl) : "";
     for (const chapter of chapters) {
       const { doc } = chapter;
@@ -203,7 +215,7 @@ export async function mobiToEpub(
         })
         .join("");
     const nav =
-      toc(book.getToc()) ||
+      toc(book.toc) ||
       chapters
         .map(
           (c, i) =>
@@ -222,7 +234,7 @@ export async function mobiToEpub(
     );
     zip.file(
       "book.opf",
-      `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">${xml(metadata.identifier || name)}</dc:identifier><dc:title>${xml(title)}</dc:title><dc:language>${xml(lang)}</dc:language>${metadata.author.map((author) => `<dc:creator>${xml(author)}</dc:creator>`).join("")}<dc:description>${xml(metadata.description || "")}</dc:description><dc:rights>${xml(metadata.rights || "")}</dc:rights><meta property="dcterms:modified">2000-01-01T00:00:00Z</meta></metadata><manifest>${manifest.join("")}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine${lang.startsWith("ar") ? ' page-progression-direction="rtl"' : ""}>${chapters.map((_, index) => `<itemref idref="chapter-${index}"/>`).join("")}</spine></package>`,
+      `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">${xml(metadata.identifier || name)}</dc:identifier><dc:title>${xml(title)}</dc:title><dc:language>${xml(lang)}</dc:language>${metadata.author.map((author) => `<dc:creator>${xml(author)}</dc:creator>`).join("")}${metadata.subject.map((subject) => `<dc:subject>${xml(subject)}</dc:subject>`).join("")}<dc:description>${xml(metadata.description || "")}</dc:description><dc:rights>${xml(metadata.rights || "")}</dc:rights><meta property="dcterms:modified">2000-01-01T00:00:00Z</meta></metadata><manifest>${manifest.join("")}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine${lang.startsWith("ar") ? ' page-progression-direction="rtl"' : ""}>${chapters.map((_, index) => `<itemref idref="chapter-${index}"/>`).join("")}</spine></package>`,
     );
     let coverData: string | null = null;
     if (cover && zip.file(cover)) {
@@ -238,6 +250,6 @@ export async function mobiToEpub(
     if (buffer.byteLength > LIMIT) throw new Error("MOBI content too large");
     return { data: buffer, cover: coverData };
   } finally {
-    book.destroy();
+    book.dispose();
   }
 }

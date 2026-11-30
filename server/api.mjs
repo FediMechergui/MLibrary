@@ -26,6 +26,7 @@ import { getReaderFileChunk } from "./reading.mjs";
 import { diagnose } from "./source-policy.mjs";
 import { sourceAudit } from "./source-audit.mjs";
 import { coverOptions, coverOptionsInput } from "./covers.mjs";
+import { bookTags, tagsInput } from "./book-tags.mjs";
 import { discoveryPreview } from "./annas.mjs";
 import {
   standardBook,
@@ -57,6 +58,17 @@ export default async function handler(request) {
   const url = new URL(request.url),
     path = url.pathname.replace(/^\/(?:api|\.netlify\/functions\/api)/, "");
   try {
+    if (path === "/book-tags") {
+      const data = await bookTags(tagsInput(url.searchParams));
+      return Response.json(data, {
+        headers: {
+          ...headers,
+          "Cache-Control": data.partial
+            ? "public, max-age=300"
+            : "public, max-age=3600",
+        },
+      });
+    }
     if (path === "/discovery-preview")
       return Response.json(discoveryPreview(), {
         headers: { ...headers, "Cache-Control": "public, max-age=900" },
@@ -77,7 +89,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.8.2", time: new Date().toISOString() },
+        { status: "ok", version: "1.8.3", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
@@ -249,7 +261,7 @@ export default async function handler(request) {
       },
       {
         status:
-          path === "/covers" && error.status === 400
+          ["/covers", "/book-tags"].includes(path) && error.status === 400
             ? 400
             : path === "/import-community" && /Invalid/.test(error.message)
               ? 400

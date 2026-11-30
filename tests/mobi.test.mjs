@@ -66,7 +66,39 @@ test("hybrid MOBI checks the embedded KF8 header and its DRM flag", () => {
   shifted.writeUInt32BE(121, extra + 8 + 12);
   shifted.writeUInt32BE(2, extra + 8 + 20);
   shifted.writeUInt32BE(8, kf8 + 36);
-  assert.equal(mobiVersion(buffer(shifted)), 8);
+  // The synthetic header deliberately lacks mandatory KF8 fields.
+  assert.throws(() => mobiVersion(buffer(shifted)), /KF8 header/);
   shifted.writeUInt16BE(2, kf8 + 12);
   assert.throws(() => mobiVersion(buffer(shifted)), /MOBI_DRM/);
+});
+
+for (const length of [116, 136, 208, 228])
+  for (const exth of [false, true])
+    test(`legacy ${length}-byte header with EXTH=${exth} preserves title and records`, () => {
+      const original = mobiFixture({ headerLength: length, exth });
+      assert.equal(mobiVersion(buffer(original)), 6);
+      const normalized = Buffer.from(withOptionalMetadata(buffer(original)));
+      assert.equal(mobiVersion(buffer(normalized)), 6);
+      const first = normalized.readUInt32BE(78);
+      assert.equal(normalized.readUInt32BE(first + 20), 232);
+      assert.equal(normalized.readUInt32BE(first + 244), 0xffffffff);
+      const title = first + normalized.readUInt32BE(first + 84);
+      assert.equal(
+        normalized
+          .subarray(title, title + normalized.readUInt32BE(first + 88))
+          .toString(),
+        "MOBI reading test",
+      );
+      assert.deepEqual(
+        normalized.subarray(normalized.readUInt32BE(86)),
+        original.subarray(original.readUInt32BE(86)),
+      );
+    });
+
+test("empty terminal resource record is valid but a backwards offset is not", () => {
+  const data = mobiFixture();
+  data.writeUInt32BE(data.length, 94);
+  assert.equal(mobiVersion(buffer(data)), 6);
+  data.writeUInt32BE(data.readUInt32BE(78) - 1, 94);
+  assert.throws(() => mobiVersion(buffer(data)), /records/);
 });

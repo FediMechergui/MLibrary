@@ -2,10 +2,86 @@ import { test, expect } from "@playwright/test";
 // @ts-expect-error Original binary test fixture shared with Node checks.
 import { mobiFixture } from "../helpers/mobi.mjs";
 
+test("personal MOBI imports through the reader and leaves the library scrollable", async ({
+  page,
+}) => {
+  test.skip(
+    !process.env.MOBI_TEST_FILE,
+    "Optional private local fixture; never committed or uploaded.",
+  );
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/");
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles(process.env.MOBI_TEST_FILE!);
+  await expect(
+    page.locator(".book-details-editor input[name=title]"),
+  ).not.toHaveValue("");
+  await page
+    .getByRole("button", { name: "Start reading", exact: true })
+    .click();
+  const frame = page.frameLocator(".epub-reader iframe").first();
+  await expect
+    .poll(() =>
+      frame
+        .locator("body")
+        .evaluate(
+          (el) =>
+            (el.textContent?.trim().length || 0) > 10 ||
+            [...el.querySelectorAll("img")].some(
+              (img) => img.complete && img.naturalWidth > 0,
+            ),
+        ),
+    )
+    .toBe(true);
+  await page
+    .getByRole("button", { name: "Contents & bookmarks", exact: true })
+    .click();
+  await expect
+    .poll(() => page.locator(".chapter-link").count())
+    .toBeGreaterThan(2);
+  await page.locator(".chapter-link").nth(2).click();
+  await expect
+    .poll(() =>
+      frame
+        .locator("body")
+        .evaluate((el) => el.textContent?.trim().length || 0),
+    )
+    .toBeGreaterThan(10);
+  await page
+    .getByRole("button", { name: "Back to library", exact: true })
+    .click();
+  await page.getByRole("button", { name: /^My library/ }).click();
+  await expect
+    .poll(() => page.evaluate(() => document.body.style.overflow))
+    .not.toBe("hidden");
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles({
+      name: "broken.mobi",
+      mimeType: "application/x-mobipocket-ebook",
+      buffer: Buffer.from("broken"),
+    });
+  await expect(
+    page.getByText(
+      "This MOBI could not be decoded. It may be incomplete or use an unsupported Kindle format.",
+    ),
+  ).toBeVisible();
+  await page.mouse.move(180, 400);
+  await page.mouse.wheel(0, 600);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+});
+
 for (const [name, options] of [
   ["legacy", {}],
   ["PalmDOC compressed", { compressed: true }],
   ["without optional metadata", { exth: false }],
+  ["228-byte legacy header", { headerLength: 228 }],
+  ["116-byte legacy header", { headerLength: 116 }],
 ] as const)
   test(`MOBI ${name} imports with chapters, images, Unicode and offline reading`, async ({
     page,
@@ -117,7 +193,7 @@ test("MOBI reports DRM protection and rejects a renamed HTML file without adding
   });
   await expect(
     page.getByText(
-      "Choose a complete EPUB, PDF, MOBI, AZW3 or TXT file under 50 MB.",
+      "This MOBI could not be decoded. It may be incomplete or use an unsupported Kindle format.",
     ),
   ).toBeVisible();
   expect(

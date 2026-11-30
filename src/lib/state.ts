@@ -3,6 +3,7 @@ import { get, set, del } from "idb-keyval";
 import type { AppState, Book, BookContent } from "../types";
 import { embeddedMetadata, imagePdf } from "./book-metadata";
 import { stampChanges } from "./library-sync";
+import { sourceTags } from "./book-tags";
 const KEY = "mlibrary:v1";
 export const defaults: AppState = {
   version: 1,
@@ -85,7 +86,8 @@ export const newEntry = (book: Book) => ({
   status: "want" as const,
   bookmarks: [],
   offline: false,
-  tags: [] as string[],
+  tags: sourceTags(book),
+  tagsMode: "auto" as const,
 });
 export async function importBook(
   file: File,
@@ -147,7 +149,7 @@ export async function importBook(
     source: "local",
     sourceUrl: origin?.sourceUrl || "",
     cover,
-    subjects: [],
+    subjects: metadata.subjects || [],
     description: metadata.description || "",
     access: "read",
     rights: "Personal copy imported on this device.",

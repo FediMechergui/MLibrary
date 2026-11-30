@@ -34,6 +34,11 @@ const strings = (v: unknown) =>
   v.every((s) => typeof s === "string" && s.length < 20000);
 const url = (v: unknown) =>
   typeof v === "string" && (!v || /^https?:\/\//i.test(v));
+const coverUrl = (v: unknown) =>
+  url(v) ||
+  (typeof v === "string" &&
+    v.length <= 220_000 &&
+    /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(v));
 function book(v: any) {
   assert(
     object(v) &&
@@ -56,7 +61,8 @@ function book(v: any) {
       typeof v.rights === "string",
   );
   assert(["read", "borrow", "source"].includes(v.access) && url(v.sourceUrl));
-  if (v.cover && !url(v.cover)) v.cover = null;
+  if (v.cover && !coverUrl(v.cover)) v.cover = null;
+  if (v.originalCover && !coverUrl(v.originalCover)) v.originalCover = null;
 }
 export function validateLibrary(value: unknown): AppState {
   assert(
