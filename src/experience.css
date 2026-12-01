@@ -48,8 +48,8 @@ body {
   overscroll-behavior-y: auto;
 }
 ::selection {
-  background: #d6e4d0;
-  color: #263d35;
+  background: var(--selection);
+  color: var(--ink);
 }
 button:focus-visible,
 a:focus-visible,
@@ -74,7 +74,7 @@ textarea:focus-visible {
 }
 .sidebar {
   width: 208px;
-  background: #eeefe7;
+  background: var(--sidebar-surface);
   border-color: var(--line);
   padding: 30px 18px;
 }
@@ -115,7 +115,7 @@ textarea:focus-visible {
     color 140ms var(--ease);
 }
 .nav-item.active {
-  background: #dce8d8;
+  background: var(--nav-active);
   color: var(--ink);
 }
 .nav-item:hover {
@@ -170,10 +170,10 @@ textarea:focus-visible {
 }
 .button.primary {
   background: var(--accent);
-  color: #fffef9;
+  color: var(--on-accent);
 }
 .button.primary:hover {
-  background: #274d3c;
+  background: var(--accent-hover);
 }
 .button.secondary {
   background: transparent;
@@ -272,7 +272,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 25px;
-  background: #e9eee3;
+  background: var(--desk-surface);
   border-radius: 18px;
   padding: 28px;
   min-width: 0;
@@ -285,7 +285,7 @@ textarea:focus-visible {
   flex-shrink: 0;
   text-align: start;
   padding: 0;
-  box-shadow: 6px 9px 16px #263d3517;
+  box-shadow: 6px 9px 16px rgba(var(--shadow-rgb), 0.09);
   transform: rotate(-3deg);
   transition: transform 180ms var(--ease);
 }
@@ -347,7 +347,7 @@ textarea:focus-visible {
 }
 .desk-progress {
   height: 3px;
-  background: #cdd9c6;
+  background: var(--track);
   border-radius: 2px;
   margin: 20px 0 8px;
   overflow: hidden;
@@ -425,7 +425,7 @@ textarea:focus-visible {
   line-height: 1.5;
 }
 .book-cover {
-  box-shadow: 1px 3px 8px #263d350d;
+  box-shadow: 1px 3px 8px rgba(var(--shadow-rgb), 0.05);
 }
 .book-meta {
   font-size: 10px;
@@ -603,13 +603,13 @@ textarea:focus-visible {
   animation: search-breathe 1s ease-in-out infinite;
 }
 .modal-backdrop {
-  background: #14241c57;
+  background: var(--scrim);
   backdrop-filter: none;
   animation: backdrop-in 160ms var(--ease);
 }
 .modal {
   border-radius: 18px;
-  box-shadow: 0 20px 70px #14241c24;
+  box-shadow: 0 20px 70px rgba(var(--shadow-rgb), 0.14);
   animation: sheet-enter 200ms var(--ease);
   background: var(--surface);
 }
@@ -635,7 +635,7 @@ textarea:focus-visible {
 .toast {
   background: var(--ink);
   border-radius: 10px;
-  box-shadow: 0 5px 20px #263d3520;
+  box-shadow: 0 5px 20px rgba(var(--shadow-rgb), 0.13);
 }
 .empty-icon {
   background: var(--soft);
@@ -677,7 +677,7 @@ textarea:focus-visible {
 .reader-panel {
   animation: panel-enter 180ms var(--ease);
   border-color: var(--reader-line);
-  box-shadow: -12px 0 35px #14241c12;
+  box-shadow: -12px 0 35px rgba(var(--shadow-rgb), 0.07);
 }
 .reader-toolbar,
 .pdf-zoom-toolbar {
@@ -693,7 +693,7 @@ textarea:focus-visible {
   overflow-anchor: none;
 }
 .pdf-page {
-  box-shadow: 0 2px 12px #14241c0b;
+  box-shadow: 0 2px 12px rgba(var(--shadow-rgb), 0.04);
 }
 .pdf-jump {
   display: flex;
@@ -756,7 +756,7 @@ textarea:focus-visible {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 8px 30px #263d3520;
+  box-shadow: 0 8px 30px rgba(var(--shadow-rgb), 0.13);
   padding: 16px;
   display: flex;
   gap: 14px;
@@ -858,7 +858,7 @@ textarea:focus-visible {
     background: var(--surface);
     border-top: 1px solid var(--line);
     border-inline-end: 0;
-    box-shadow: 0 -3px 16px #263d3505;
+    box-shadow: 0 -3px 16px rgba(var(--shadow-rgb), 0.02);
   }
   .sidebar nav {
     gap: 2px;

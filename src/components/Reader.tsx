@@ -52,6 +52,7 @@ import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { highlightColors, intersectMarks } from "../lib/annotations";
 import { readerText } from "../lib/reader-i18n";
 import { MarkEditor } from "./ReadingNotes";
+import { PaletteSetting } from "./PaletteToggle";
 import { SourcePanel } from "./SourceReader";
 import { AnnaDownload } from "./AnnaDownload";
 import { FormatChoice } from "./SourceSettings";
@@ -695,6 +696,7 @@ export default function Reader({
               />
             ) : content.type === "epub" ? (
               <EpubViewer
+                palette={state.preferences.palette}
                 onChapters={setFileChapters}
                 direction={book.language === "ar" ? "rtl" : "ltr"}
                 marks={viewerMarks}
@@ -872,6 +874,7 @@ export default function Reader({
                 </div>
               ) : panel === "settings" ? (
                 <>
+                  <PaletteSetting state={state} update={update} />
                   {canChooseFormat && (
                     <div className="reader-format-setting">
                       <FormatChoice
@@ -1629,6 +1632,7 @@ function TextViewer({
 function EpubViewer({
   data,
   settings,
+  palette,
   initial,
   onProgress,
   navigation,
@@ -1639,7 +1643,11 @@ function EpubViewer({
   onEdit,
   onChapters,
   direction = "ltr",
-}: ViewerProps & { data: ArrayBuffer; onError: (s: string) => void }) {
+}: ViewerProps & {
+  data: ArrayBuffer;
+  onError: (s: string) => void;
+  palette?: AppState["preferences"]["palette"];
+}) {
   const container = useRef<HTMLDivElement>(null);
   const bookRef = useRef<EpubBook | null>(null);
   const rendition = useRef<Rendition | null>(null);
@@ -1685,12 +1693,11 @@ function EpubViewer({
   currentSettings.current = settings;
   const applyTheme = useCallback((target = rendition.current) => {
     const s = currentSettings.current;
-    const colors =
-      s.theme === "night"
-        ? ["#202521", "#e2e3da"]
-        : s.theme === "sepia"
-          ? ["#f1e7d3", "#493c2b"]
-          : ["#fbfaf6", "#30352f"];
+    const css = container.current && getComputedStyle(container.current);
+    const colors = [
+      css?.getPropertyValue("--reader-bg").trim() || "#fffef8",
+      css?.getPropertyValue("--reader-ink").trim() || "#29372e",
+    ];
     target?.themes.default({
       body: {
         background: `${colors[0]} !important`,
@@ -1962,6 +1969,7 @@ function EpubViewer({
   useEffect(() => {
     applyTheme();
   }, [
+    palette,
     settings.theme,
     settings.fontSize,
     settings.lineHeight,

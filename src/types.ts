@@ -1,4 +1,5 @@
 export type Language = "en" | "fr" | "ar";
+export type AppPalette = "forest" | "burgundy";
 export type Book = {
   id: string;
   title: string;
@@ -165,7 +166,12 @@ export type AppState = {
   dailyGoal: number;
   settings: ReaderSettings;
   marks: Record<string, ReadingMark>;
-  preferences: { genres: string[]; purposes: string[]; languages: Language[] };
+  preferences: {
+    genres: string[];
+    purposes: string[];
+    languages: Language[];
+    palette?: AppPalette;
+  };
   sources: Record<string, SourcePreference>;
 };
 export type ReaderFormat = "auto" | "text" | "epub" | "pdf";

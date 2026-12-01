@@ -31,6 +31,7 @@ import {
   fragmentsOf,
 } from "../lib/reader-collection";
 import { readingViewsText } from "../lib/reading-views-i18n";
+import { PaletteSetting } from "./PaletteToggle";
 
 type StateProps = {
   state: AppState;
@@ -637,6 +638,7 @@ export function ReadingPreferences({
         <h2>{r("preferences")}</h2>
         <p>{r("preferencesCopy")}</p>
       </div>
+      <PaletteSetting state={state} update={update} />
       <fieldset>
         <legend>{r("genres")}</legend>
         <div className="preference-chips">

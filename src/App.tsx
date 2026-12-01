@@ -77,6 +77,7 @@ import { readingViewsText } from "./lib/reading-views-i18n";
 import { ReadingDesk } from "./components/ReadingDesk";
 import { experienceText } from "./lib/experience-i18n";
 import { clearRequestCache } from "./lib/request-cache";
+import { PaletteToggle } from "./components/PaletteToggle";
 const Reader = lazy(() => import("./components/Reader"));
 type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
 const sourceNames: Record<string, string> = {
@@ -108,6 +109,16 @@ const genreKeys: MessageKey[] = [
 ];
 export default function App() {
   const [state, update] = useLibraryState();
+  const palette =
+    state.preferences.palette === "burgundy" ? "burgundy" : "forest";
+  const appIcon = palette === "burgundy" ? "/icon-burgundy.svg" : "/icon.svg";
+  useLayoutEffect(() => {
+    document.documentElement.dataset.palette = palette;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", palette === "burgundy" ? "#f8f5f2" : "#f6f5ef");
+    document.querySelector('link[rel="icon"]')?.setAttribute("href", appIcon);
+  }, [palette, appIcon]);
   useAutoTags(state, update);
   const librarySync = useLibrarySync(state, update);
   const t = translator(state.language);
@@ -646,7 +657,7 @@ export default function App() {
             goTab("discover");
           }}
         >
-          <img src="/icon.svg" alt="" />
+          <img src={appIcon} alt="" />
           <span>
             MLibrary<span className="brand-dot">.</span>
           </span>
@@ -715,8 +726,10 @@ export default function App() {
       >
         <header className="topbar">
           <span className="breadcrumb">
-            <img className="mobile-brand-mark" src="/icon.svg" alt="MLibrary" />
-            {tab === "quotes" ? r("quotes") : t(tab)}
+            <img className="mobile-brand-mark" src={appIcon} alt="MLibrary" />
+            <span className="breadcrumb-label">
+              {tab === "quotes" ? r("quotes") : t(tab)}
+            </span>
           </span>
           <form className="header-search" onSubmit={submitSearch}>
             <MagnifyingGlass size={20} />
@@ -748,20 +761,35 @@ export default function App() {
               <ArrowRight size={17} />
             </button>
           </form>
-          <div className="language-select">
-            <GlobeHemisphereWest size={19} />
-            <select
-              aria-label={t("language")}
-              value={state.language}
-              onChange={(e) =>
-                update((s) => ({ ...s, language: e.target.value as Language }))
+          <div className="header-actions">
+            <PaletteToggle
+              value={palette}
+              language={state.language}
+              onChange={(palette) =>
+                update((s) => ({
+                  ...s,
+                  preferences: { ...s.preferences, palette },
+                }))
               }
-            >
-              <option value="en">English</option>
-              <option value="fr">Français</option>
-              <option value="ar">العربية</option>
-            </select>
-            <CaretDown size={12} />
+            />
+            <div className="language-select">
+              <GlobeHemisphereWest size={19} />
+              <select
+                aria-label={t("language")}
+                value={state.language}
+                onChange={(e) =>
+                  update((s) => ({
+                    ...s,
+                    language: e.target.value as Language,
+                  }))
+                }
+              >
+                <option value="en">English</option>
+                <option value="fr">Français</option>
+                <option value="ar">العربية</option>
+              </select>
+              <CaretDown size={12} />
+            </div>
           </div>
         </header>
         {!online && (

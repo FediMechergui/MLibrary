@@ -201,7 +201,8 @@ export function validateLibrary(value: unknown): AppState {
   );
   const p = { ...defaults.preferences, ...v.preferences };
   assert(
-    strings(p.genres) &&
+    ["forest", "burgundy"].includes(p.palette) &&
+      strings(p.genres) &&
       strings(p.purposes) &&
       strings(p.languages) &&
       p.languages.every((l: string) => ["en", "fr", "ar"].includes(l)),

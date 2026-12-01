@@ -16,6 +16,7 @@ import "./studio.css";
 import "./backup.css";
 import "./reader-update.css";
 import "./experience.css";
+import "./palettes.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

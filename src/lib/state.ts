@@ -13,7 +13,12 @@ export const defaults: AppState = {
   dailyGoal: 20,
   marks: {},
   sources: {},
-  preferences: { genres: [], purposes: [], languages: ["en", "fr", "ar"] },
+  preferences: {
+    genres: [],
+    purposes: [],
+    languages: ["en", "fr", "ar"],
+    palette: "forest",
+  },
   settings: {
     theme: "paper",
     mode: "flip",
@@ -36,7 +41,12 @@ function load(): AppState {
           marks: raw.marks && typeof raw.marks === "object" ? raw.marks : {},
           sources:
             raw.sources && typeof raw.sources === "object" ? raw.sources : {},
-          preferences: { ...defaults.preferences, ...raw.preferences },
+          preferences: {
+            ...defaults.preferences,
+            ...raw.preferences,
+            palette:
+              raw.preferences?.palette === "burgundy" ? "burgundy" : "forest",
+          },
         }
       : defaults;
   } catch {

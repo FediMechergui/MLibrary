@@ -54,6 +54,27 @@ async function chaptersEpub(language = "en") {
   }
   return zip.generateAsync({ type: "nodebuffer" });
 }
+
+test("EPUB palette changes match the reader without reopening the book", async ({
+  page,
+}) => {
+  await openFile(page, "Palette chapters.epub", await chaptersEpub());
+  const text = page.frameLocator(".epub-reader iframe").first().locator("body");
+  await expect(text).toHaveCSS("background-color", "rgb(255, 254, 248)");
+  await page
+    .getByRole("button", { name: "Reading settings", exact: true })
+    .click();
+  await page.locator(".reader-panel").getByRole("switch").click();
+  await expect(text).toHaveCSS("background-color", "rgb(255, 250, 245)");
+  await page
+    .locator(".reader-panel")
+    .getByRole("button", { name: "Night", exact: true })
+    .click();
+  await expect(text).toHaveCSS("background-color", "rgb(37, 33, 38)");
+  await page.locator(".reader-panel").getByRole("switch").click();
+  await expect(text).toHaveCSS("background-color", "rgb(32, 41, 35)");
+  await expect(text).toContainText("First chapter");
+});
 test("fullscreen expands reading and restores controls without losing position", async ({
   page,
 }) => {
