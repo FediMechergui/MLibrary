@@ -93,7 +93,9 @@ export async function importBook(
   file: File,
   language: string,
   origin?: { title?: string; sourceUrl: string },
+  signal?: AbortSignal,
 ): Promise<Book> {
+  signal?.throwIfAborted();
   const extension = file.name.split(".").pop()?.toLowerCase();
   if (
     !extension ||
@@ -113,6 +115,7 @@ export async function importBook(
   )
     throw new Error("Invalid file");
   let buffer = await file.arrayBuffer();
+  signal?.throwIfAborted();
   const bytes = new Uint8Array(buffer);
   if (
     (extension === "pdf" &&
@@ -130,7 +133,7 @@ export async function importBook(
   let cover: string | null = null;
   if (isMobi) {
     const { mobiToEpub } = await import("./mobi-import");
-    const converted = await mobiToEpub(buffer, file.name, language);
+    const converted = await mobiToEpub(buffer, file.name, language, signal);
     buffer = converted.data;
     cover = converted.cover;
   }
@@ -165,6 +168,7 @@ export async function importBook(
           attribution: "",
         }
       : { type: format as "epub" | "pdf", data: buffer };
+  signal?.throwIfAborted();
   await saveOffline(book.id, content);
   return book;
 }

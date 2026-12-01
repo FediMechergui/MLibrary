@@ -1,7 +1,7 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.8.3",
+  "version": "1.9.0",
   "type": "module",
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
@@ -11,6 +11,8 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
+    "release:check": "node scripts/release-check.mjs",
+    "verify": "npm run release:check && npm test && npm run build && npm run test:e2e",
     "android:sync": "npm run build && cap sync android",
     "android:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android.ps1",
     "android:store": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-store.ps1",

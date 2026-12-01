@@ -194,15 +194,15 @@ test("phone layouts keep books visible, navigation reachable and reader controls
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await page.locator(".language-select select").selectOption(language);
-    await expect(page.locator(".book-card").first()).toBeVisible();
+    // The reading desk now presents a playable book before the catalogue rails.
+    const firstBook = page.locator(".desk-book, .book-card").first();
+    await expect(firstBook).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    expect(
-      (await page.locator(".book-card").first().boundingBox())!.y,
-    ).toBeLessThan(height - 120);
+    expect((await firstBook.boundingBox())!.y).toBeLessThan(height - 120);
     for (const nav of await page.locator(".sidebar .nav-item").all())
       expect((await nav.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: `artifacts/v1-mobile-${language}.png` });

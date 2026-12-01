@@ -1,6 +1,7 @@
 import type { PreparedMobi, MobiTargets } from "./mobi-worker";
 
-export async function prepareMobi(data: ArrayBuffer) {
+export async function prepareMobi(data: ArrayBuffer, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const worker = new Worker(new URL("./mobi-worker.ts", import.meta.url), {
     type: "module",
   });
@@ -14,6 +15,7 @@ export async function prepareMobi(data: ArrayBuffer) {
     }
   >();
   const dispose = () => {
+    signal?.removeEventListener("abort", dispose);
     worker.postMessage({ type: "dispose" });
     worker.terminate();
     for (const job of pending.values()) {
@@ -22,12 +24,14 @@ export async function prepareMobi(data: ArrayBuffer) {
     }
     pending.clear();
   };
+  signal?.addEventListener("abort", dispose, { once: true });
   const request = <T>(
     type: string,
     values: object,
     transfer: Transferable[] = [],
   ) =>
     new Promise<T>((resolve, reject) => {
+      signal?.throwIfAborted();
       const key = ++id;
       const timer = setTimeout(() => {
         pending.delete(key);

@@ -1,0 +1,26 @@
+# Development and release workflow
+
+Use small changes that can be verified independently: source adapters, reader behavior, then visual styling. Keep the existing library data and signing identity intact.
+
+## Normal development
+
+- `npm run dev` starts the app and local API.
+- `npm run verify` checks release versions, backend behavior, the production build and the browser suite. Stop a manually started preview first so the browser suite can own its server.
+- Use original generated EPUB/PDF/text fixtures in tests. Private books, screenshots, keys, and diagnostic exports stay out of Git and release assets.
+- Source tests should cover successful content, partial results, timeout, cancellation, rate limiting and rejected HTML masquerading as a book. A catalogue listing alone does not prove a downloadable edition works.
+
+## Android updates
+
+1. Increase `package.json`, both root versions in `package-lock.json`, Android `versionName` and the API health version together. Increase Android `versionCode` monotonically. `npm run release:check` catches mismatches.
+2. Run `npm run verify`. For an identity or native import change, also run Gradle's `testDebugUnitTest` and an in-place install on a device. Never uninstall to simulate an upgrade: that destroys the persistence check.
+3. `npm run android:build` creates `artifacts/MLibrary-debug.apk`, checks its package/version, verifies its signature, and compares its public signing fingerprint with `scripts/release-certificate.sha256`. A clean machine with a new debug key must not publish an incompatible update. The original private signing key is required; never commit or upload it.
+4. Copy the verified APK to a versioned name, commit and push the tested revision, and publish only that APK with concise release notes. Match the release tag to that revision. Keep store-signed builds separate from GitHub APK upgrades.
+5. Confirm hosted CI passes, Netlify publishes the same commit, API health reports the new version, and the release asset digest matches the local SHA256. A successful upload alone is not completion.
+
+## Performance checks
+
+`tests/performance.test.mjs` verifies shared request cancellation, ordered parallel downloads, bounded source searches and the separation of indexed/live results. `tests/browser/experience.spec.ts` checks early search results, PDF cache reuse, page jumps, immediate progress saving, and mobile scroll restoration. Existing reader tests cover zoom, text selection, OCR, page folds, quotes and chapter bookmarks.
+
+Search results arrive in two groups: indexed catalogues first and network providers independently. Live searches have a nine-second upstream budget and do not retry in that request. Downloads retain source-specific retry and pacing rules. Never bypass a provider's access controls or retry aggressively after a 429.
+
+PDF decoding is limited to two concurrent jobs. The raster cache retains at most four pages and 24 MiB, with a four-million-pixel ceiling per render. Neighboring pages render near the scroll viewport; page mode prefetches the next page after idle time. Measure on actual phones before promising a frame-rate or latency figure.

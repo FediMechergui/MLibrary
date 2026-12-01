@@ -22,6 +22,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - run: npm ci
+      - run: npm run release:check
       - run: npm run build
         env:
           VITE_API_BASE_URL: https://mlibrary-fedimechergui.netlify.app

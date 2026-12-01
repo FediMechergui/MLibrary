@@ -36,7 +36,7 @@ test("discover, save, read, bookmark, change theme, and reopen offline copy", as
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "So many worlds. One little library." }),
+    page.getByRole("heading", { name: "A little time. A whole new world." }),
   ).toBeVisible();
   await expect(page.locator(".book-grid .book-card")).toHaveCount(36);
   await page.screenshot({
@@ -110,7 +110,7 @@ test("mobile Arabic layout, imported text, scroll mode, and reading milestones",
   await page.getByLabel("Language", { exact: true }).selectOption("ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(
-    page.getByRole("heading", { name: "عوالم كثيرة. مكتبة واحدة." }),
+    page.getByRole("heading", { name: "قليل من الوقت. عالم جديد بالكامل." }),
   ).toBeVisible();
   expect(
     await page.evaluate(

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Book, Language, SourcePreference } from "../types";
-import { API } from "../lib/api";
+import { getDiscoveryPreview } from "../lib/api";
 import { readingViewsText } from "../lib/reading-views-i18n";
 import { AnnaLibrary } from "./CommunitySources";
 type Preview = Record<
@@ -22,11 +22,7 @@ export function DiscoveryPreview({
     t = readingViewsText(language);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`${API}/api/discovery-preview`, { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
+    void getDiscoveryPreview<Preview>(controller.signal)
       .then(setData)
       .catch(() => {});
     return () => controller.abort();

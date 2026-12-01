@@ -66,6 +66,7 @@ import { readingViewsText } from "../lib/reading-views-i18n";
 import { PdfPages } from "./PdfPages";
 import { BookDetailsEditor } from "./BookDetailsEditor";
 import { updateBookDetails } from "../lib/book-metadata";
+import { useBufferedProgress } from "../lib/use-buffered-progress";
 import { studioText } from "../lib/studio-i18n";
 import {
   turnPage,
@@ -229,20 +230,20 @@ export default function Reader({
           return { id, chapter: id, title: c.title, depth: 0, page: 0 };
         })
       : fileChapters;
+  const persistProgress = useBufferedProgress((progress) => {
+    update((s) => {
+      const entry = s.shelf[book.id] || newEntry(book);
+      return { ...s, shelf: { ...s.shelf, [book.id]: { ...entry, progress } } };
+    });
+  });
   const saveProgress = useCallback(
     (progress: Progress) => {
       progress = { ...progress, chapter };
       setPosition(progress);
       setReady(true);
-      update((s) => {
-        const entry = s.shelf[book.id] || newEntry(book);
-        return {
-          ...s,
-          shelf: { ...s.shelf, [book.id]: { ...entry, progress } },
-        };
-      });
+      persistProgress(progress);
     },
-    [book, update, chapter],
+    [persistProgress, chapter],
   );
   useEffect(() => {
     let active = true;
@@ -282,7 +283,7 @@ export default function Reader({
       active = false;
       controller.abort();
     };
-  }, [book, retry, chapter, update, format]);
+  }, [book.id, book.language, book.source, retry, chapter, update, format]);
   useEffect(() => {
     if (!ready || error) return;
     let lastTick = Date.now(),
@@ -1124,7 +1125,7 @@ export default function Reader({
           <small>
             {content?.type === "source"
               ? ""
-              : `${Math.round(position.percent)}%`}
+              : `${position.chapterTitle ? `${position.chapterTitle} · ` : ""}${Math.round(position.percent)}%`}
           </small>
         </div>
         {isEnd && entry?.status !== "finished" ? (

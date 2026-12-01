@@ -54,10 +54,14 @@ export function ChapterBrowser({
               <button
                 className="chapter-link"
                 dir="auto"
+                aria-label={c.title}
                 aria-current={current === c.id ? "location" : undefined}
                 onClick={() => onOpen(c)}
               >
                 {c.title}
+                {c.page !== undefined && (
+                  <small className="chapter-page">{c.page + 1}</small>
+                )}
               </button>
               <button
                 className="icon-button"

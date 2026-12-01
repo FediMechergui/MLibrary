@@ -1,6 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sourceFromUrl, sourcePolicy } from "./source-policy.mjs";
 const hosts = new Map();
+const budgets = new AsyncLocalStorage();
+export const withUpstreamDeadline = (milliseconds, run) =>
+  budgets.run({ deadline: Date.now() + milliseconds }, run);
 export function retryAfterMs(value, now = Date.now()) {
   const seconds = Number(value);
   const ms =
@@ -28,6 +32,8 @@ export async function upstreamFetch(
     policy = sourcePolicy(source);
   timeoutMs ??= policy.timeoutMs;
   retries ??= policy.retries;
+  const budget = budgets.getStore();
+  if (budget) retries = 0;
   if (!hosts.has(host)) {
     if (hosts.size >= 64) hosts.delete(hosts.keys().next().value);
     hosts.set(host, {
@@ -52,6 +58,8 @@ export async function upstreamFetch(
         },
       );
     const wait = Math.max(0, state.next - Date.now());
+    if (budget && Date.now() + wait >= budget.deadline)
+      throw new DOMException("Source search deadline exceeded", "TimeoutError");
     if (wait > 5000)
       throw Object.assign(
         new Error("Source request queue is busy. Retry shortly."),
@@ -68,7 +76,15 @@ export async function upstreamFetch(
         },
       );
     try {
-      const timeout = AbortSignal.timeout(timeoutMs);
+      const remaining = budget ? budget.deadline - Date.now() : timeoutMs;
+      if (remaining <= 0)
+        throw new DOMException(
+          "Source search deadline exceeded",
+          "TimeoutError",
+        );
+      const timeout = AbortSignal.timeout(
+        Math.max(1, Math.min(timeoutMs, remaining)),
+      );
       state.requests++;
       const response = await fetch(url, {
         ...options,
@@ -76,7 +92,7 @@ export async function upstreamFetch(
           ? AbortSignal.any([options.signal, timeout])
           : timeout,
         headers: {
-          "User-Agent": `MLibrary/1.8 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
+          "User-Agent": `MLibrary/1.9 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
           ...options.headers,
         },
       });

@@ -23,6 +23,9 @@ import {
 import { studioText } from "../lib/studio-i18n";
 import { ScanQuote } from "./ScanQuote";
 import { readingViewsText } from "../lib/reading-views-i18n";
+import { renderPdfPage, releasePdfCache } from "../lib/pdf-render-cache";
+import { experienceText } from "../lib/experience-i18n";
+import { observePdfPage } from "../lib/pdf-visibility";
 
 type Props = {
   pdf: PDFDocumentProxy;
@@ -82,12 +85,8 @@ function PageSurface({
   const latest = useRef({ onReady, onError });
   latest.current = { onReady, onError };
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => setVisible(entry.isIntersecting),
-      { root: scrollRoot.current, rootMargin: "100% 0px" },
-    );
-    if (box.current) observer.observe(box.current);
-    return () => observer.disconnect();
+    if (box.current && scrollRoot.current)
+      return observePdfPage(box.current, scrollRoot.current, setVisible);
   }, [scrollRoot]);
   useEffect(() => {
     if (!visible) {
@@ -95,14 +94,16 @@ function PageSurface({
       return;
     }
     let active = true,
-      render: { cancel: () => void } | undefined,
       layer: { cancel: () => void } | undefined;
+    const controller = new AbortController();
     setReady(false);
     void (async () => {
       try {
+        // Set dimensions in the overscan region before rasterization finishes.
         const source = await pdf.getPage(page + 1),
           base = source.getViewport({ scale: 1 });
-        const viewport = source.getViewport({
+        if (!active) return;
+        const geometry = source.getViewport({
           scale:
             zoom *
             Math.min(
@@ -111,36 +112,40 @@ function PageSurface({
               fit ? height / base.height : Infinity,
             ),
         });
+        setSize({
+          width: geometry.width,
+          height: geometry.height,
+          scale: geometry.scale,
+        });
+        const rendered = await renderPdfPage(
+          pdf,
+          page,
+          width,
+          height,
+          fit,
+          zoom,
+          controller.signal,
+        );
+        const { viewport, ratio } = rendered;
         if (!active || !canvas.current || !text.current) return;
         setSize({
           width: viewport.width,
           height: viewport.height,
           scale: viewport.scale,
         });
-        // Bound bitmap memory while retaining the full-resolution text layer.
-        const ratio = Math.min(
-            devicePixelRatio || 1,
-            2,
-            Math.sqrt(16000000 / (viewport.width * viewport.height)),
-          ),
-          image = canvas.current;
+        const image = canvas.current;
         image.width = Math.ceil(viewport.width * ratio);
         image.height = Math.ceil(viewport.height * ratio);
         image.style.width = `${viewport.width}px`;
         image.style.height = `${viewport.height}px`;
-        render = source.render({
-          canvas: image,
-          viewport,
-          transform: [ratio, 0, 0, ratio, 0, 0],
-        });
-        await (render as ReturnType<typeof source.render>).promise;
+        image.getContext("2d")!.drawImage(rendered.canvas, 0, 0);
+        image.dataset.renderSource = rendered.cached ? "cache" : "render";
         if (!active || !text.current) return;
         const { TextLayer } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-        const content = await source.getTextContent();
         if (!active) return;
         text.current.replaceChildren();
         const task = new TextLayer({
-          textContentSource: content,
+          textContentSource: rendered.text,
           container: text.current,
           viewport,
         });
@@ -167,7 +172,7 @@ function PageSurface({
     })();
     return () => {
       active = false;
-      render?.cancel();
+      controller.abort();
       layer?.cancel();
     };
   }, [pdf, page, width, height, fit, visible, zoom]);
@@ -252,6 +257,7 @@ export function PdfPages(props: Props) {
     chapters,
     onError,
   } = props;
+  useEffect(() => () => releasePdfCache(pdf), [pdf]);
   const root = useRef<HTMLDivElement>(null),
     rendered = useRef(new Set<number>());
   const [index, setIndex] = useState(
@@ -264,6 +270,9 @@ export function PdfPages(props: Props) {
     contentRoot = useRef<HTMLDivElement>(null);
   zoomRef.current = zoom;
   const zoomCopy = readingViewsText(language);
+  const copy = experienceText(language);
+  const [pageDraft, setPageDraft] = useState(String(index + 1));
+  useEffect(() => setPageDraft(String(index + 1)), [index]);
   const suppressSelection = useRef(0);
   const zoomAnchor = useRef<{
     page: number;
@@ -420,11 +429,33 @@ export function PdfPages(props: Props) {
   const current = Math.floor(index / step) * step;
   const width = (size.width - (spread ? 24 : 0)) / step;
   useEffect(() => {
+    if (scrolling || current + step >= pdf.numPages) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void renderPdfPage(
+        pdf,
+        current + step,
+        width,
+        size.height,
+        true,
+        zoom,
+        controller.signal,
+      ).catch(() => {});
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pdf, current, step, width, size.height, scrolling, zoom]);
+  useEffect(() => {
     const observer = new ResizeObserver(() => {
       if (root.current)
-        setSize({
-          width: root.current.clientWidth - 32,
-          height: root.current.clientHeight - 32,
+        setSize((previous) => {
+          const width = root.current!.clientWidth - 32,
+            height = root.current!.clientHeight - 32;
+          return previous.width === width && previous.height === height
+            ? previous
+            : { width, height };
         });
     });
     if (root.current) observer.observe(root.current);
@@ -470,17 +501,23 @@ export function PdfPages(props: Props) {
     stage.append(row);
     try {
       for (let at = target; at < Math.min(pdf.numPages, target + step); at++) {
-        const page = await pdf.getPage(at + 1),
-          base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({
-          scale:
-            zoom * Math.min(2, width / base.width, size.height / base.height),
-        });
+        const rendered = await renderPdfPage(
+          pdf,
+          at,
+          width,
+          size.height,
+          true,
+          zoom,
+          AbortSignal.timeout(15000),
+        );
+        const { viewport } = rendered;
         const image = document.createElement("canvas");
-        image.width = viewport.width;
-        image.height = viewport.height;
+        image.width = rendered.canvas.width;
+        image.height = rendered.canvas.height;
+        image.style.width = `${viewport.width}px`;
+        image.style.height = `${viewport.height}px`;
+        image.getContext("2d")!.drawImage(rendered.canvas, 0, 0);
         row.append(image);
-        await page.render({ canvas: image, viewport }).promise;
       }
       return await capturePage(stage);
     } finally {
@@ -529,13 +566,19 @@ export function PdfPages(props: Props) {
     root.current
       .querySelector(`[data-pdf-page="${current}"]`)
       ?.scrollIntoView({ block: "start" });
+    const visiblePages = new Set<HTMLElement>();
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length)
-          setIndex(Number((visible[0].target as HTMLElement).dataset.pdfPage));
+        for (const entry of entries) {
+          const sheet = entry.target as HTMLElement;
+          if (entry.isIntersecting) visiblePages.add(sheet);
+          else visiblePages.delete(sheet);
+        }
+        const visible = [...visiblePages].sort(
+          (a, b) =>
+            a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+        );
+        if (visible.length) setIndex(Number(visible[0].dataset.pdfPage));
       },
       { root: root.current, rootMargin: "0px 0px -65% 0px", threshold: 0 },
     );
@@ -659,6 +702,33 @@ export function PdfPages(props: Props) {
   return (
     <div className="pdf-reader-shell">
       <div className="pdf-zoom-toolbar" role="group" aria-label={zoomCopy.zoom}>
+        <form
+          className="pdf-jump"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const target = Number(pageDraft);
+            if (
+              Number.isInteger(target) &&
+              target > 0 &&
+              target <= pdf.numPages
+            )
+              void commit(target - 1);
+          }}
+        >
+          <input
+            type="number"
+            inputMode="numeric"
+            min="1"
+            max={pdf.numPages}
+            aria-label={copy.pages}
+            value={pageDraft}
+            onChange={(e) => setPageDraft(e.target.value)}
+          />
+          <span>
+            {copy.of} {pdf.numPages}
+          </span>
+          <button type="submit">{copy.go}</button>
+        </form>
         <button
           className="icon-button"
           aria-label={zoomCopy.zoomOut}

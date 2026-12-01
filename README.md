@@ -1,5 +1,7 @@
 # MLibrary
 
+**Version 1.9.0:** [Android update](https://github.com/FediMechergui/MLibrary/releases/tag/v1.9.0). A redesigned reading desk and library, saved tab scroll positions, progressive catalogue search, bounded PDF caching/prefetch, page jumps, cancellable imports and safer release checks. [Release details](docs/RELEASE-1.9.0.md) · [Development workflow](docs/WORKFLOW.md).
+
 A multilingual book-discovery and reading app for the web and Android. React 19, TypeScript, Capacitor 8, and a Netlify Functions backend.
 
 **Website:** https://mlibrary-fedimechergui.netlify.app

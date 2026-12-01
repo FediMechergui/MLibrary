@@ -10,7 +10,7 @@ import { searchOpenAccess } from "./openaccess-catalog.mjs";
 import { searchGallica } from "./gallica.mjs";
 import { searchOpenITI } from "./openiti.mjs";
 import { diagnose } from "./source-policy.mjs";
-import { upstreamFetch } from "./upstream.mjs";
+import { upstreamFetch, withUpstreamDeadline } from "./upstream.mjs";
 export const LANGUAGES = ["en", "fr", "ar"];
 export const SOURCES = [
   ...communitySources,
@@ -234,13 +234,15 @@ export function validateSearch(params) {
   const source = params.get("source") || "all";
   const page = Number(params.get("page") || 1);
   const excluded = (params.get("exclude") || "").split(",").filter(Boolean);
+  const lane = params.get("lane") || "all";
   if (
     ![...LANGUAGES, "all"].includes(language) ||
     ![...SOURCES, "all"].includes(source) ||
     !Number.isInteger(page) ||
     page < 1 ||
     page > 100 ||
-    excluded.some((s) => !SOURCES.includes(s))
+    excluded.some((s) => !SOURCES.includes(s)) ||
+    !["all", "indexed", "live"].includes(lane)
   )
     throw new Error("Invalid search filters");
   return {
@@ -248,6 +250,7 @@ export function validateSearch(params) {
     language,
     source,
     page,
+    ...(lane !== "all" ? { lane } : {}),
     ...(excluded.length ? { excluded: [...new Set(excluded)].sort() } : {}),
   };
 }
@@ -432,7 +435,18 @@ export async function searchCatalog(options) {
             ...(options.language === "ar" ? ["openiti"] : []),
           ]
       : [options.source]
-  ).filter((s) => !options.excluded?.includes(s));
+  )
+    .filter((s) => !options.excluded?.includes(s))
+    .filter((s) => {
+      const live = ["wikisource", "openlibrary", "archive", "libgen"].includes(
+        s,
+      );
+      return (
+        !options.lane ||
+        options.lane === "all" ||
+        (options.lane === "live" ? live : !live)
+      );
+    });
   const tasks = selected.flatMap((source) =>
     source === "wikisource"
       ? (options.language === "all" ? LANGUAGES : [options.language]).map(
@@ -457,7 +471,9 @@ export async function searchCatalog(options) {
           },
         ],
   );
-  const results = await Promise.allSettled(tasks.map((t) => t.run()));
+  const results = await Promise.allSettled(
+    tasks.map((t) => withUpstreamDeadline(9000, () => t.run())),
+  );
   const sources = [],
     books = [],
     errors = [];

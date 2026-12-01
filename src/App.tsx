@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useLayoutEffect,
   lazy,
   Suspense,
 } from "react";
@@ -73,6 +74,9 @@ import { LibraryBackup } from "./components/LibraryBackup";
 import { DiscoveryPreview } from "./components/DiscoveryPreview";
 import { AnnaLibrary } from "./components/CommunitySources";
 import { readingViewsText } from "./lib/reading-views-i18n";
+import { ReadingDesk } from "./components/ReadingDesk";
+import { experienceText } from "./lib/experience-i18n";
+import { clearRequestCache } from "./lib/request-cache";
 const Reader = lazy(() => import("./components/Reader"));
 type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
 const sourceNames: Record<string, string> = {
@@ -108,6 +112,7 @@ export default function App() {
   const librarySync = useLibrarySync(state, update);
   const t = translator(state.language);
   const r = readerText(state.language);
+  const experience = experienceText(state.language);
   const st = sourceText(state.language);
   const excludedSources = Object.entries(state.sources)
     .filter(([, p]) => p.enabled === false)
@@ -136,6 +141,10 @@ export default function App() {
   const [toast, setToast] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [shelfTab, setShelfTab] = useState("all");
+  const [shelfQuery, setShelfQuery] = useState("");
+  const [shelfSort, setShelfSort] = useState("recent");
+  const [shelfLayout, setShelfLayout] = useState("grid");
+  const scrollPositions = useRef<Record<string, number>>({});
   const [sourceList, setSourceList] = useState<Source[]>([]);
   const [sync, setSync] = useState<{
     status: string;
@@ -144,6 +153,9 @@ export default function App() {
   } | null>(null);
   const [remove, setRemove] = useState<Book | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const importController = useRef<AbortController | null>(null);
+  const [importing, setImporting] = useState("");
+  useEffect(() => () => importController.current?.abort(), []);
   const searchRef = useRef<HTMLInputElement>(null);
   const notify = useCallback((text: string) => setToast(text), []);
   const adoptIncoming = useCallback(
@@ -178,9 +190,17 @@ export default function App() {
     source === "all" &&
     genre === "allBooks";
   const goTab = (next: Tab) => {
+    if (next === tab) return;
+    scrollPositions.current[tab] = window.scrollY;
     setTab(next);
-    window.scrollTo({ top: 0, behavior: "instant" });
   };
+  useLayoutEffect(() => {
+    if (!reading)
+      window.scrollTo({
+        top: scrollPositions.current[tab] || 0,
+        behavior: "instant",
+      });
+  }, [tab, reading]);
 
   useEffect(() => {
     document.documentElement.lang = state.language;
@@ -225,6 +245,7 @@ export default function App() {
     if (isBrowse && page === 1) {
       setResult(null);
       setError("");
+      setLoading(false);
       return;
     }
     const controller = new AbortController();
@@ -243,6 +264,24 @@ export default function App() {
               : {}),
           },
           controller.signal,
+          (data) => {
+            if (controller.signal.aborted) return;
+            setResult((previous) =>
+              page > 1
+                ? {
+                    ...data,
+                    books: [
+                      ...new Map(
+                        [...(previous?.books || []), ...data.books].map((b) => [
+                          b.id,
+                          b,
+                        ]),
+                      ).values(),
+                    ],
+                  }
+                : data,
+            );
+          },
         )
           .then((data) => {
             if (controller.signal.aborted) return;
@@ -331,6 +370,7 @@ export default function App() {
     notify(t("savedToast"));
   };
   const openBook = (book: Book, mark?: ReadingMark) => {
+    scrollPositions.current[tab] = window.scrollY;
     update((s) => ({
       ...s,
       shelf: {
@@ -357,12 +397,22 @@ export default function App() {
       setSearch(query.trim());
       setGenre("allBooks");
     });
-    setTab("discover");
+    goTab("discover");
   };
   const handleImport = async (file?: File, read = false) => {
     if (!file) return;
+    if (importController.current) return;
+    const controller = new AbortController();
+    importController.current = controller;
+    setImporting(file.name);
     try {
-      const book = await importBook(file, state.language);
+      const book = await importBook(
+        file,
+        state.language,
+        undefined,
+        controller.signal,
+      );
+      controller.signal.throwIfAborted();
       update((s) => ({
         ...s,
         shelf: {
@@ -378,6 +428,7 @@ export default function App() {
         setEditingDetails(imported.id);
       }
     } catch (error) {
+      if (controller.signal.aborted) return;
       notify(
         importErrorMessage(
           error,
@@ -390,6 +441,8 @@ export default function App() {
         ),
       );
     } finally {
+      importController.current = null;
+      setImporting("");
       if (input.current) input.current.value = "";
     }
   };
@@ -408,9 +461,6 @@ export default function App() {
     (a, b) =>
       (b.progress?.updatedAt || b.addedAt) -
       (a.progress?.updatedAt || a.addedAt),
-  );
-  const continueBook = entries.find(
-    (e) => e.status === "reading" && e.progress,
   );
   const todayMinutes = Math.floor((state.activity[localDay()] || 0) / 60);
   const preferenceScore = (book: Book) => {
@@ -438,10 +488,24 @@ export default function App() {
   const shelf = entries.filter(
     (e) =>
       (!shelfTag || e.tags?.includes(shelfTag)) &&
+      (!shelfQuery ||
+        `${e.book.title} ${e.book.authors.join(" ")} ${(e.tags || []).join(" ")}`
+          .toLocaleLowerCase()
+          .includes(shelfQuery.toLocaleLowerCase().trim())) &&
       (shelfTab === "all" ||
         (shelfTab === "offline" ? e.offline : e.status === shelfTab)),
   );
 
+  if (shelfSort !== "recent")
+    shelf.sort((a, b) =>
+      (shelfSort === "author"
+        ? a.book.authors[0] || ""
+        : a.book.title
+      ).localeCompare(
+        shelfSort === "author" ? b.book.authors[0] || "" : b.book.title,
+        state.language,
+      ),
+    );
   const renderCard = (candidate: Book) => {
     const book = state.shelf[candidate.id]?.book || candidate;
     return (
@@ -548,8 +612,32 @@ export default function App() {
     );
   return (
     <div className="app-shell">
+      {importing && (
+        <div className="import-progress" role="status">
+          <CircleNotch size={24} className="spin" />
+          <div>
+            <strong>{experience.importing}</strong>
+            <p>{experience.importCopy}</p>
+          </div>
+          <button
+            className="icon-button"
+            aria-label={experience.cancel}
+            onClick={() => importController.current?.abort()}
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+      <a className="skip-link" href="#main-content">
+        {experience.skip}
+      </a>
       {incomingBooks}
-      <aside className="sidebar">
+      <aside
+        className="sidebar"
+        inert={
+          !!(detail || remove || preferencesOpen || sourceView || incomingBooks)
+        }
+      >
         <a
           className="brand"
           href="#"
@@ -619,7 +707,12 @@ export default function App() {
           </span>
         </div>
       </aside>
-      <div className="main-shell">
+      <div
+        className="main-shell"
+        inert={
+          !!(detail || remove || preferencesOpen || sourceView || incomingBooks)
+        }
+      >
         <header className="topbar">
           <span className="breadcrumb">
             <img className="mobile-brand-mark" src="/icon.svg" alt="MLibrary" />
@@ -678,7 +771,12 @@ export default function App() {
             <button onClick={() => goTab("library")}>{t("library")}</button>
           </div>
         )}
-        <main>
+        <main
+          id="main-content"
+          key={tab}
+          className="screen-content"
+          tabIndex={-1}
+        >
           {tab === "quotes" && (
             <MyQuotes
               state={state}
@@ -690,147 +788,35 @@ export default function App() {
           {tab === "discover" && (
             <>
               {isBrowse && (
-                <section className="hero">
-                  <div className="hero-copy">
-                    <span className="eyebrow">
-                      <span className="small-line" />
-                      {t("welcome")}
-                    </span>
-                    <h1>
-                      {t("heroTitle")
-                        .split("\n")
-                        .map((line, i) => (
-                          <span key={i}>{line}</span>
-                        ))}
-                    </h1>
-                    <p>{t("heroCopy")}</p>
-                    <button
-                      className="button primary"
-                      onClick={() =>
-                        document
-                          .getElementById("catalogue")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                    >
-                      {t("explore")}
-                      <ArrowRight size={19} />
-                    </button>
-                    <div className="hero-languages">
-                      <span>English</span>
-                      <i />
-                      <span>Français</span>
-                      <i />
-                      <span lang="ar">العربية</span>
-                    </div>
-                    <button
-                      className="text-button home-qdl-link"
-                      onClick={() => {
-                        const url = `https://www.qdl.qa/${state.language === "ar" ? "ar" : "en"}`;
-                        if (window.Capacitor?.isNativePlatform())
-                          void openNativeSource(url, state.language).catch(() =>
-                            setSourceView(url),
-                          );
-                        else setSourceView(url);
-                      }}
-                    >
-                      <GlobeHemisphereWest size={17} />
-                      {studioText(state.language)("qdl")}
-                    </button>
-
-                    <button
-                      className="text-button preference-link"
-                      onClick={() => setPreferencesOpen(true)}
-                    >
-                      <SlidersHorizontal size={17} />
-                      {r("preferences")}
-                    </button>
-                  </div>
-                  <div className="hero-art">
-                    <div className="hero-art-caption">
-                      <span>{t("openShelf")}</span>
-                      <Sparkle size={22} />
-                    </div>
-                    <div className="hero-books">
-                      {[1342, 11, 1184].map((id, i) => {
-                        const book =
-                          featured.find((b) => b.id === `gutenberg:${id}`) ||
-                          featured[i];
-                        return book ? (
-                          <button
-                            key={id}
-                            className={`hero-book hero-book-${i}`}
-                            onClick={() => setDetail(book)}
-                            aria-label={book.title}
-                          >
-                            <BookCover book={book} large />
-                          </button>
-                        ) : (
-                          <div
-                            key={id}
-                            className={`hero-book hero-book-${i} cover-skeleton`}
-                          />
-                        );
-                      })}
-                    </div>
-                    <div className="hero-art-footer">
-                      <span>{t("openShelfCopy")}</span>
-                      <span>01 — 03</span>
-                    </div>
-                  </div>
-                </section>
-              )}
-              {isBrowse && (
-                <section
-                  className={`reading-strip ${continueBook ? "" : "empty-strip"}`}
-                >
-                  {continueBook ? (
-                    <>
-                      <div className="strip-icon">
-                        <BookOpen size={25} />
-                      </div>
-                      <div>
-                        <span className="eyebrow">{t("readingNow")}</span>
-                        <strong dir="auto">{continueBook.book.title}</strong>
-                      </div>
-                      <div className="strip-progress">
-                        <span>
-                          {Math.round(continueBook.progress!.percent)}%
-                        </span>
-                        <div className="goal-track">
-                          <i
-                            style={{
-                              width: `${continueBook.progress!.percent}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                      <button
-                        className="text-button"
-                        onClick={() => openBook(continueBook.book)}
-                      >
-                        {t("resume")}
-                        <ArrowRight size={17} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="strip-icon">
-                        <BookOpen size={25} />
-                      </div>
-                      <div>
-                        <strong>{t("newReader")}</strong>
-                        <span>{t("goalCopy")}</span>
-                      </div>
-                      <button
-                        className="text-button"
-                        onClick={() => searchRef.current?.focus()}
-                      >
-                        {t("start")}
-                        <ArrowRight size={17} />
-                      </button>
-                    </>
-                  )}
-                </section>
+                <ReadingDesk
+                  language={state.language}
+                  entries={entries}
+                  featured={featured}
+                  minutes={todayMinutes}
+                  onRead={openBook}
+                  onDetails={setDetail}
+                  onImport={() => input.current?.click()}
+                  onExplore={() =>
+                    document.getElementById("catalogue")?.scrollIntoView({
+                      behavior: matchMedia("(prefers-reduced-motion: reduce)")
+                        .matches
+                        ? "instant"
+                        : "smooth",
+                    })
+                  }
+                  onSource={(provider) =>
+                    changeFilter(() => setSource(provider))
+                  }
+                  onPreferences={() => setPreferencesOpen(true)}
+                  onQdl={() => {
+                    const url = `https://www.qdl.qa/${state.language === "ar" ? "ar" : "en"}`;
+                    if (window.Capacitor?.isNativePlatform())
+                      void openNativeSource(url, state.language).catch(() =>
+                        setSourceView(url),
+                      );
+                    else setSourceView(url);
+                  }}
+                />
               )}
               {isBrowse && (
                 <DiscoveryPreview
@@ -963,13 +949,22 @@ export default function App() {
                     {error}
                     <button
                       className="text-button"
-                      onClick={() => setRefresh((r) => r + 1)}
+                      onClick={() => {
+                        clearRequestCache();
+                        setRefresh((r) => r + 1);
+                      }}
                     >
                       {t("retry")}
                     </button>
                   </div>
                 )}
-                {loading && page === 1 ? (
+                {loading && !!displayed.length && (
+                  <div className="search-progress" role="status">
+                    <span />
+                    {experience.searching}
+                  </div>
+                )}
+                {loading && page === 1 && !displayed.length ? (
                   <div className="book-grid" aria-label={t("loading")}>
                     {Array.from({ length: 6 }, (_, i) => (
                       <div className="book-skeleton" key={i}>
@@ -1109,8 +1104,8 @@ export default function App() {
             <>
               <PageHeading
                 eyebrow={t("library")}
-                title={t("libraryTitle")}
-                copy={t("libraryCopy")}
+                title={experience.libraryTitle}
+                copy={experience.libraryCopy}
                 action={
                   <button
                     className="button primary"
@@ -1121,6 +1116,45 @@ export default function App() {
                   </button>
                 }
               />
+              {!!entries.length && (
+                <div className="shelf-tools">
+                  <label className="shelf-search">
+                    <MagnifyingGlass size={18} />
+                    <input
+                      type="search"
+                      aria-label={experience.shelfSearch}
+                      placeholder={experience.shelfSearch}
+                      value={shelfQuery}
+                      onChange={(e) => setShelfQuery(e.target.value)}
+                    />
+                  </label>
+                  <select
+                    aria-label={experience.sort}
+                    value={shelfSort}
+                    onChange={(e) => setShelfSort(e.target.value)}
+                  >
+                    <option value="recent">{experience.recent}</option>
+                    <option value="title">{experience.titleSort}</option>
+                    <option value="author">{experience.authorSort}</option>
+                  </select>
+                  <div className="shelf-layout">
+                    <button
+                      aria-label={experience.grid}
+                      aria-pressed={shelfLayout === "grid"}
+                      onClick={() => setShelfLayout("grid")}
+                    >
+                      <Books size={20} />
+                    </button>
+                    <button
+                      aria-label={experience.list}
+                      aria-pressed={shelfLayout === "list"}
+                      onClick={() => setShelfLayout("list")}
+                    >
+                      <SlidersHorizontal size={20} />
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="genre-tabs library-tabs">
                 {(
                   ["all", "want", "reading", "finished", "offline"] as const
@@ -1157,7 +1191,7 @@ export default function App() {
                 </div>
               )}
               {shelf.length ? (
-                <div className="book-grid">
+                <div className={`book-grid shelf-${shelfLayout}`}>
                   {shelf.map((e) => renderCard(e.book))}
                 </div>
               ) : (
@@ -1200,7 +1234,12 @@ export default function App() {
               {error && (
                 <div className="notice error">
                   {error}
-                  <button onClick={() => setRefresh((r) => r + 1)}>
+                  <button
+                    onClick={() => {
+                      clearRequestCache();
+                      setRefresh((r) => r + 1);
+                    }}
+                  >
                     {t("retry")}
                   </button>
                 </div>

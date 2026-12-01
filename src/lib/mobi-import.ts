@@ -20,8 +20,9 @@ export async function mobiToEpub(
   data: ArrayBuffer,
   name: string,
   language: string,
+  signal?: AbortSignal,
 ) {
-  const book = await prepareMobi(data);
+  const book = await prepareMobi(data, signal);
   try {
     const spine = book.spine;
     if (!spine.length || spine.length > 5000)
@@ -97,6 +98,7 @@ export async function mobiToEpub(
       css: { id: string; href: string }[];
     }[] = [];
     for (const [index, chapter] of spine.entries()) {
+      signal?.throwIfAborted();
       const loaded = book.chapters[index];
       if (!loaded) throw new Error("Missing MOBI chapter");
       account(loaded.html.length * 2);
@@ -158,6 +160,7 @@ export async function mobiToEpub(
     const coverUrl = book.cover;
     const cover = coverUrl ? await resource(coverUrl) : "";
     for (const chapter of chapters) {
+      signal?.throwIfAborted();
       const { doc } = chapter;
       for (const element of doc.querySelectorAll("*")) {
         for (const attribute of [...element.attributes]) {
@@ -247,6 +250,7 @@ export async function mobiToEpub(
       type: "arraybuffer",
       compression: "DEFLATE",
     });
+    signal?.throwIfAborted();
     if (buffer.byteLength > LIMIT) throw new Error("MOBI content too large");
     return { data: buffer, cover: coverData };
   } finally {

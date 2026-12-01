@@ -6,6 +6,8 @@ import type {
   ReaderFormat,
 } from "../types";
 import { offlineBook, saveOffline } from "./state";
+import { cachedRequest } from "./request-cache";
+import { remainingRanges } from "./range-download";
 export const API = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 export type DownloadProgress = {
   received: number;
@@ -44,7 +46,7 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
     throw new Error(body.error || "The source is temporarily unavailable.");
   return body;
 }
-export const searchBooks = (
+export const searchBooks = async (
   filters: {
     q: string;
     language: string;
@@ -53,12 +55,66 @@ export const searchBooks = (
     exclude?: string;
   },
   signal?: AbortSignal,
-) =>
-  request<SearchResult>(
-    `/search?${new URLSearchParams(Object.entries(filters).map(([k, v]) => [k, String(v)]))}`,
-    signal,
+  onPartial?: (result: SearchResult) => void,
+): Promise<SearchResult> => {
+  const fetchLane = (lane?: string) => {
+    const path = `/search?${new URLSearchParams(Object.entries({ ...filters, ...(lane ? { lane } : {}) }).map(([k, v]) => [k, String(v)]))}`;
+    return cachedRequest(
+      path,
+      (shared) => request<SearchResult>(path, shared),
+      signal,
+    );
+  };
+  if (filters.source !== "all" || !onPartial) return fetchLane();
+  const arrived: SearchResult[] = [];
+  const merge = (): SearchResult => ({
+    ...arrived[0],
+    books: [
+      ...new Map(
+        arrived.flatMap((r) => r.books).map((b) => [b.id, b]),
+      ).values(),
+    ],
+    sources: arrived.flatMap((r) => r.sources),
+    errors: arrived.flatMap((r) => r.errors),
+    page: filters.page,
+    hasMore: arrived.some((r) => r.hasMore),
+    updatedAt: new Date().toISOString(),
+  });
+  const outcomes = await Promise.allSettled(
+    ["indexed", "live"].map(async (lane) => {
+      const result = await fetchLane(lane);
+      signal?.throwIfAborted();
+      arrived.push(result);
+      onPartial(merge());
+    }),
   );
-export const getSources = () => request<{ sources: Source[] }>("/sources");
+  signal?.throwIfAborted();
+  if (!arrived.length)
+    throw (
+      outcomes.find((r) => r.status === "rejected") as PromiseRejectedResult
+    ).reason;
+  const result = merge();
+  if (outcomes.some((r) => r.status === "rejected"))
+    result.errors.push({
+      source: "catalogue",
+      message: "Some sources could not be reached. Retry to check them.",
+    });
+  return result;
+};
+export const getSources = () =>
+  cachedRequest(
+    "sources",
+    (signal) => request<{ sources: Source[] }>("/sources", signal),
+    undefined,
+    300000,
+  );
+export const getDiscoveryPreview = <T>(signal?: AbortSignal) =>
+  cachedRequest(
+    "discovery-preview",
+    (shared) => request<T>("/discovery-preview", shared),
+    signal,
+    300000,
+  );
 export const importStandardBook = (url: string, signal?: AbortSignal) =>
   request<{ book: Book }>(
     `/import-standard?${new URLSearchParams({ url })}`,
@@ -222,35 +278,26 @@ export async function downloadReaderFile(
   )
     throw new Error("The source did not return a valid book file");
   // Blobs avoid allocating one enormous contiguous PDF buffer on a phone.
-  const parts: Blob[] = [new Blob([first.bytes])];
   options.onProgress?.({
     received: first.bytes.length,
     total: first.size,
     phase: "downloading",
   });
-  for (
-    let cursor = first.bytes.length;
-    cursor < first.size;
-    cursor += 1024 * 1024
-  ) {
-    const chunk = await readerFileChunk(
-      value,
-      cursor,
-      Math.min(cursor + 1024 * 1024, first.size),
-      options.signal,
-      options.file,
-    );
-    if (chunk.size !== first.size)
-      throw new Error(
-        "The source file changed during download. Please try again.",
-      );
-    parts.push(new Blob([chunk.bytes]));
-    options.onProgress?.({
-      received: cursor + chunk.bytes.length,
-      total: first.size,
-      phase: "downloading",
-    });
-  }
+  const parts = await remainingRanges(
+    first,
+    (start, end, signal) =>
+      readerFileChunk(value, start, end, signal, options.file),
+    {
+      signal: options.signal,
+      concurrency: options.file?.source === "hindawi" ? 1 : 2,
+      onProgress: (received) =>
+        options.onProgress?.({
+          received,
+          total: first.size,
+          phase: "downloading",
+        }),
+    },
+  );
   options.signal?.throwIfAborted();
   const file = new Blob(parts, {
     type: format === "pdf" ? "application/pdf" : "application/epub+zip",
