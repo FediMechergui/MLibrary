@@ -487,11 +487,15 @@ export default function Reader({
         shelf: { ...s.shelf, [book.id]: { ...entry, bookmarks } },
       };
     });
-  const viewerMarks = markFragments(marks).filter(
-    (m) =>
-      !m.anchor.chapter ||
-      m.anchor.chapter === chapter ||
-      (content?.type === "text" && m.anchor.chapter === content.chapter),
+  const viewerMarks = useMemo(
+    () =>
+      markFragments(marks).filter(
+        (m) =>
+          !m.anchor.chapter ||
+          m.anchor.chapter === chapter ||
+          (content?.type === "text" && m.anchor.chapter === content.chapter),
+      ),
+    [marks, chapter, content],
   );
   return (
     <div
@@ -1409,7 +1413,10 @@ function TextViewer({
     setIndex(indexFor(offset.current));
   }, [pages]);
   const safeIndex = Math.floor(Math.min(index, pages.length - 1) / step) * step;
-  const previewText = async (direction: "next" | "prev") => {
+  const previewText = async (
+    direction: "next" | "prev",
+    signal?: AbortSignal,
+  ) => {
     const next = safeIndex + (direction === "next" ? step : -step),
       el = root.current;
     if (!el || !pages[next]) return null;
@@ -1424,7 +1431,7 @@ function TextViewer({
         spreadBox.append(article);
       }
       stage.append(spreadBox);
-      return await capturePage(stage);
+      return await capturePage(stage, signal);
     } finally {
       stage.remove();
     }
@@ -1818,6 +1825,7 @@ function EpubViewer({
             currentPage.current = loc.start.displayed.page - 1;
             currentCfi.current = loc.start.cfi;
             boundary.current = { start: loc.atStart, end: loc.atEnd };
+            refreshEdges.current?.();
             const length =
               (book.spine as unknown as { length: number }).length || 1;
             const fraction =
@@ -1838,7 +1846,8 @@ function EpubViewer({
           },
         );
         // Imported EPUBs are untrusted: iframe scripting remains disabled.
-        const preview = async (dir: "next" | "prev") => {
+        const preview = async (dir: "next" | "prev", signal?: AbortSignal) => {
+          signal?.throwIfAborted();
           if (
             !container.current ||
             !currentCfi.current ||
@@ -1857,11 +1866,13 @@ function EpubViewer({
           try {
             shadow.hooks.render.register(prepareFrame);
             await shadow.attachTo(stage);
+            signal?.throwIfAborted();
             applyTheme(shadow);
             await shadow.display(currentCfi.current);
+            signal?.throwIfAborted();
             await (dir === "next" ? shadow.next() : shadow.prev());
             await pageFrame();
-            return await capturePage(stage);
+            return await capturePage(stage, signal);
           } finally {
             shadow.destroy();
             stage.remove();
@@ -1949,6 +1960,7 @@ function EpubViewer({
   }, [data]);
   useEffect(() => {
     paint();
+    refreshEdges.current?.();
   }, [marks]);
   useEffect(() => {
     refreshEdges.current?.();

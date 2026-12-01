@@ -184,7 +184,10 @@ test("page curl renders a real animation and settles on a selectable page", asyn
   await page
     .getByRole("button", { name: "Start reading", exact: true })
     .click();
-  // The fold lasts 550 ms. Observe it in-page before clicking so CI tracing
+  await expect(
+    page.locator(".text-reader:not([data-page-preview])"),
+  ).toHaveAttribute("data-curl-ready", /next/);
+  // Observe the prepared fold in-page before clicking so CI tracing
   // cannot finish recording the click after the overlay has already gone.
   await page.evaluate(() => {
     const state = window as Window & { observedPageCurl?: boolean };

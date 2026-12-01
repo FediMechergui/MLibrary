@@ -120,6 +120,18 @@ test("repeated page turns release animation loops and listeners after leaving th
   await page.addInitScript(() => {
     const frames = new Set<number>(),
       resize = new Set<EventListenerOrEventListenerObject>();
+    const urls = new Set<string>();
+    const createUrl = URL.createObjectURL.bind(URL),
+      revokeUrl = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (value) => {
+      const url = createUrl(value);
+      urls.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      urls.delete(url);
+      revokeUrl(url);
+    };
     const request = window.requestAnimationFrame.bind(window),
       cancel = window.cancelAnimationFrame.bind(window);
     window.requestAnimationFrame = (callback) => {
@@ -155,6 +167,7 @@ test("repeated page turns release animation loops and listeners after leaving th
     (window as any).__sessionProbe = () => ({
       frames: frames.size,
       resize: resize.size,
+      urls: urls.size,
     });
   });
   await page.goto("/");
@@ -177,6 +190,12 @@ test("repeated page turns release animation loops and listeners after leaving th
   const next = page.getByRole("button", { name: "Next page", exact: true });
   await expect(next).toBeEnabled();
   for (let index = 0; index < 10; index++) {
+    await expect(
+      page.locator(".text-reader:not([data-page-preview])"),
+    ).toHaveAttribute("data-curl-ready", /next/);
+    expect(
+      await page.evaluate(() => (window as any).__sessionProbe().urls),
+    ).toBeLessThanOrEqual(3);
     await next.click();
     await expect(page.locator(".page-indicator")).toContainText(
       `Page ${index + 2} `,

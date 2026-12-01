@@ -1,11 +1,12 @@
 import type { ReaderSettings } from "../types";
 import { Capacitor } from "@capacitor/core";
 import { readerGestureInsets } from "./reader-fullscreen";
-import { canvasBlob } from "./canvas-blob";
+import { preparePageTurns, takePreparedTurn } from "./page-turn-previews";
 type Direction = "next" | "prev";
 type Point = { x: number; y: number };
 export type PagePreview = (
   direction: Direction,
+  signal?: AbortSignal,
 ) => Promise<HTMLCanvasElement | null>;
 type Gesture = {
   point: Point;
@@ -20,20 +21,124 @@ export const pageFrame = () =>
   new Promise<void>((r) =>
     requestAnimationFrame(() => requestAnimationFrame(() => r())),
   );
-export async function capturePage(root: HTMLElement) {
+export async function capturePage(root: HTMLElement, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const { default: snapshot } = await import("html2canvas");
-  return snapshot(root, {
-    scale: Math.min(1.5, devicePixelRatio || 1),
-    width: root.clientWidth,
-    height: root.clientHeight,
-    logging: false,
-    useCORS: true,
-    backgroundColor: getComputedStyle(root.closest(".reader") || root)
-      .backgroundColor,
-    ignoreElements: (el) =>
-      el.classList.contains("page-curl-edge") ||
-      el.classList.contains("page-turn-overlay"),
-  });
+  signal?.throwIfAborted();
+  // The curl renderer paints at CSS resolution; keep full-quality pixels in the live reader.
+  const scale = Math.min(
+    1,
+    Math.sqrt(1_000_000 / Math.max(1, root.clientWidth * root.clientHeight)),
+  );
+  const backgroundColor = getComputedStyle(
+    root.closest(".reader") || root,
+  ).backgroundColor;
+  const frames = Array.from(root.querySelectorAll("iframe"));
+  const frameImages = new Map<
+    number,
+    {
+      canvas: HTMLCanvasElement;
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      styles: [string, string][];
+    }
+  >();
+  try {
+    // epub.js writes into sandboxed iframes. Cloning the iframe alone loses its
+    // document; capture only its visible columns, never a chapter-wide bitmap.
+    const bounds = root.getBoundingClientRect();
+    for (const [index, frame] of frames.entries()) {
+      signal?.throwIfAborted();
+      const box = frame.getBoundingClientRect();
+      const left = Math.max(bounds.left, box.left),
+        top = Math.max(bounds.top, box.top),
+        width = Math.min(bounds.right, box.right) - left,
+        height = Math.min(bounds.bottom, box.bottom) - top;
+      if (width <= 0 || height <= 0) continue;
+      const doc = frame.contentDocument;
+      if (!doc?.body) throw new Error("Page frame is not ready");
+      const css = getComputedStyle(frame);
+      const styles: [string, string][] = Array.from(css, (property) => [
+        property,
+        css.getPropertyValue(property),
+      ]);
+      const canvas = await snapshot(doc.documentElement, {
+        scale,
+        width,
+        height,
+        x: left - box.left,
+        y: top - box.top,
+        logging: false,
+        useCORS: true,
+        imageTimeout: 1500,
+        backgroundColor,
+        ignoreElements: (el) =>
+          el.tagName === "IFRAME" ||
+          (el.tagName === "IMG" && !(el as HTMLImageElement).complete),
+      });
+      frameImages.set(index, {
+        canvas,
+        left: left - box.left,
+        top: top - box.top,
+        width,
+        height,
+        styles,
+      });
+    }
+    signal?.throwIfAborted();
+    return await snapshot(root, {
+      scale,
+      width: root.clientWidth,
+      height: root.clientHeight,
+      logging: false,
+      useCORS: true,
+      imageTimeout: 1500,
+      backgroundColor,
+      onclone: (_doc, clonedRoot) => {
+        clonedRoot.querySelectorAll("iframe").forEach((frame, index) => {
+          const picture = frameImages.get(index);
+          const container = frame.ownerDocument.createElement("div");
+          if (picture) {
+            for (const [property, value] of picture.styles)
+              container.style.setProperty(property, value);
+            // An iframe is a replaced element: an ordinary inline div would
+            // collapse despite the copied width/height, hiding its canvas.
+            if (container.style.display === "inline")
+              container.style.display = "inline-block";
+            if (container.style.position === "static")
+              container.style.position = "relative";
+            const canvas = frame.ownerDocument.createElement("canvas");
+            canvas.width = picture.canvas.width;
+            canvas.height = picture.canvas.height;
+            canvas.getContext("2d")!.drawImage(picture.canvas, 0, 0);
+            Object.assign(canvas.style, {
+              position: "absolute",
+              left: `${picture.left}px`,
+              top: `${picture.top}px`,
+              width: `${picture.width}px`,
+              height: `${picture.height}px`,
+            });
+            container.append(canvas);
+          }
+          frame.replaceWith(container);
+        });
+      },
+      ignoreElements: (el) =>
+        el.classList.contains("page-curl-edge") ||
+        el.classList.contains("page-turn-overlay") ||
+        (el.tagName === "IMG" && !(el as HTMLImageElement).complete) ||
+        // html2canvas otherwise clones the whole app, including unrelated reader views.
+        (el.ownerDocument === root.ownerDocument &&
+          root.ownerDocument.body.contains(el) &&
+          !el.contains(root) &&
+          !root.contains(el)),
+    });
+  } finally {
+    for (const { canvas } of frameImages.values())
+      canvas.width = canvas.height = 0;
+  }
 }
 export function previewStage(root: HTMLElement) {
   const stage = root.cloneNode(false) as HTMLElement;
@@ -68,16 +173,6 @@ export function previewStage(root: HTMLElement) {
   root.closest(".reader")!.append(stage);
   return stage;
 }
-function mirrored(canvas: HTMLCanvasElement) {
-  const result = document.createElement("canvas");
-  result.width = canvas.width;
-  result.height = canvas.height;
-  const ctx = result.getContext("2d")!;
-  ctx.translate(result.width, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(canvas, 0, 0);
-  return result;
-}
 export async function turnPage(
   root: HTMLElement | null,
   settings: ReaderSettings,
@@ -97,31 +192,50 @@ export async function turnPage(
     return;
   }
   if (turning.has(root)) return;
+  const prepared = takePreparedTurn(root, direction);
+  // A cold preview must never hold a page-navigation intent hostage.
+  if (!prepared) {
+    turning.add(root);
+    if (!gesture) {
+      try {
+        await change();
+      } finally {
+        turning.delete(root);
+      }
+    } else {
+      const stop = async () => {
+        if (!gesture.released) return;
+        gesture.stop = undefined;
+        const delta = (gesture.point.x - gesture.start.x) * (rtl ? -1 : 1);
+        try {
+          if (
+            !gesture.cancelled &&
+            root.isConnected &&
+            (direction === "next" ? -delta : delta) > root.clientWidth * 0.32
+          )
+            await change();
+        } finally {
+          turning.delete(root);
+        }
+      };
+      gesture.stop = () => {
+        void stop();
+      };
+      if (gesture.released) await stop();
+    }
+    return;
+  }
   turning.add(root);
   let overlay: HTMLDivElement | undefined,
     flip: import("page-flip").PageFlip | undefined;
-  const canvases = new Set<HTMLCanvasElement>(),
-    urls: string[] = [];
-  let disposed = false;
-  const keep = (canvas: HTMLCanvasElement | null) => {
-    if (canvas) {
-      if (disposed) canvas.width = canvas.height = 0;
-      else canvases.add(canvas);
-    }
-    return canvas;
-  };
   let committed = false;
   const commit = async () => {
     committed = true;
     await change();
   };
   try {
-    const [beforeRaw, afterRaw, { PageFlip }] = await Promise.all([
-      capturePage(root).then((canvas) => keep(canvas)!),
-      preview(direction).then(keep),
-      import("page-flip"),
-    ]);
-    if (!root.isConnected || !afterRaw || gesture?.cancelled) return;
+    const { PageFlip } = await import("page-flip");
+    if (!root.isConnected || gesture?.cancelled) return;
     const bounds = root.getBoundingClientRect(),
       width = Math.round(bounds.width),
       height = Math.round(bounds.height);
@@ -129,25 +243,12 @@ export async function turnPage(
       if (!gesture) await commit();
       return;
     }
-    const before = rtl ? keep(mirrored(beforeRaw))! : beforeRaw,
-      after = rtl ? keep(mirrored(afterRaw))! : afterRaw;
-    const images = await Promise.all(
-      (direction === "next" ? [before, after] : [after, before]).map(
-        async (canvas) => {
-          const url = URL.createObjectURL(await canvasBlob(canvas));
-          if (disposed) URL.revokeObjectURL(url);
-          else urls.push(url);
-          return url;
-        },
-      ),
-    );
-    await Promise.all(
-      images.map(async (src) => {
-        const img = new Image();
-        img.src = src;
-        await img.decode();
-      }),
-    );
+    const before = prepared.before.image;
+    const images = (
+      direction === "next"
+        ? [prepared.before, prepared.after]
+        : [prepared.after, prepared.before]
+    ).map((picture) => picture.url);
     if (!root.isConnected || gesture?.cancelled) return;
     overlay = document.createElement("div");
     overlay.className = "page-turn-overlay";
@@ -180,7 +281,7 @@ export async function turnPage(
       autoSize: false,
       drawShadow: true,
       maxShadowOpacity: 0.32,
-      flippingTime: 550,
+      flippingTime: 380,
       useMouseEvents: false,
       mobileScrollSupport: false,
       showPageCorners: false,
@@ -229,7 +330,7 @@ export async function turnPage(
           if (t < 1) requestAnimationFrame(animate);
           else {
             flip!.userStop(to);
-            timeout = setTimeout(settle, 1300);
+            timeout = setTimeout(settle, 900);
           }
         };
         requestAnimationFrame(animate);
@@ -261,31 +362,28 @@ export async function turnPage(
           if (gesture.released) stop();
         } else {
           overlay!.dataset.phase = "settling";
-          timeout = setTimeout(settle, 2500);
+          timeout = setTimeout(settle, 1100);
           direction === "next" ? flip!.flipNext() : flip!.flipPrev();
         }
       });
       flip!.loadFromImages(images);
     });
     // Commit only completed folds; cancellation never touches reading progress.
-    if (changed && root.isConnected) {
+    if ((changed || !gesture) && root.isConnected) {
       await commit();
       await pageFrame();
     }
   } catch {
     if (!gesture && !committed && root.isConnected) await commit();
   } finally {
-    disposed = true;
     if (gesture) {
       gesture.move = undefined;
       gesture.stop = undefined;
     }
     flip?.destroy();
     overlay?.remove();
-    urls.forEach((url) => URL.revokeObjectURL(url));
-    canvases.forEach((canvas) => {
-      canvas.width = canvas.height = 0;
-    });
+    prepared.before.image.remove();
+    prepared.release();
     turning.delete(root);
   }
 }
@@ -297,7 +395,12 @@ export function installPageGestures(
   commit: (direction: Direction) => void | Promise<unknown>,
   allowed: (direction: Direction) => boolean,
 ) {
-  if (!root || settings.mode !== "flip") return () => {};
+  if (
+    !root ||
+    settings.mode !== "flip" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return () => {};
   const edges: HTMLDivElement[] = [];
   const native = Capacitor.isNativePlatform();
   let insets = native ? { left: 24, right: 24 } : { left: 0, right: 0 };
@@ -378,7 +481,17 @@ export function installPageGestures(
   });
   const resize = new ResizeObserver(placeEdges);
   resize.observe(root);
+  const disposePreviews = preparePageTurns(
+    root,
+    (direction, signal) =>
+      direction === "current"
+        ? capturePage(root, signal)
+        : preview(direction, signal),
+    allowed,
+    rtl,
+  );
   return () => {
+    disposePreviews();
     resize.disconnect();
     if (active && !active.released) {
       active.cancelled = true;

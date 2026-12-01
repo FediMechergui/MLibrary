@@ -120,6 +120,10 @@ async function dragFold(
   forward: boolean,
   rtl = false,
 ) {
+  await expect(page.locator(selector)).toHaveAttribute(
+    "data-curl-ready",
+    new RegExp(forward ? "next" : "prev"),
+  );
   const box = (await page.locator(selector).boundingBox())!;
   const fromRight = forward !== rtl,
     x = fromRight ? box.x + box.width - 8 : box.x + 8,
@@ -132,6 +136,38 @@ async function dragFold(
   await page.mouse.move(box.x + box.width * (fromRight ? 0.12 : 0.88), y - 35, {
     steps: 15,
   });
+  if (selector.includes("epub")) {
+    // The fold must carry page text, not merely a moving shadow on blank paper.
+    await expect
+      .poll(() =>
+        page
+          .locator(".page-turn-overlay canvas")
+          .evaluate((canvas: HTMLCanvasElement) => {
+            const { width, height } = canvas;
+            const pixels = canvas
+              .getContext("2d")!
+              .getImageData(0, 0, width, height).data;
+            let ink = 0;
+            for (let y = 35; y < height * 0.35; y++)
+              for (let x = 45; x < width - 45; x++) {
+                const i = (y * width + x) * 4;
+                if (
+                  pixels[i + 3] > 200 &&
+                  pixels[i] < 140 &&
+                  pixels[i + 1] < 140 &&
+                  pixels[i + 2] < 140
+                )
+                  ink++;
+              }
+            return ink;
+          }),
+      )
+      .toBeGreaterThan(100);
+  }
+  if (forward)
+    await page.screenshot({
+      path: `artifacts/v1-prepared-fold-${selector.includes("epub") ? "epub" : "pdf"}-${rtl ? "rtl" : "ltr"}.png`,
+    });
   await page.mouse.up();
   await expect(page.locator(".page-turn-overlay")).toHaveCount(0);
 }
@@ -232,6 +268,7 @@ test("a dragged fold follows the pointer, cancels cleanly, and commits on releas
     box = (await root.boundingBox())!;
   const x = box.x + box.width - 8,
     y = box.y + box.height * 0.75;
+  await expect(root).toHaveAttribute("data-curl-ready", /next/);
   await page.mouse.move(x, y);
   await page.mouse.down();
   await expect(
@@ -250,6 +287,7 @@ test("a dragged fold follows the pointer, cancels cleanly, and commits on releas
   expect(await fold.evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(
     before,
   );
+  await page.screenshot({ path: "artifacts/v1-prepared-fold-text.png" });
   await expect(page.locator(".page-indicator")).toContainText("Page 1");
   await page.mouse.move(x - 2, y, { steps: 8 });
   await page.mouse.up();

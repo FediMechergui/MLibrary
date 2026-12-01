@@ -491,7 +491,7 @@ export function PdfPages(props: Props) {
       await waitForPage(() => rendered.current.has(next), root.current);
     }
   };
-  const preview = async (dir: "next" | "prev") => {
+  const preview = async (dir: "next" | "prev", signal?: AbortSignal) => {
     const target = current + (dir === "next" ? step : -step);
     if (!root.current || target < 0 || target >= pdf.numPages) return null;
     const stage = previewStage(root.current);
@@ -508,7 +508,7 @@ export function PdfPages(props: Props) {
           size.height,
           true,
           zoom,
-          AbortSignal.timeout(15000),
+          signal || AbortSignal.timeout(15000),
         );
         const { viewport } = rendered;
         const image = document.createElement("canvas");
@@ -519,8 +519,11 @@ export function PdfPages(props: Props) {
         image.getContext("2d")!.drawImage(rendered.canvas, 0, 0);
         row.append(image);
       }
-      return await capturePage(stage);
+      return await capturePage(stage, signal);
     } finally {
+      row.querySelectorAll("canvas").forEach((canvas) => {
+        canvas.width = canvas.height = 0;
+      });
       stage.remove();
     }
   };
