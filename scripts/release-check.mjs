@@ -10,15 +10,22 @@ const gradle = read("android/app/build.gradle");
 const code = Number(gradle.match(/versionCode\s+(\d+)/)?.[1]);
 const nativeVersion = gradle.match(/versionName\s+"([^"]+)"/)?.[1];
 const apiVersion = read("server/api.mjs").match(/version:\s*"([^"]+)"/)?.[1];
+const shellVersion = read("public/sw.js").match(
+  /const VERSION = "mlibrary-shell-([^"]+)"/,
+)?.[1];
 if (
   !/^\d+\.\d+\.\d+$/.test(version) ||
   !code ||
-  [lock.version, lock.packages[""].version, nativeVersion, apiVersion].some(
-    (v) => v !== version,
-  )
+  [
+    lock.version,
+    lock.packages[""].version,
+    nativeVersion,
+    apiVersion,
+    shellVersion,
+  ].some((v) => v !== version)
 )
   throw Error(
-    "Release versions differ between package.json, lockfile, Android, or API health.",
+    "Release versions differ between package.json, lockfile, Android, API health, or the web offline cache.",
   );
 console.log(`Versions agree: ${version}, Android version code ${code}.`);
 

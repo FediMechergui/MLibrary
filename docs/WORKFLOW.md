@@ -11,7 +11,7 @@ Use small changes that can be verified independently: source adapters, reader be
 
 ## Android updates
 
-1. Increase `package.json`, both root versions in `package-lock.json`, Android `versionName` and the API health version together. Increase Android `versionCode` monotonically. `npm run release:check` catches mismatches.
+1. Increase `package.json`, both root versions in `package-lock.json`, Android `versionName`, the API health version and `public/sw.js`'s shell version together. Increase Android `versionCode` monotonically. `npm run release:check` catches mismatches, including an old offline cache that would retain the previous app icon.
 2. Run `npm run verify`. For an identity or native import change, also run Gradle's `testDebugUnitTest` and an in-place install on a device. Never uninstall to simulate an upgrade: that destroys the persistence check.
 3. `npm run android:build` creates `artifacts/MLibrary-debug.apk`, checks its package/version, verifies its signature, and compares its public signing fingerprint with `scripts/release-certificate.sha256`. A clean machine with a new debug key must not publish an incompatible update. The original private signing key is required; never commit or upload it.
 4. Copy the verified APK to a versioned name, commit and push the tested revision, and publish only that APK with concise release notes. Match the release tag to that revision. Keep store-signed builds separate from GitHub APK upgrades.
