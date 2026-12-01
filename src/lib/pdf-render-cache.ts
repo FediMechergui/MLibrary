@@ -143,7 +143,8 @@ export async function renderPdfPage(
           old = state.entries.get(oldest)!;
         state.entries.delete(oldest);
         state.bytes -= old.bytes;
-        old.canvas.width = old.canvas.height = 0;
+        // A resolved caller may still be copying this canvas. Dropping the
+        // cache reference lets GC reclaim it after that caller releases it.
       }
       state.entries.set(key, result);
       state.bytes += result.bytes;
