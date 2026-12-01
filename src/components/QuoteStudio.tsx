@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { X, DownloadSimple, ShareNetwork } from "@phosphor-icons/react";
 import type { Language, QuoteDesign, ReadingMark } from "../types";
 import {
@@ -6,27 +6,58 @@ import {
   quoteDesign,
   quoteFormats,
   quotePalettes,
-  renderQuote,
 } from "../lib/quote-design";
+import { renderQuotePreview } from "../lib/quote-preview";
 import { exportQuote } from "../lib/annotations";
 import { studioText } from "../lib/studio-i18n";
 export function QuotePreview({ mark }: { mark: ReadingMark }) {
   const [image, setImage] = useState("");
+  const [visible, setVisible] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const design = useMemo(
+    () => quoteDesign(mark),
+    [mark.cardDesign, mark.cardStyle],
+  );
   useEffect(() => {
-    let active = true;
-    void renderQuote(mark)
-      .then(({ canvas }) => {
-        if (active) setImage(canvas.toDataURL("image/png"));
+    if (!root.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => setVisible(entries[0].isIntersecting),
+      { rootMargin: "200px" },
+    );
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!visible) {
+      setImage("");
+      return;
+    }
+    const controller = new AbortController();
+    let url = "";
+    void renderQuotePreview(mark, design, 0, 320, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(result.blob);
+        setImage(url);
       })
       .catch(() => {});
     return () => {
-      active = false;
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [mark]);
-  return image ? (
-    <img className="saved-quote-preview" src={image} alt={mark.text} />
-  ) : (
-    <blockquote dir="auto">{mark.text}</blockquote>
+  }, [visible, design, mark.text, mark.book, mark.anchor, mark.fragments]);
+  return (
+    <div
+      className="quote-thumbnail"
+      ref={root}
+      style={{ aspectRatio: quoteFormats[design.format].join("/") }}
+    >
+      {image ? (
+        <img className="saved-quote-preview" src={image} alt={mark.text} />
+      ) : (
+        <blockquote dir="auto">{mark.text}</blockquote>
+      )}
+    </div>
   );
 }
 export function QuoteStudio({
@@ -49,6 +80,13 @@ export function QuoteStudio({
     [busy, setBusy] = useState(false),
     [rendering, setRendering] = useState(true),
     dialog = useRef<HTMLElement>(null);
+  const previewUrl = useRef("");
+  useEffect(
+    () => () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    },
+    [],
+  );
   const patch = (value: Partial<QuoteDesign>) => {
     setDesign((d) => ({ ...d, ...value }));
     setPart(0);
@@ -60,26 +98,30 @@ export function QuoteStudio({
     return () => before?.focus();
   }, []);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setRendering(true);
     const timer = setTimeout(() => {
-      void renderQuote(mark, design, part)
+      void renderQuotePreview(mark, design, part, 540, controller.signal)
         .then((result) => {
-          if (active) {
-            setPreview(result.canvas.toDataURL("image/png"));
-            setTotal(result.pages.length);
+          if (!controller.signal.aborted) {
+            const previous = previewUrl.current;
+            previewUrl.current = URL.createObjectURL(result.blob);
+            setPreview(previewUrl.current);
+            if (previous) URL.revokeObjectURL(previous);
+            setTotal(result.total);
+            setError("");
             setRendering(false);
           }
         })
         .catch(() => {
-          if (active) {
+          if (!controller.signal.aborted) {
             setError(t("exportError"));
             setRendering(false);
           }
         });
-    }, 80);
+    }, 120);
     return () => {
-      active = false;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [mark, design, part, language]);
@@ -107,6 +149,7 @@ export function QuoteStudio({
       {t(label)} <output>{design[key]}</output>
       <input
         type="range"
+        aria-label={t(label)}
         min={min}
         max={max}
         step={step}

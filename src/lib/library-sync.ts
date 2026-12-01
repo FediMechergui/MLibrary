@@ -4,6 +4,22 @@ import { API } from "./api";
 const maps = ["shelf", "marks", "sources"] as const;
 const fields = ["language", "dailyGoal", "settings", "preferences"] as const;
 const encoder = new TextEncoder();
+// State updates are immutable. Shared objects (including cover/background data)
+// can be compared without repeatedly serializing every book and quote.
+function equalValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const left = a as Record<string, unknown>,
+    right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) => Object.hasOwn(right, key) && equalValue(left[key], right[key]),
+    )
+  );
+}
 const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -33,22 +49,24 @@ export function stampChanges(previous: AppState, value: AppState): AppState {
     },
   };
   const device = deviceId();
-  const at = Math.max(
-    Date.now(),
-    ...Object.values(previous.sync?.clocks || {}).map((c) => c.at + 1),
-  );
-  for (const map of maps)
+  let at = Date.now();
+  for (const clock of Object.values(previous.sync?.clocks || {}))
+    at = Math.max(at, clock.at + 1);
+  for (const map of maps) {
+    if (previous[map] === next[map]) continue;
     for (const id of new Set([
       ...Object.keys(previous[map]),
       ...Object.keys(next[map]),
     ])) {
-      if (JSON.stringify(previous[map][id]) !== JSON.stringify(next[map][id]))
+      if (!equalValue(previous[map][id], next[map][id]))
         next.sync.clocks[`${map}:${id}`] = { at, device };
     }
+  }
   for (const field of fields)
-    if (JSON.stringify(previous[field]) !== JSON.stringify(next[field]))
+    if (!equalValue(previous[field], next[field]))
       next.sync.clocks[field] = { at, device };
   for (const [day, seconds] of Object.entries(next.activity)) {
+    if (seconds === previous.activity[day]) continue;
     const counters = (next.sync.activity[day] = {
       ...(next.sync.activity[day] || { legacy: previous.activity[day] || 0 }),
     });
@@ -58,7 +76,13 @@ export function stampChanges(previous: AppState, value: AppState): AppState {
   return next;
 }
 export function mergeLibraries(local: AppState, remote: AppState): AppState {
-  const next = structuredClone(local);
+  const next = {
+    ...local,
+    shelf: { ...local.shelf },
+    marks: { ...local.marks },
+    sources: { ...local.sources },
+    activity: { ...local.activity },
+  };
   next.sync = {
     clocks: { ...local.sync?.clocks },
     activity: structuredClone(local.sync?.activity || {}),
@@ -121,14 +145,24 @@ export function mergeLibraries(local: AppState, remote: AppState): AppState {
   }
   // Download flags describe this device; encrypted sync contains no book files.
   for (const [id, entry] of Object.entries(next.shelf)) {
-    entry.offline = local.shelf[id]?.offline || false;
-    if (JSON.stringify(entry.book) === JSON.stringify(local.shelf[id]?.book))
-      entry.book = local.shelf[id].book;
-    if (JSON.stringify(entry) === JSON.stringify(local.shelf[id]))
+    let candidate = entry;
+    const offline = local.shelf[id]?.offline || false;
+    if (candidate.offline !== offline) candidate = { ...candidate, offline };
+    if (
+      candidate.book !== local.shelf[id]?.book &&
+      equalValue(candidate.book, local.shelf[id]?.book)
+    )
+      candidate = { ...candidate, book: local.shelf[id].book };
+    next.shelf[id] = candidate;
+    if (equalValue(candidate, local.shelf[id]))
       next.shelf[id] = local.shelf[id];
   }
+  for (const map of ["marks", "sources"] as const)
+    for (const id of Object.keys(next[map]))
+      if (equalValue(next[map][id], local[map][id]))
+        Object.assign(next[map], { [id]: local[map][id] });
   for (const field of fields)
-    if (JSON.stringify(next[field]) === JSON.stringify(local[field]))
+    if (equalValue(next[field], local[field]))
       Object.assign(next, { [field]: local[field] });
   return next;
 }

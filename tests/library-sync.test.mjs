@@ -68,6 +68,31 @@ test("progress stamping and unchanged cloud pulls preserve the active book ident
     before.shelf.one.book,
   );
 });
+
+test("reading ticks skip unchanged books and quotes; repeated cloud pulls retain quote identities", () => {
+  const before = state();
+  before.marks.quote = {
+    createdAt: 1,
+    text: "Original test quote",
+    cardDesign: {
+      backgroundImage: "data:image/png;base64," + "x".repeat(200000),
+    },
+  };
+  before.shelf.one.toJSON = () => {
+    throw Error("A reading tick must not stringify every shelf entry");
+  };
+  const next = stampChanges(before, {
+    ...before,
+    activity: { "2026-11-10": 135 },
+  });
+  assert.equal(next.shelf, before.shelf);
+  assert.equal(next.marks.quote, before.marks.quote);
+  delete before.shelf.one.toJSON;
+  const merged = mergeLibraries(next, structuredClone(next));
+  assert.equal(merged.marks.quote, next.marks.quote);
+  assert.equal(merged.shelf.one, next.shelf.one);
+  assert.deepEqual(next.activity, { "2026-11-10": 135 });
+});
 test("merge retains independent edits and deletion tombstones instead of resurrecting old shelves", () => {
   const base = state();
   memory.set("mlibrary:device", "A");

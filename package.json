@@ -1,9 +1,11 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.9.1",
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/patch-page-flip.mjs",
+    "prebuild": "node scripts/patch-page-flip.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite --host 127.0.0.1",

@@ -112,7 +112,7 @@ test("scanned PDF crop uses online OCR, allows corrections and selection, and ke
     await page
       .locator(".quote-preview")
       .evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]),
-  ).toEqual([1080, 1080]);
+  ).toEqual([540, 540]);
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PNG", exact: true }).click();
   expect((await downloading).suggestedFilename()).toMatch(/\.png$/);
@@ -291,7 +291,15 @@ test("Arabic story cards paginate long quotes and all export formats fit a mobil
             el.naturalHeight,
           ]),
       )
-      .toEqual(size);
+      .toEqual([540, Math.round((size[1] * 540) / size[0])]);
+    const download = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: "Download PNG", exact: true })
+      .click();
+    const exported = await download;
+    const { readFile } = await import("node:fs/promises");
+    const bytes = await readFile((await exported.path())!);
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(size);
   }
   await page
     .getByRole("combobox", { name: "Format", exact: true })

@@ -1,6 +1,7 @@
 import type { ReaderSettings } from "../types";
 import { Capacitor } from "@capacitor/core";
 import { readerGestureInsets } from "./reader-fullscreen";
+import { canvasBlob } from "./canvas-blob";
 type Direction = "next" | "prev";
 type Point = { x: number; y: number };
 export type PagePreview = (
@@ -99,6 +100,16 @@ export async function turnPage(
   turning.add(root);
   let overlay: HTMLDivElement | undefined,
     flip: import("page-flip").PageFlip | undefined;
+  const canvases = new Set<HTMLCanvasElement>(),
+    urls: string[] = [];
+  let disposed = false;
+  const keep = (canvas: HTMLCanvasElement | null) => {
+    if (canvas) {
+      if (disposed) canvas.width = canvas.height = 0;
+      else canvases.add(canvas);
+    }
+    return canvas;
+  };
   let committed = false;
   const commit = async () => {
     committed = true;
@@ -106,8 +117,8 @@ export async function turnPage(
   };
   try {
     const [beforeRaw, afterRaw, { PageFlip }] = await Promise.all([
-      capturePage(root),
-      preview(direction),
+      capturePage(root).then((canvas) => keep(canvas)!),
+      preview(direction).then(keep),
       import("page-flip"),
     ]);
     if (!root.isConnected || !afterRaw || gesture?.cancelled) return;
@@ -118,11 +129,18 @@ export async function turnPage(
       if (!gesture) await commit();
       return;
     }
-    const before = rtl ? mirrored(beforeRaw) : beforeRaw,
-      after = rtl ? mirrored(afterRaw) : afterRaw;
-    const images = (
-      direction === "next" ? [before, after] : [after, before]
-    ).map((c) => c.toDataURL("image/png"));
+    const before = rtl ? keep(mirrored(beforeRaw))! : beforeRaw,
+      after = rtl ? keep(mirrored(afterRaw))! : afterRaw;
+    const images = await Promise.all(
+      (direction === "next" ? [before, after] : [after, before]).map(
+        async (canvas) => {
+          const url = URL.createObjectURL(await canvasBlob(canvas));
+          if (disposed) URL.revokeObjectURL(url);
+          else urls.push(url);
+          return url;
+        },
+      ),
+    );
     await Promise.all(
       images.map(async (src) => {
         const img = new Image();
@@ -257,12 +275,17 @@ export async function turnPage(
   } catch {
     if (!gesture && !committed && root.isConnected) await commit();
   } finally {
+    disposed = true;
     if (gesture) {
       gesture.move = undefined;
       gesture.stop = undefined;
     }
     flip?.destroy();
     overlay?.remove();
+    urls.forEach((url) => URL.revokeObjectURL(url));
+    canvases.forEach((canvas) => {
+      canvas.width = canvas.height = 0;
+    });
     turning.delete(root);
   }
 }

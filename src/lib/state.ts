@@ -51,6 +51,7 @@ export function useLibraryState() {
         const next = preserveClocks
           ? fn(previous)
           : stampChanges(previous, fn(previous));
+        if (next === previous) return previous;
         try {
           localStorage.setItem(KEY, JSON.stringify(next));
         } catch {
