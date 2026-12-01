@@ -651,6 +651,7 @@ export default function App() {
       >
         <a
           className="brand"
+          aria-label="MLibrary"
           href="#"
           onClick={(e) => {
             e.preventDefault();
