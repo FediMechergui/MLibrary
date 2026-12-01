@@ -148,14 +148,16 @@ async function dragFold(
               .getContext("2d")!
               .getImageData(0, 0, width, height).data;
             let ink = 0;
-            for (let y = 35; y < height * 0.35; y++)
-              for (let x = 45; x < width - 45; x++) {
+            // A backward fold can move all text out of the top third. Inspect
+            // the full interior; the dark-ink threshold excludes fold shadows.
+            for (let y = 25; y < height - 25; y++)
+              for (let x = 25; x < width - 25; x++) {
                 const i = (y * width + x) * 4;
                 if (
                   pixels[i + 3] > 200 &&
-                  pixels[i] < 140 &&
-                  pixels[i + 1] < 140 &&
-                  pixels[i + 2] < 140
+                  pixels[i] < 100 &&
+                  pixels[i + 1] < 100 &&
+                  pixels[i + 2] < 100
                 )
                   ink++;
               }
