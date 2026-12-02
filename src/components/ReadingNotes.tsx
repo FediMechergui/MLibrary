@@ -62,6 +62,18 @@ export function MarkEditor({
   const editor = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    // The passage and its anchors have already been captured. Dismiss Android's
+    // native selection handles before showing controls over the reading page.
+    window.getSelection()?.removeAllRanges();
+    for (const frame of document.querySelectorAll<HTMLIFrameElement>(
+      ".epub-reader iframe",
+    )) {
+      try {
+        frame.contentWindow?.getSelection()?.removeAllRanges();
+      } catch {
+        /* A remote source frame cannot be inspected. */
+      }
+    }
     editor.current?.focus({ preventScroll: true });
     return () => previous?.focus({ preventScroll: true });
   }, []);

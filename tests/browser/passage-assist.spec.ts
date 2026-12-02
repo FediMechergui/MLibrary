@@ -158,6 +158,7 @@ test("translate and explain are opt-in, preserve the quote, and save an answer o
   const editor = page.locator(".mark-editor");
   await expect(editor).toBeVisible();
   const original = await editor.locator("blockquote").innerText();
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
   expect(sent).toHaveLength(0);
   await page.getByLabel("Answer language", { exact: true }).selectOption("fr");
   await page.getByRole("button", { name: "Translate", exact: true }).click();

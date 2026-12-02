@@ -7,7 +7,7 @@
 
 Android version code: **21**, signed with the existing GitHub APK certificate for an in-place update. Keep your installed app and install the new APK over it.
 
-**AI activation is pending a provider key.** Live verification confirmed that the existing legacy Free Netlify account excludes AI Gateway. The backend accepts `GEMINI_API_KEY` for Google's free tier or `OPENAI_API_KEY`; no billing plan was changed. Highlighting, quotes and tags work independently. The implemented AI interface has been tested with simulated provider responses, not claimed as live inference.
+**AI activation is pending a Gemini key.** Production is configured for the requested Gemini free tier and awaits `GEMINI_API_KEY` from a project with billing disabled. Live verification confirmed that the existing legacy Free Netlify account excludes AI Gateway; no billing plan was changed. Highlighting, quotes and tags work independently. The implemented AI interface has been tested with simulated provider responses, not claimed as live inference.
 
 When configured, AI requires connectivity and a shared allowance: 30 requests per day and 200 per month across the app by default. It sends selected text only when Translate or Explain is tapped. Credentials remain on the backend. See [passage assistance](PASSAGE-ASSISTANCE.md) and the app's updated privacy page.
 
@@ -15,6 +15,6 @@ The AnyBooks APK audit identified its old servers, category routes and 40 bundle
 
 ## Validation
 
-126 backend tests and 15 Android unit tests passed. The full browser suite passed 98 checks with one optional private-book test skipped; the additional Android selection-takeover regression and the focused passage/performance suite then passed all 11 checks. The APK was installed over the existing Android 15 emulator app, preserving its shelf and quotes. A real 5.5-second Android long press verified that tools stayed closed during the hold and waited after release; highlighting remained usable when AI was unavailable. Live AI activation remains unverified until a provider key is configured.
+126 backend tests, 99 browser tests and 15 Android unit tests passed. One optional private-book browser test was skipped. The final passage, annotation and reading-view checks passed all 25 tests. The APK was installed over the existing Android 15 emulator app, preserving its shelf and quotes. A real 5.5-second Android long press verified that tools stayed closed during the hold and waited after release. Native selection handles are dismissed after the passage is captured, and highlighting remains usable when AI is unavailable. Live AI activation remains unverified until a provider key is configured.
 
-APK SHA256: `d72cadfa17b497861cc4d92e1fc2a007a9b4d89a5e63ce0dbdddece641359068`.
+APK SHA256: `0e769b8a7a7a41d68eb9f6e07e56b7e20b3882baccde9e47836060ba75ef5748`.

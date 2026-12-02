@@ -13,6 +13,8 @@ The editor offers **Translate** and **Explain meaning**, with English, French an
 
 Gemini is selected when its key is present; `READING_AI_PROVIDER=gemini` or `openai` can select explicitly. `READING_AI_MODEL` overrides the selected provider's default. Keep a Gemini project without billing enabled if free-only operation is required; a key alone does not establish the project's billing tier. Provider quotas and regional availability still apply.
 
+The MLibrary production site is explicitly configured with `READING_AI_PROVIDER=gemini`, as requested. Activation is awaiting `GEMINI_API_KEY` from a free-tier project.
+
 Eligible Netlify credit-based accounts can inject OpenAI credentials through AI Gateway. **The existing MLibrary account is legacy Free: the live account API reports `ai_gateway_available_on_plan=false`, and the deployed readiness check reported `available=false`.** No plan migration was performed. Passage assistance therefore needs a separately configured provider key before live inference can be verified. OCR.space credentials cannot be used for this feature.
 
 No retries automatically repeat an inference. Provider calls have a 22-second timeout and are cancelled when the request disconnects where the hosting runtime supports it. Closing the editor or changing its passage/language cancels the client request and ignores any late response.
