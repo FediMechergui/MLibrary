@@ -120,7 +120,7 @@ export async function generateGeminiPassage(
   {
     key = process.env.GEMINI_API_KEY,
     fetcher = fetch,
-    selectedModel = process.env.READING_AI_MODEL || "gemini-3.1-flash-lite",
+    selectedModel = process.env.READING_AI_MODEL || "gemini-3.5-flash-lite",
   } = {},
 ) {
   if (!/^[a-z0-9.-]+$/.test(selectedModel)) throw failure("unavailable", 503);

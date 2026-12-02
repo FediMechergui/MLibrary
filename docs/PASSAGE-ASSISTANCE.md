@@ -8,14 +8,16 @@ The editor offers **Translate** and **Explain meaning**, with English, French an
 
 `netlify/functions/passage-assist.mjs` is a modern Netlify Function at `/api/passage-assist`. The ordinary local API routes to the same request handler for development. Credentials belong in Netlify environment variables, never Git, the web bundle or the APK.
 
-- **Gemini:** set `GEMINI_API_KEY` from a Google AI Studio project with free-tier access. The adapter calls Google's official API, with no search grounding or tools. Its default is `gemini-3.1-flash-lite`.
+- **Gemini:** set `GEMINI_API_KEY` from a Google AI Studio project with free-tier access. The adapter calls Google's official API, with no search grounding or tools. Its default is `gemini-3.5-flash-lite`.
 - **OpenAI:** set `OPENAI_API_KEY`, optionally `OPENAI_BASE_URL`. The official OpenAI SDK runs only on the server. Its default is `gpt-4.1-mini`.
 
 Gemini is selected when its key is present; `READING_AI_PROVIDER=gemini` or `openai` can select explicitly. `READING_AI_MODEL` overrides the selected provider's default. Keep a Gemini project without billing enabled if free-only operation is required; a key alone does not establish the project's billing tier. Provider quotas and regional availability still apply.
 
-The MLibrary production site is explicitly configured with `READING_AI_PROVIDER=gemini`, as requested. Activation is awaiting `GEMINI_API_KEY` from a free-tier project.
+The MLibrary production site is explicitly configured with `READING_AI_PROVIDER=gemini`, `READING_AI_MODEL=gemini-3.5-flash-lite` and `GEMINI_API_KEY`, as requested. A dedicated MLibrary project was created in Google AI Studio; its dashboard confirmed the free tier with billing not configured. No payment method or paid plan was enabled. The key is stored only in the production Netlify environment, outside Git, the web bundle and the APK.
 
-Eligible Netlify credit-based accounts can inject OpenAI credentials through AI Gateway. **The existing MLibrary account is legacy Free: the live account API reports `ai_gateway_available_on_plan=false`, and the deployed readiness check reported `available=false`.** No plan migration was performed. Passage assistance therefore needs a separately configured provider key before live inference can be verified. OCR.space credentials cannot be used for this feature.
+Eligible Netlify credit-based accounts can inject OpenAI credentials through AI Gateway. The existing MLibrary account is legacy Free and reports `ai_gateway_available_on_plan=false`. No Netlify plan migration was performed; production uses the separately configured Gemini key. OCR.space continues to handle text recognition and is not used for translation or explanation.
+
+Production uses Gemini 3.5 Flash-Lite, whose [official model page](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing) confirms free-tier input and output. Live verification on 2 December 2026 covered all six combinations of translation/explanation and English/French/Arabic. French translation, explanation and explicit Add to note passed inside the installed Android app while retaining the original quote. The four English/Arabic production checks took 1.1–2.2 seconds; these are observations, not latency guarantees. The deployed readiness check reports `available=true`.
 
 No retries automatically repeat an inference. Provider calls have a 22-second timeout and are cancelled when the request disconnects where the hosting runtime supports it. Closing the editor or changing its passage/language cancels the client request and ignores any late response.
 

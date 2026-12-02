@@ -25,7 +25,7 @@ test("Gemini keeps its key in a server header, bounds output and excludes though
       fetcher: async (url, options) => {
         assert.equal(
           url,
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         );
         assert.equal(
           options.headers["x-goog-api-key"],

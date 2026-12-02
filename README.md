@@ -2,7 +2,7 @@
 
 **Version 1.11.0:** [Understand your reading](https://github.com/FediMechergui/MLibrary/releases/tag/v1.11.0). Patient highlighting, passage translation and explanation in English, French and Arabic, and meaningful editable genres and themes. [Release details](docs/RELEASE-1.11.0.md).
 
-Passage AI is implemented but requires a provider key to activate; the existing legacy Free Netlify account does not include AI Gateway. Tags, highlighting and quote saving work independently. [Configuration](docs/PASSAGE-ASSISTANCE.md).
+Passage translation and explanation are active through Gemini's free tier, with English, French and Arabic answers. The provider key stays in the Netlify backend. Tags, highlighting and quote saving also work without AI. [Configuration and privacy](docs/PASSAGE-ASSISTANCE.md).
 
 **Version 1.9.2:** [Two palettes and phone layout refinements](https://github.com/FediMechergui/MLibrary/releases/tag/v1.9.2). Switch between classic burgundy and forest, save your choice, and use matching reader tones with a compact mobile header and reachable navigation. [Release details](docs/RELEASE-1.9.2.md).
 
