@@ -65,7 +65,7 @@ export async function upstreamFetch(
         new Error("Source request queue is busy. Retry shortly."),
         { status: 429, retryAfter: 5 },
       );
-    state.next = Date.now() + wait + (source === "openlibrary" ? 400 : 150);
+    state.next = Date.now() + wait + (source === "openlibrary" ? 1100 : 150);
     if (wait) await delay(wait, undefined, { signal: options.signal });
     if (state.cooldown > Date.now())
       throw Object.assign(

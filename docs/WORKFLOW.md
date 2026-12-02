@@ -17,6 +17,8 @@ Use small changes that can be verified independently: source adapters, reader be
 4. Copy the verified APK to a versioned name, commit and push the tested revision, and publish only that APK with concise release notes. Match the release tag to that revision. Keep store-signed builds separate from GitHub APK upgrades.
 5. Confirm hosted CI passes, Netlify publishes the same commit, API health reports the new version, and the release asset digest matches the local SHA256. A successful upload alone is not completion.
 
+For native reader comfort changes, run `node scripts/android-comfort-smoke.mjs --isolated` with the isolated emulator's WebView forwarded to port 9223. It checks notification-policy settings, foreground/background restoration, window-only brightness and preservation of a stricter existing DND rule. It restores the initial library, removes its generated fixture and revokes its test permission afterward. Back up the emulator before in-place upgrade testing.
+
 ## Performance checks
 
 `tests/performance.test.mjs` verifies shared request cancellation, ordered parallel downloads, bounded source searches and the separation of indexed/live results. `tests/browser/experience.spec.ts` checks early search results, PDF cache reuse, page jumps, immediate progress saving, and mobile scroll restoration. Existing reader tests cover zoom, text selection, OCR, page folds, quotes and chapter bookmarks.

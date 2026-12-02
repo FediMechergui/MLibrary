@@ -36,15 +36,26 @@ export async function openAccessIndex() {
       /* bundled snapshot */
     }
   }
-  index = JSON.parse(
-    gunzipSync(
-      bytes
-        ? Buffer.from(bytes)
-        : await readFile("server/data/openaccess.json.gz"),
-    ),
+  const bundled = JSON.parse(
+    gunzipSync(await readFile("server/data/openaccess.json.gz")),
   );
+  let stored;
+  try {
+    if (bytes) stored = JSON.parse(gunzipSync(Buffer.from(bytes)));
+  } catch {
+    /* Keep the complete bundled catalogue. */
+  }
+  index = newerOpenAccessSnapshot(bundled, stored);
   loadedAt = Date.now();
   return index;
+}
+export function newerOpenAccessSnapshot(bundled, stored) {
+  return stored &&
+    Array.isArray(stored.rows) &&
+    stored.rows.length >= 30000 &&
+    Date.parse(stored.updatedAt) > Date.parse(bundled.updatedAt)
+    ? stored
+    : bundled;
 }
 export function openAccessBook(row, source = "doab") {
   const repositoryId = oapenId(row[7]);

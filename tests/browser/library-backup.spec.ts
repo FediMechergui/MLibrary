@@ -30,6 +30,7 @@ const sample = (id = "local:backup-fixture") => ({
     },
   },
   activity: { "2026-11-10": 120 },
+  achievements: { firstRead: 1794355200000, firstBook: 1794355300000 },
   dailyGoal: 20,
   settings: {
     theme: "paper",
@@ -39,6 +40,7 @@ const sample = (id = "local:backup-fixture") => ({
     font: "serif",
     highlightColor: "honey",
     focus: false,
+    brightness: 35,
   },
   marks: {},
   preferences: { genres: [], purposes: [], languages: ["en", "fr", "ar"] },
@@ -99,13 +101,11 @@ test("backup preview restores actual offline text, exports it again and rejects 
     }),
   );
   await panel(page);
-  await page
-    .getByLabel("Restore backup", { exact: true })
-    .setInputFiles({
-      name: "backup.zip",
-      mimeType: "application/zip",
-      buffer: await zip.generateAsync({ type: "nodebuffer" }),
-    });
+  await page.getByLabel("Restore backup", { exact: true }).setInputFiles({
+    name: "backup.zip",
+    mimeType: "application/zip",
+    buffer: await zip.generateAsync({ type: "nodebuffer" }),
+  });
   await expect(page.getByRole("dialog")).toContainText(
     "1 books · 0 notes · 1 offline files",
   );
@@ -133,6 +133,12 @@ test("backup preview restores actual offline text, exports it again and rejects 
     });
   }, id);
   expect(saved.text).toContain("travels with its reader");
+  const restoredHabits = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("mlibrary:v1")!),
+  );
+  expect(restoredHabits.achievements.firstBook).toBe(
+    state.achievements.firstBook,
+  );
   const download = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Export backup", exact: true })
@@ -141,13 +147,11 @@ test("backup preview restores actual offline text, exports it again and rejects 
   expect(output.suggestedFilename()).toMatch(/MLibrary-backup-.*zip/);
   const before = await page.evaluate(() => localStorage.getItem("mlibrary:v1"));
   zip.file(`books/${hash}.bin`, Buffer.from("tampered"));
-  await page
-    .getByLabel("Restore backup", { exact: true })
-    .setInputFiles({
-      name: "damaged.zip",
-      mimeType: "application/zip",
-      buffer: await zip.generateAsync({ type: "nodebuffer" }),
-    });
+  await page.getByLabel("Restore backup", { exact: true }).setInputFiles({
+    name: "damaged.zip",
+    mimeType: "application/zip",
+    buffer: await zip.generateAsync({ type: "nodebuffer" }),
+  });
   await expect(page.getByRole("alert")).toContainText("damaged");
   expect(
     await page.evaluate(() => localStorage.getItem("mlibrary:v1")),
@@ -284,13 +288,11 @@ test("restore rolls back replaced book files when metadata storage fails", async
       return original.call(this, key, value);
     };
   }, id);
-  await page
-    .getByLabel("Restore backup", { exact: true })
-    .setInputFiles({
-      name: "backup.zip",
-      mimeType: "application/zip",
-      buffer: await zip.generateAsync({ type: "nodebuffer" }),
-    });
+  await page.getByLabel("Restore backup", { exact: true }).setInputFiles({
+    name: "backup.zip",
+    mimeType: "application/zip",
+    buffer: await zip.generateAsync({ type: "nodebuffer" }),
+  });
   await page.getByRole("button", { name: "Merge this backup" }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
     "Storage full",
@@ -322,13 +324,11 @@ test("backup validation rejects prototype keys before preview and fits Arabic mo
   page,
 }) => {
   await panel(page);
-  await page
-    .getByLabel("Restore backup", { exact: true })
-    .setInputFiles({
-      name: "unsafe.json",
-      mimeType: "application/json",
-      buffer: Buffer.from('{"version":1,"__proto__":{"polluted":true}}'),
-    });
+  await page.getByLabel("Restore backup", { exact: true }).setInputFiles({
+    name: "unsafe.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"version":1,"__proto__":{"polluted":true}}'),
+  });
   await expect(page.getByRole("alert")).toContainText("Invalid library backup");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 360, height: 800 });

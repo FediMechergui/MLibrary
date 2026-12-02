@@ -1,6 +1,6 @@
 # MLibrary
 
-**Version 1.9.3:** [Faster page turns](https://github.com/FediMechergui/MLibrary/releases/tag/v1.9.3). Prepared page curls, immediate navigation when previews are unavailable, bounded background image work and cancellation-aware EPUB/PDF previews. [Release details](docs/RELEASE-1.9.3.md).
+**Version 1.10.0:** [Reading focus](https://github.com/FediMechergui/MLibrary/releases/tag/v1.10.0). Android Do Not Disturb, reading brightness, streaks and twelve achievements, automatic Open Library covers for saved books, and expanded catalogues. [Release details](docs/RELEASE-1.10.0.md).
 
 **Version 1.9.2:** [Two palettes and phone layout refinements](https://github.com/FediMechergui/MLibrary/releases/tag/v1.9.2). Switch between classic burgundy and forest, save your choice, and use matching reader tones with a compact mobile header and reachable navigation. [Release details](docs/RELEASE-1.9.2.md).
 

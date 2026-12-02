@@ -49,6 +49,17 @@ const state = () => ({
   settings: {},
   preferences: {},
 });
+test("earned achievements merge in both directions and keep the earliest award", () => {
+  const a = { ...state(), achievements: { firstRead: 100, firstBook: 300 } };
+  const b = { ...state(), achievements: { firstRead: 200, threeDays: 400 } };
+  const expected = { firstRead: 100, firstBook: 300, threeDays: 400 };
+  assert.deepEqual(mergeLibraries(a, b).achievements, expected);
+  assert.deepEqual(mergeLibraries(b, a).achievements, expected);
+  assert.deepEqual(
+    mergeLibraries(mergeLibraries(a, b), state()).achievements,
+    expected,
+  );
+});
 test("progress stamping and unchanged cloud pulls preserve the active book identity", () => {
   const before = state();
   const after = stampChanges(before, {

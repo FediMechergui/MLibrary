@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -45,7 +46,7 @@ import {
   readerFileChunk,
 } from "../lib/api";
 import type { DownloadProgress } from "../lib/api";
-import { localDay, newEntry, saveOffline } from "../lib/state";
+import { newEntry, saveOffline } from "../lib/state";
 import type { Book as EpubBook, Rendition } from "epubjs";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
@@ -79,6 +80,9 @@ import {
 import { ChapterBrowser } from "./ChapterBrowser";
 import { epubChapters, chapterAtHref } from "../lib/reader-chapters";
 import { readerUpdateText } from "../lib/reader-update-i18n";
+import { ReaderComfort } from "./ReaderComfort";
+import { useReaderComfort } from "../lib/use-reader-comfort";
+import { addReadingInterval } from "../lib/reading-habits";
 import {
   setReaderFullscreen,
   useReaderFullscreen,
@@ -109,6 +113,8 @@ export default function Reader({
   const views = readingViewsText(state.language);
   const t = translator(state.language),
     settings = state.settings;
+  const comfort = useReaderComfort(settings.brightness);
+  const lastReadingAction = useRef(Date.now());
   const r = readerText(state.language);
   const rt = readerUpdateText(state.language);
   const [fileChapters, setFileChapters] = useState<ReaderChapter[]>([]);
@@ -239,6 +245,7 @@ export default function Reader({
   });
   const saveProgress = useCallback(
     (progress: Progress) => {
+      lastReadingAction.current = Date.now();
       progress = { ...progress, chapter };
       setPosition(progress);
       setReady(true);
@@ -286,33 +293,33 @@ export default function Reader({
     };
   }, [book.id, book.language, book.source, retry, chapter, update, format]);
   useEffect(() => {
-    if (!ready || error) return;
+    if (!ready || error || panel || selection || editingDetails) return;
     let lastTick = Date.now(),
-      activeAt = Date.now();
+      visible = document.visibilityState === "visible";
+    lastReadingAction.current = Date.now();
     const active = () => {
-      activeAt = Date.now();
+      lastReadingAction.current = Date.now();
     };
     const tick = () => {
       const now = Date.now(),
-        elapsed = Math.min(15, Math.floor((now - lastTick) / 1000));
+        start = Math.max(lastTick, now - 15000);
       lastTick = now;
       if (
-        document.visibilityState !== "visible" ||
-        now - activeAt > 180000 ||
-        elapsed <= 0
+        !visible ||
+        now - lastReadingAction.current > 180000 ||
+        now - start < 1000
       )
         return;
       update((s) => ({
         ...s,
-        activity: {
-          ...s.activity,
-          [localDay()]: (s.activity[localDay()] || 0) + elapsed,
-        },
+        activity: addReadingInterval(s.activity, start, now),
       }));
     };
     const visibility = () => {
+      tick();
+      visible = document.visibilityState === "visible";
       lastTick = Date.now();
-      if (document.visibilityState === "visible") active();
+      if (visible) active();
     };
     const timer = setInterval(tick, 15000);
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach((name) =>
@@ -327,7 +334,7 @@ export default function Reader({
       );
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [ready, error, update]);
+  }, [ready, error, panel, selection, editingDetails, update]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const modal = document.querySelector<HTMLElement>(
@@ -501,6 +508,18 @@ export default function Reader({
     <div
       className={`reader theme-${settings.theme} ${settings.focus ? "reader-focused" : ""}`}
     >
+      {!comfort.native &&
+        (settings.brightness ?? -1) >= 0 &&
+        createPortal(
+          <div
+            className="reader-lighting-shade"
+            aria-hidden="true"
+            style={{
+              background: `rgba(0,0,0,${(100 - Math.max(10, Math.min(100, settings.brightness!))) * 0.0075})`,
+            }}
+          />,
+          document.body,
+        )}
       {settings.focus && (
         <>
           <button
@@ -511,6 +530,13 @@ export default function Reader({
             <CornersOut size={20} />
           </button>
           <nav className="fullscreen-navigation" aria-label={rt.fullscreen}>
+            <button
+              className="icon-button"
+              aria-label={t("settings")}
+              onClick={() => setPanel(panel === "settings" ? null : "settings")}
+            >
+              <TextAa size={20} />
+            </button>
             <button
               className="icon-button"
               aria-label={t("previous")}
@@ -879,6 +905,11 @@ export default function Reader({
               ) : panel === "settings" ? (
                 <>
                   <PaletteSetting state={state} update={update} />
+                  <ReaderComfort
+                    state={state}
+                    comfort={comfort}
+                    onBrightness={(brightness) => patchSettings({ brightness })}
+                  />
                   {canChooseFormat && (
                     <div className="reader-format-setting">
                       <FormatChoice

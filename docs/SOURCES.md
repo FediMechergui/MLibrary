@@ -93,6 +93,10 @@ No working catalogue or book download source was obtained. The app advertises a 
 
 ## Data rules
 
+Version 1.10.0 refreshes the official [DOAB metadata export](https://memo.doabooks.org/file/oapen/DOAB.csv) to 73,638 distinct records in the supported languages and Faded Page to 9,041 records. The complete bundled snapshot remains available if a refresh fails, and a stale hosted snapshot cannot hide a newer bundle. A newly added Faded Page EPUB was checked through the download adapter; recent OAPEN samples returned 403/429. Counts describe indexed editions, not guaranteed working downloads. See [the release notes](RELEASE-1.10.0.md).
+
+Missing covers on saved books use the [Open Library Search API](https://openlibrary.org/dev/docs/api/search) in batches of at most eight title/author pairs. Matches require a conservative title/author agreement and a working image from the [Covers API](https://openlibrary.org/dev/docs/api/covers). Existing or custom covers are preserved, lookups pause during reading and quote editing, and users can disable them in My library. Book contents are not sent. API searches are paced to at most one request per 1.1 seconds per running server instance; cached matches and one-day client cooldowns reduce repeated calls.
+
 The 1.8.1 investigation adds a live Library Genesis adapter and an exact-file fallback for matching Anna metadata. See [the tested routes and limits](UNOFFICIAL-INTEGRATIONS-1.8.1.md). The home shelf is a 25-record sample; live searches query the provider. The hosted unofficial Anna API and the older Liber3 endpoint did not work in the live probe.
 
 1. Keep stable provider IDs and the original source URL on every edition.

@@ -49,7 +49,10 @@ test("palette changes persist, work offline and keep reading position", async ({
   await page
     .getByRole("button", { name: "Reading settings", exact: true })
     .click();
-  await page.locator(".reader-panel").getByRole("switch").click();
+  await page
+    .locator(".reader-panel .palette-setting")
+    .getByRole("switch")
+    .click();
   await expect(page.locator(".reader")).toHaveCSS(
     "background-color",
     "rgb(255, 250, 245)",

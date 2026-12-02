@@ -22,6 +22,7 @@ export function BookDetailsEditor({
     [error, setError] = useState("");
   const [cover, setCover] = useState(book.cover);
   const [coverSource, setCoverSource] = useState(book.coverSource);
+  const [coverEdited, setCoverEdited] = useState(false);
   const [tagValue, setTagValue] = useState(
     (tags ?? sourceTags(book)).join(", "),
   );
@@ -47,6 +48,7 @@ export function BookDetailsEditor({
             ...book,
             cover,
             coverSource,
+            coverMode: coverEdited ? "custom" : book.coverMode,
             originalCover:
               book.originalCover === undefined
                 ? book.cover
@@ -129,6 +131,7 @@ export function BookDetailsEditor({
         onChange={(value, source) => {
           setCover(value);
           setCoverSource(source);
+          setCoverEdited(true);
         }}
       />
       <TagPicker

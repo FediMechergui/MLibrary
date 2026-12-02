@@ -4,6 +4,7 @@ import type { AppState, Book, BookContent } from "../types";
 import { embeddedMetadata, imagePdf } from "./book-metadata";
 import { stampChanges } from "./library-sync";
 import { sourceTags } from "./book-tags";
+import { dayKey } from "./reading-habits";
 const KEY = "mlibrary:v1";
 export const defaults: AppState = {
   version: 1,
@@ -11,6 +12,7 @@ export const defaults: AppState = {
   shelf: {},
   activity: {},
   dailyGoal: 20,
+  achievements: {},
   marks: {},
   sources: {},
   preferences: {
@@ -18,6 +20,7 @@ export const defaults: AppState = {
     purposes: [],
     languages: ["en", "fr", "ar"],
     palette: "forest",
+    autoCovers: true,
   },
   settings: {
     theme: "paper",
@@ -28,6 +31,7 @@ export const defaults: AppState = {
     font: "serif",
     highlightColor: "honey",
     focus: false,
+    brightness: -1,
   },
 };
 function load(): AppState {
@@ -37,7 +41,15 @@ function load(): AppState {
       ? {
           ...defaults,
           ...raw,
-          settings: { ...defaults.settings, ...raw.settings },
+          settings: {
+            ...defaults.settings,
+            ...raw.settings,
+            brightness:
+              Number.isFinite(raw.settings?.brightness) &&
+              raw.settings.brightness >= 0
+                ? Math.max(10, Math.min(100, raw.settings.brightness))
+                : -1,
+          },
           marks: raw.marks && typeof raw.marks === "object" ? raw.marks : {},
           sources:
             raw.sources && typeof raw.sources === "object" ? raw.sources : {},
@@ -75,7 +87,7 @@ export function useLibraryState() {
   return [state, update] as const;
 }
 export function localDay(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return dayKey(date);
 }
 export function currentStreak(activity: Record<string, number>) {
   const day = new Date();

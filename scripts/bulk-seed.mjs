@@ -5,9 +5,20 @@ import { parseFeed, fromTuple } from "../server/gutenberg.mjs";
 await mkdir("public/data", { recursive: true });
 await mkdir("server/data", { recursive: true });
 const source = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv";
-const response = await fetch(source, { signal: AbortSignal.timeout(90000) });
+const response = await fetch(source, {
+  signal: AbortSignal.timeout(90000),
+  headers: {
+    "User-Agent":
+      "MLibrary catalogue (+https://github.com/FediMechergui/MLibrary)",
+    Accept: "text/csv",
+  },
+});
 if (!response.ok) throw new Error(`Feed returned ${response.status}`);
 const rows = parseFeed(await response.text());
+if (rows.length < 40000)
+  throw new Error(
+    "Incomplete Gutenberg feed; retaining the previous catalogue",
+  );
 const updatedAt = new Date().toISOString();
 await writeFile(
   "server/data/gutenberg.json.gz",

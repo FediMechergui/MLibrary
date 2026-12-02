@@ -64,14 +64,20 @@ test("EPUB palette changes match the reader without reopening the book", async (
   await page
     .getByRole("button", { name: "Reading settings", exact: true })
     .click();
-  await page.locator(".reader-panel").getByRole("switch").click();
+  await page
+    .locator(".reader-panel .palette-setting")
+    .getByRole("switch")
+    .click();
   await expect(text).toHaveCSS("background-color", "rgb(255, 250, 245)");
   await page
     .locator(".reader-panel")
     .getByRole("button", { name: "Night", exact: true })
     .click();
   await expect(text).toHaveCSS("background-color", "rgb(37, 33, 38)");
-  await page.locator(".reader-panel").getByRole("switch").click();
+  await page
+    .locator(".reader-panel .palette-setting")
+    .getByRole("switch")
+    .click();
   await expect(text).toHaveCSS("background-color", "rgb(32, 41, 35)");
   await expect(text).toContainText("First chapter");
 });

@@ -151,8 +151,11 @@ test("mobile Arabic layout, imported text, scroll mode, and reading milestones",
   await page
     .getByRole("button", { name: "Reading journey", exact: true })
     .click();
-  await expect(page.locator(".milestone.earned")).toContainText(
-    "The first chapter",
+  await expect(page.locator('[data-achievement="firstRead"]')).toHaveClass(
+    /earned/,
+  );
+  await expect(page.locator('[data-achievement="firstRead"]')).toContainText(
+    "Read for one minute",
   );
   expect(
     await page.evaluate(

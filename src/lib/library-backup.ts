@@ -183,6 +183,21 @@ export function validateLibrary(value: unknown): AppState {
     );
   const s = { ...defaults.settings, ...v.settings };
   assert(
+    s.brightness === undefined ||
+      (Number.isFinite(s.brightness) &&
+        (s.brightness === -1 || (s.brightness >= 10 && s.brightness <= 100))),
+  );
+  if (v.achievements !== undefined) {
+    assert(object(v.achievements) && Object.keys(v.achievements).length <= 100);
+    for (const at of Object.values(v.achievements))
+      assert(
+        typeof at === "number" &&
+          Number.isFinite(at) &&
+          at > 0 &&
+          at <= Date.now() + 86400000,
+      );
+  }
+  assert(
     ["paper", "sepia", "night"].includes(s.theme) &&
       ["flip", "page", "scroll"].includes(s.mode) &&
       ["single", "spread"].includes(s.layout) &&
@@ -200,6 +215,7 @@ export function validateLibrary(value: unknown): AppState {
     Number.isFinite(v.dailyGoal) && v.dailyGoal >= 1 && v.dailyGoal <= 1440,
   );
   const p = { ...defaults.preferences, ...v.preferences };
+  assert(p.autoCovers === undefined || typeof p.autoCovers === "boolean");
   assert(
     ["forest", "burgundy"].includes(p.palette) &&
       strings(p.genres) &&

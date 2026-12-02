@@ -1,6 +1,19 @@
 import { Readable } from "node:stream";
 import { parse } from "csv-parse";
 export const OPENACCESS_FEED = "https://memo.doabooks.org/file/oapen/DOAB.csv";
+export function deduplicateOpenAccessRows(rows) {
+  const records = new Map();
+  for (const row of rows) {
+    const previous = records.get(row[0]);
+    if (!previous) records.set(row[0], row);
+    else {
+      const merged = [...(!previous[7] && row[7] ? row : previous)];
+      merged[3] = [...new Set([...previous[3], ...row[3]])];
+      records.set(row[0], merged);
+    }
+  }
+  return [...records.values()];
+}
 export async function downloadOpenAccessSnapshot(timeoutMs = 22000) {
   const response = await fetch(OPENACCESS_FEED, {
     signal: AbortSignal.timeout(timeoutMs),
@@ -81,7 +94,7 @@ export async function downloadOpenAccessSnapshot(timeoutMs = 22000) {
   };
   if (rows.length < 30000)
     throw new Error("Incomplete feed; keeping previous snapshot");
-  snapshot.rows = rows.map((row) =>
+  snapshot.rows = deduplicateOpenAccessRows(rows).map((row) =>
     row.map((value, i) =>
       typeof value === "string" ? value.slice(0, i === 5 ? 400 : 2000) : value,
     ),

@@ -82,11 +82,16 @@ export function mergeLibraries(local: AppState, remote: AppState): AppState {
     marks: { ...local.marks },
     sources: { ...local.sources },
     activity: { ...local.activity },
+    achievements: { ...local.achievements },
   };
   next.sync = {
     clocks: { ...local.sync?.clocks },
     activity: structuredClone(local.sync?.activity || {}),
   };
+  // Earned badges survive deletions and merge without being taken away on another device.
+  for (const [id, at] of Object.entries(remote.achievements || {}))
+    if (Number.isFinite(at) && at > 0)
+      next.achievements[id] = Math.min(next.achievements[id] || at, at);
   const fallback = (state: AppState, key: string) => {
     if (state.sync?.clocks[key]) return state.sync.clocks[key];
     if (key.startsWith("shelf:")) {

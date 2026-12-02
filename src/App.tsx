@@ -78,6 +78,10 @@ import { ReadingDesk } from "./components/ReadingDesk";
 import { experienceText } from "./lib/experience-i18n";
 import { clearRequestCache } from "./lib/request-cache";
 import { PaletteToggle } from "./components/PaletteToggle";
+import { HabitSummary, AchievementGrid } from "./components/ReadingHabits";
+import { awardAchievements } from "./lib/reading-habits";
+import { useAutoCovers } from "./lib/use-auto-covers";
+import { comfortText } from "./lib/comfort-i18n";
 const Reader = lazy(() => import("./components/Reader"));
 type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
 const sourceNames: Record<string, string> = {
@@ -109,6 +113,9 @@ const genreKeys: MessageKey[] = [
 ];
 export default function App() {
   const [state, update] = useLibraryState();
+  useEffect(() => {
+    update((s) => awardAchievements(s));
+  }, [state.activity, state.shelf, state.marks, state.achievements, update]);
   const palette =
     state.preferences.palette === "burgundy" ? "burgundy" : "forest";
   const appIcon = palette === "burgundy" ? "/icon-burgundy.svg" : "/icon.svg";
@@ -163,6 +170,11 @@ export default function App() {
     lastSuccess?: string;
   } | null>(null);
   const [remove, setRemove] = useState<Book | null>(null);
+  useAutoCovers(
+    state,
+    update,
+    online && !reading && !editingDetails && !detail && tab !== "quotes",
+  );
   const input = useRef<HTMLInputElement>(null);
   const importController = useRef<AbortController | null>(null);
   const [importing, setImporting] = useState("");
@@ -857,6 +869,9 @@ export default function App() {
                   }
                 />
               )}
+              {isBrowse && (
+                <HabitSummary state={state} onOpen={() => goTab("journey")} />
+              )}
               {source === "annas" && !isBrowse && (
                 <section className="anna-search-panel">
                   <p>{readingViewsText(state.language).annaHint}</p>
@@ -1145,6 +1160,25 @@ export default function App() {
                   </button>
                 }
               />
+              <div className="shelf-cover-setting">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={state.preferences.autoCovers !== false}
+                    onChange={(event) =>
+                      update((s) => ({
+                        ...s,
+                        preferences: {
+                          ...s.preferences,
+                          autoCovers: event.target.checked,
+                        },
+                      }))
+                    }
+                  />
+                  {comfortText(state.language).covers}
+                </label>
+                <p>{comfortText(state.language).coverHint}</p>
+              </div>
               {!!entries.length && (
                 <div className="shelf-tools">
                   <label className="shelf-search">
@@ -1683,46 +1717,6 @@ function Journey({
       minutes: Math.floor((state.activity[localDay(day)] || 0) / 60),
     };
   });
-  // Historical streaks keep a milestone earned even after the current streak ends.
-  const dates = Object.keys(state.activity)
-    .filter((d) => state.activity[d] >= 60)
-    .sort();
-  let bestStreak = 0,
-    run = 0,
-    last = "";
-  dates.forEach((date) => {
-    const previous = new Date(`${date}T12:00:00`);
-    previous.setDate(previous.getDate() - 1);
-    run = localDay(previous) === last ? run + 1 : 1;
-    bestStreak = Math.max(bestStreak, run);
-    last = date;
-  });
-  const milestones = [
-    {
-      icon: BookOpen,
-      name: "firstRead",
-      desc: "firstReadDesc",
-      earned: seconds >= 60,
-    },
-    {
-      icon: Clock,
-      name: "hourRead",
-      desc: "hourReadDesc",
-      earned: seconds >= 3600,
-    },
-    {
-      icon: Flame,
-      name: "threeDays",
-      desc: "threeDaysDesc",
-      earned: bestStreak >= 3,
-    },
-    {
-      icon: Trophy,
-      name: "firstBook",
-      desc: "firstBookDesc",
-      earned: completed > 0,
-    },
-  ] as const;
   return (
     <>
       <PageHeading
@@ -1795,20 +1789,8 @@ function Journey({
           ))}
         </div>
       </div>
-      <h2 className="milestones-title">{t("milestones")}</h2>
-      <div className="milestone-grid">
-        {milestones.map(({ icon: Icon, name, desc, earned }) => (
-          <article key={name} className={`milestone ${earned ? "earned" : ""}`}>
-            <div className="milestone-icon">
-              <Icon size={29} weight="duotone" />
-            </div>
-            <span className="eyebrow">{t(earned ? "earned" : "locked")}</span>
-            <h3>{t(name)}</h3>
-            <p>{t(desc)}</p>
-            {earned && <Check className="earned-check" size={17} />}
-          </article>
-        ))}
-      </div>
+      <HabitSummary state={state} />
+      <AchievementGrid state={state} />
       <button
         className="text-button export-button"
         onClick={() => {

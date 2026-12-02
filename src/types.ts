@@ -19,6 +19,7 @@ export type Book = {
   isbn?: string[];
   coverSource?: string;
   originalCover?: string | null;
+  coverMode?: "auto" | "custom";
 };
 export type BookContent =
   | {
@@ -143,6 +144,7 @@ export type ShelfEntry = {
   tags?: string[];
   tagsMode?: "auto" | "custom";
   tagsCheckedAt?: number;
+  coverLookup?: { identity: string; checkedAt: number };
 };
 export type ReaderSettings = {
   theme: "paper" | "sepia" | "night";
@@ -153,6 +155,7 @@ export type ReaderSettings = {
   font: "serif" | "sans";
   highlightColor: HighlightColor;
   focus: boolean;
+  brightness?: number;
 };
 export type AppState = {
   sync?: {
@@ -164,6 +167,7 @@ export type AppState = {
   shelf: Record<string, ShelfEntry>;
   activity: Record<string, number>;
   dailyGoal: number;
+  achievements?: Record<string, number>;
   settings: ReaderSettings;
   marks: Record<string, ReadingMark>;
   preferences: {
@@ -171,6 +175,7 @@ export type AppState = {
     purposes: string[];
     languages: Language[];
     palette?: AppPalette;
+    autoCovers?: boolean;
   };
   sources: Record<string, SourcePreference>;
 };

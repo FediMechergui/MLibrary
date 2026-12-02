@@ -118,7 +118,9 @@ export function ReadingDesk({
         {[
           ["gutenberg", t.classics],
           ["openiti", t.arabic],
-          ["oapen", t.research],
+          ["gallica", t.french],
+          ["globalgrey", t.stories],
+          ["doab", t.research],
         ].map(([source, label]) => (
           <button key={source} onClick={() => onSource(source)}>
             {label}

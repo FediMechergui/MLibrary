@@ -1,8 +1,26 @@
 import { useEffect, useRef } from "react";
-import { Capacitor, registerPlugin } from "@capacitor/core";
-const ReaderWindow = registerPlugin<{
+import {
+  Capacitor,
+  registerPlugin,
+  type PluginListenerHandle,
+} from "@capacitor/core";
+export type ComfortState = {
+  permission: boolean;
+  enabled: boolean;
+  active: boolean;
+};
+export const ReaderWindow = registerPlugin<{
   setFullscreen(options: { enabled: boolean }): Promise<void>;
   gestureInsets(): Promise<{ left: number; right: number }>;
+  getComfortState(): Promise<ComfortState>;
+  requestDndAccess(): Promise<void>;
+  setDoNotDisturb(options: { enabled: boolean }): Promise<ComfortState>;
+  setBrightness(options: { value: number }): Promise<void>;
+  endReading(): Promise<void>;
+  addListener(
+    event: "comfortChanged",
+    listener: (state: ComfortState) => void,
+  ): Promise<PluginListenerHandle>;
 }>("ReaderWindow");
 export async function readerGestureInsets() {
   if (!Capacitor.isNativePlatform()) return { left: 0, right: 0 };
