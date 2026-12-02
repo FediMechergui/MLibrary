@@ -53,7 +53,9 @@ test("long Arabic works download every section and navigate fully offline", asyn
   await page
     .getByRole("button", { name: "Start reading", exact: true })
     .click();
-  await expect(page.locator(".text-page")).toContainText("القسم الأول");
+  // Page-flip snapshots also contain .text-page; only the live page has data-page.
+  const readingPage = page.locator(".text-page[data-page]");
+  await expect(readingPage).toContainText("القسم الأول");
   await page
     .getByRole("button", { name: "Reading settings", exact: true })
     .click();
@@ -67,12 +69,12 @@ test("long Arabic works download every section and navigate fully offline", asyn
     .click();
   await page.context().setOffline(true);
   await page.getByRole("button", { name: "الجزء 2", exact: true }).click();
-  await expect(page.locator(".text-page")).toContainText("القسم الثاني");
+  await expect(readingPage).toContainText("القسم الثاني");
   await page
     .getByRole("button", { name: "Contents & bookmarks", exact: true })
     .click();
   await page.getByRole("button", { name: "الجزء 1", exact: true }).click();
-  await expect(page.locator(".text-page")).toContainText("القسم الأول");
+  await expect(readingPage).toContainText("القسم الأول");
   expect(calls.filter((c) => c === "part-2")).toHaveLength(1);
   await page.context().setOffline(false);
 });
