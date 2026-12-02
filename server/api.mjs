@@ -27,6 +27,7 @@ import { diagnose } from "./source-policy.mjs";
 import { sourceAudit } from "./source-audit.mjs";
 import { coverOptions, coverOptionsInput } from "./covers.mjs";
 import { coverBackfillRequest } from "./cover-backfill.mjs";
+import { passageRequest } from "./passage-assist.mjs";
 import { bookTags, tagsInput } from "./book-tags.mjs";
 import { discoveryPreview } from "./annas.mjs";
 import {
@@ -41,6 +42,12 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
 };
 export default async function handler(request) {
+  if (
+    /\/(?:api|\.netlify\/functions\/api)\/passage-assist\/?$/.test(
+      new URL(request.url).pathname,
+    )
+  )
+    return passageRequest(request);
   if (
     /\/(?:api|\.netlify\/functions\/api)\/cover-backfill\/?$/.test(
       new URL(request.url).pathname,
@@ -96,7 +103,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.10.0", time: new Date().toISOString() },
+        { status: "ok", version: "1.11.0", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")

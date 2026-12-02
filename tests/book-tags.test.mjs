@@ -61,7 +61,7 @@ test("tags fall back to Google Books and concurrent lookups share cached results
     new URLSearchParams({ title: "Metadata test", author: "Test Author" }),
   );
   const results = await Promise.all([bookTags(input), bookTags(input)]);
-  assert.deepEqual(results[0].tags, ["Fiction", "Fantasy"]);
+  assert.deepEqual(results[0].tags, ["Fantasy", "Fiction"]);
   await bookTags(input);
   assert.equal(calls, 2);
 });

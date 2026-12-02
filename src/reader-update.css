@@ -438,6 +438,112 @@
   border-radius: 12px;
   min-width: 0;
 }
+.genre-browser {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.genre-browser-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 2px 8px;
+}
+.genre-browser-options .chip {
+  min-height: 42px;
+}
+.genre-browser-options .chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.passage-assistant {
+  padding: 16px 0;
+  margin: 8px 0 20px;
+  border-block: 1px solid var(--line);
+  min-width: 0;
+}
+.passage-assistant-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.passage-assistant-heading > span {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  border: 1px solid currentColor;
+  padding: 2px 5px;
+  border-radius: 4px;
+  opacity: 0.65;
+}
+.mark-editor .passage-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.passage-language select {
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-height: 42px;
+  max-width: 55%;
+  font: inherit;
+}
+.passage-assistant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.passage-assistant-actions > .button {
+  flex: 1 1 120px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 10px 12px;
+}
+.passage-assistant-actions .text-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.passage-assistant-hint {
+  display: block;
+  line-height: 1.5;
+  opacity: 0.7;
+  margin-top: 10px;
+}
+.passage-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.passage-answer {
+  margin-top: 16px;
+}
+.passage-answer > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  padding-inline-end: 6px;
+}
+.passage-assistant button:disabled {
+  opacity: 0.5;
+}
 .tag-suggestions {
   display: flex;
   flex-wrap: wrap;

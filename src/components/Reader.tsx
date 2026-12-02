@@ -59,6 +59,7 @@ import { AnnaDownload } from "./AnnaDownload";
 import { FormatChoice } from "./SourceSettings";
 import { sourceText } from "../lib/source-i18n";
 import { selectedOffsets } from "../lib/selection";
+import { watchReadingSelection } from "../lib/selection-settler";
 import {
   combinePassages,
   markFragments,
@@ -1581,16 +1582,7 @@ function TextViewer({
       });
   };
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(capture, 450);
-    };
-    document.addEventListener("selectionchange", changed);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("selectionchange", changed);
-    };
+    return watchReadingSelection(document, capture).dispose;
   }, [text, safeIndex, chapter, onSelect]);
   const pageContent = (page: Page) => (
     <div data-reading-text data-offset={page.offset}>
@@ -1622,8 +1614,6 @@ function TextViewer({
       className={`text-reader mode-${settings.mode} font-${settings.font} layout-${settings.layout || "single"}`}
       dir={direction}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
-      onPointerUp={capture}
-      onKeyUp={capture}
       onTouchStart={(e) => {
         touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       }}
@@ -1751,6 +1741,21 @@ function EpubViewer({
     let active = true;
     let resize: ResizeObserver | undefined;
     let removeEdges = () => {};
+    const selections = new Map<
+      Document,
+      {
+        watcher: ReturnType<typeof watchReadingSelection>;
+        pending?: { text: string; cfi: string };
+      }
+    >();
+    const pruneSelections = () => {
+      for (const [doc, entry] of selections) {
+        if (!doc.defaultView?.frameElement?.isConnected) {
+          entry.watcher.dispose();
+          selections.delete(doc);
+        }
+      }
+    };
     (async () => {
       try {
         const { default: ePub, Rendition: EpubRendition } = await import(
@@ -1793,8 +1798,38 @@ function EpubViewer({
           contents?: { document: Document; window: Window };
           expand: () => void;
         }) => {
+          pruneSelections();
           const contents = frame.contents;
           if (!contents) return;
+          if (!selections.has(contents.document)) {
+            const entry: {
+              watcher: ReturnType<typeof watchReadingSelection>;
+              pending?: { text: string; cfi: string };
+            } = {
+              watcher: watchReadingSelection(contents.document, () => {
+                const selected =
+                  contents.window.getSelection()?.toString() || "";
+                const pending = entry.pending;
+                if (
+                  active &&
+                  contents.window.frameElement?.isConnected &&
+                  pending &&
+                  selected === pending.text &&
+                  !document.querySelector("[data-reader-overlay]")
+                ) {
+                  selectRef.current({
+                    text: selected,
+                    anchor: {
+                      type: "epub",
+                      cfi: pending.cfi,
+                      page: currentPage.current,
+                    },
+                  });
+                }
+              }),
+            };
+            selections.set(contents.document, entry);
+          }
           let changed = false;
           // Some editions place accessible image captions at left:-999em.
           // epub.js measures their text range as hundreds of blank columns.
@@ -1828,18 +1863,32 @@ function EpubViewer({
           if (changed) frame.expand();
         };
         view.hooks.render.register(prepareFrame);
-        view.on("selected", (cfi: string, contents: { window: Window }) => {
-          const text = contents.window.getSelection()?.toString() || "";
-          if (
-            text.trim() &&
-            text.length <= MAX_QUOTE_LENGTH &&
-            !document.querySelector("[data-reader-overlay]")
-          )
-            selectRef.current({
-              text,
-              anchor: { type: "epub", cfi, page: currentPage.current },
-            });
-        });
+        view.hooks.unloaded.register(
+          (frame: { contents?: { document: Document } }) => {
+            const doc = frame.contents?.document;
+            if (doc) {
+              selections.get(doc)?.watcher.dispose();
+              selections.delete(doc);
+            }
+          },
+        );
+        view.on(
+          "selected",
+          (cfi: string, contents: { window: Window; document: Document }) => {
+            const text = contents.window.getSelection()?.toString() || "";
+            if (
+              text.trim() &&
+              text.length <= MAX_QUOTE_LENGTH &&
+              !document.querySelector("[data-reader-overlay]")
+            ) {
+              const entry = selections.get(contents.document);
+              if (entry) {
+                entry.pending = { text, cfi };
+                entry.watcher.schedule();
+              }
+            }
+          },
+        );
         view.on(
           "relocated",
           (loc: {
@@ -1853,6 +1902,7 @@ function EpubViewer({
             atStart: boolean;
           }) => {
             if (!active) return;
+            pruneSelections();
             currentPage.current = loc.start.displayed.page - 1;
             currentCfi.current = loc.start.cfi;
             boundary.current = { start: loc.atStart, end: loc.atEnd };
@@ -1983,6 +2033,8 @@ function EpubViewer({
       active = false;
       resize?.disconnect();
       removeEdges();
+      selections.forEach(({ watcher }) => watcher.dispose());
+      selections.clear();
       refreshEdges.current = undefined;
       rendition.current?.destroy();
       bookRef.current?.destroy();

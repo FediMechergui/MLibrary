@@ -1,4 +1,5 @@
 import { fetchUpstream } from "./catalog.mjs";
+import { meaningfulTags, hasSpecificTags } from "../shared/book-taxonomy.mjs";
 const cache = new Map(),
   pending = new Map();
 const normalized = (value) =>
@@ -84,7 +85,7 @@ export async function bookTags(input) {
     const json = async (url) =>
       (await fetchUpstream(url, { timeoutMs: 5000, retries: 0 })).json();
     const add = (values, name, url) => {
-      const found = cleanSubjects(values);
+      const found = meaningfulTags(values);
       if (found.length) {
         tags.push(...found);
         sources.push({ name, url });
@@ -124,7 +125,7 @@ export async function bookTags(input) {
     } catch {
       partial = true;
     }
-    if (!tags.length)
+    if (!hasSpecificTags(tags))
       try {
         const quote = (s) => s.replace(/["\\]/g, " ");
         const query = new URLSearchParams({
@@ -159,7 +160,7 @@ export async function bookTags(input) {
         partial = true;
       }
     const value = {
-      tags: cleanSubjects(tags),
+      tags: meaningfulTags(tags),
       sources: sources.slice(0, 6),
       partial,
     };

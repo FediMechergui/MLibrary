@@ -144,6 +144,7 @@ export type ShelfEntry = {
   tags?: string[];
   tagsMode?: "auto" | "custom";
   tagsCheckedAt?: number;
+  tagsVersion?: number;
   coverLookup?: { identity: string; checkedAt: number };
 };
 export type ReaderSettings = {

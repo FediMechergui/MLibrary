@@ -1,14 +1,8 @@
 import type { Book } from "../types";
 import { API } from "./api";
 import { normalizeTags } from "./annotations";
-export const sourceTags = (book: Book) =>
-  normalizeTags(
-    book.subjects
-      .filter(
-        (s) => !/^(accessible book|protected daisy|in ?library)$/i.test(s),
-      )
-      .join(", "),
-  );
+import { meaningfulTags } from "../../shared/book-taxonomy.mjs";
+export const sourceTags = (book: Book) => meaningfulTags(book.subjects);
 export const tagIdentity = (book: Book) =>
   JSON.stringify([book.id, book.title, book.authors, book.isbn]);
 export async function lookupTags(

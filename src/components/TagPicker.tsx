@@ -2,6 +2,11 @@ import { useRef, useState, useEffect } from "react";
 import type { Book, Language } from "../types";
 import { normalizeTags } from "../lib/annotations";
 import { lookupTags, sourceTags } from "../lib/book-tags";
+import {
+  bookTaxonomy,
+  genreLabel,
+  normalizeSubject,
+} from "../../shared/book-taxonomy.mjs";
 const labels = {
   en: {
     title: "Tags & genres",
@@ -44,6 +49,32 @@ export function TagPicker({
     [sources, setSources] = useState<{ name: string; url: string }[]>([]),
     [status, setStatus] = useState("idle");
   const request = useRef<AbortController | null>(null);
+  const [browse, setBrowse] = useState(false),
+    [query, setQuery] = useState("");
+  const browseLabels = {
+    en: [
+      "Browse genres & themes",
+      "Search genres, themes or tropes",
+      "Metadata suggestions",
+    ],
+    fr: [
+      "Explorer les genres et thèmes",
+      "Rechercher un genre, thème ou trope",
+      "Suggestions des métadonnées",
+    ],
+    ar: [
+      "تصفح الأنواع والموضوعات",
+      "ابحث عن نوع أو موضوع أو نمط",
+      "اقتراحات بيانات الكتاب",
+    ],
+  }[language];
+  const toggle = (tag: string) =>
+    onChange(
+      (selected.includes(tag)
+        ? selected.filter((s) => s !== tag)
+        : normalizeTags([...selected, tag].join(", "))
+      ).join(", "),
+    );
   useEffect(() => () => request.current?.abort(), []);
   const selected = normalizeTags(value);
   return (
@@ -74,10 +105,48 @@ export function TagPicker({
               )
             }
           >
-            {tag}
+            {genreLabel(tag, language)}
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        className="text-button"
+        aria-expanded={browse}
+        onClick={() => setBrowse(!browse)}
+      >
+        {browseLabels[0]} · {bookTaxonomy.length}
+      </button>
+      {browse && (
+        <div className="genre-browser">
+          <input
+            type="search"
+            aria-label={browseLabels[1]}
+            placeholder={browseLabels[1]}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="genre-browser-options">
+            {bookTaxonomy
+              .filter(
+                (g) =>
+                  !query.trim() ||
+                  g.aliases.some((a) => a.includes(normalizeSubject(query))),
+              )
+              .map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={selected.includes(g.label)}
+                  onClick={() => toggle(g.label)}
+                >
+                  {g.labels[language]}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
       <button
         type="button"
         className="button secondary"

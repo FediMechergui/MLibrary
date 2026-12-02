@@ -126,7 +126,6 @@ export default function App() {
       ?.setAttribute("content", palette === "burgundy" ? "#f8f5f2" : "#f6f5ef");
     document.querySelector('link[rel="icon"]')?.setAttribute("href", appIcon);
   }, [palette, appIcon]);
-  useAutoTags(state, update);
   const librarySync = useLibrarySync(state, update);
   const t = translator(state.language);
   const r = readerText(state.language);
@@ -174,6 +173,11 @@ export default function App() {
     state,
     update,
     online && !reading && !editingDetails && !detail && tab !== "quotes",
+  );
+  useAutoTags(
+    state,
+    update,
+    online && !reading && !editingDetails && tab !== "quotes",
   );
   const input = useRef<HTMLInputElement>(null);
   const importController = useRef<AbortController | null>(null);

@@ -12,6 +12,7 @@ import type {
   ReadingMark,
 } from "../types";
 import { paintTextMarks } from "../lib/selection";
+import { watchReadingSelection } from "../lib/selection-settler";
 import { combinePassages, MAX_QUOTE_LENGTH } from "../lib/reader-collection";
 import {
   capturePage,
@@ -646,16 +647,7 @@ export function PdfPages(props: Props) {
   const captureRef = useRef(capture);
   captureRef.current = capture;
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => captureRef.current(), 450);
-    };
-    document.addEventListener("selectionchange", changed);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("selectionchange", changed);
-    };
+    return watchReadingSelection(document, () => captureRef.current()).dispose;
   }, []);
   const crop = async (
     region: NonNullable<ReadingAnchor["region"]>,
@@ -762,8 +754,6 @@ export function PdfPages(props: Props) {
       <div
         className={`pdf-reader mode-${settings.mode}${zoom > 1 ? " is-zoomed" : ""}`}
         ref={root}
-        onPointerUp={capture}
-        onKeyUp={capture}
       >
         <div
           ref={contentRoot}

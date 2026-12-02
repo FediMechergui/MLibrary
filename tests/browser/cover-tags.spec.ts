@@ -27,7 +27,7 @@ test("SVG and TIFF covers persist alongside automatic and customized tags", asyn
           )[0].tags,
       ),
     )
-    .toEqual(["Fiction", "Fantasy"]);
+    .toEqual(["Fantasy", "Fiction"]);
   await page
     .getByRole("button", { name: "Edit book details", exact: true })
     .click();

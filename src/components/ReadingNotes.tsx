@@ -32,6 +32,7 @@ import {
 } from "../lib/reader-collection";
 import { readingViewsText } from "../lib/reading-views-i18n";
 import { PaletteSetting } from "./PaletteToggle";
+import { PassageAssistant } from "./PassageAssistant";
 
 type StateProps = {
   state: AppState;
@@ -112,7 +113,7 @@ export function MarkEditor({
       onKeyDown={(e) => {
         if (e.key === "Tab") {
           const nodes = editor.current?.querySelectorAll<HTMLElement>(
-            "button:not(:disabled),input,textarea",
+            "button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled)",
           );
           if (nodes?.length) {
             const first = nodes[0],
@@ -176,6 +177,13 @@ export function MarkEditor({
           {passagePages(selection)}
         </p>
       )}
+      <PassageAssistant
+        book={book}
+        text={text}
+        language={state.language}
+        note={note}
+        onNote={setNote}
+      />
       <div className="highlight-colors" role="group" aria-label={r("color")}>
         {(Object.keys(highlightColors) as HighlightColor[]).map((c) => (
           <button
