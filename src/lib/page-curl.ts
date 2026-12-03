@@ -2,6 +2,11 @@ import type { ReaderSettings } from "../types";
 import { Capacitor } from "@capacitor/core";
 import { readerGestureInsets } from "./reader-fullscreen";
 import { preparePageTurns, takePreparedTurn } from "./page-turn-previews";
+import {
+  readerCanInteract,
+  readerActivityEpoch,
+  watchReaderActivity,
+} from "./reader-activity";
 type Direction = "next" | "prev";
 type Point = { x: number; y: number };
 export type PagePreview = (
@@ -182,6 +187,8 @@ export async function turnPage(
   preview?: PagePreview,
   gesture?: Gesture,
 ) {
+  const started = readerActivityEpoch();
+  if (!readerCanInteract(started)) return;
   if (
     !root ||
     settings.mode !== "flip" ||
@@ -210,6 +217,7 @@ export async function turnPage(
         try {
           if (
             !gesture.cancelled &&
+            readerCanInteract(started) &&
             root.isConnected &&
             (direction === "next" ? -delta : delta) > root.clientWidth * 0.32
           )
@@ -230,12 +238,14 @@ export async function turnPage(
     flip: import("page-flip").PageFlip | undefined;
   let committed = false;
   const commit = async () => {
+    if (!readerCanInteract(started) || gesture?.cancelled) return;
     committed = true;
     await change();
   };
   try {
     const { PageFlip } = await import("page-flip");
-    if (!root.isConnected || gesture?.cancelled) return;
+    if (!root.isConnected || gesture?.cancelled || !readerCanInteract(started))
+      return;
     const bounds = root.getBoundingClientRect(),
       width = Math.round(bounds.width),
       height = Math.round(bounds.height);
@@ -297,8 +307,16 @@ export async function turnPage(
         if (settled) return;
         settled = true;
         clearTimeout(timeout);
+        unwatch();
         resolve(completed);
       };
+      const unwatch = watchReaderActivity((active) => {
+        if (!active) settle();
+      });
+      if (!readerCanInteract(started)) {
+        settle();
+        return;
+      }
       const point = (p: Point) => ({
         x: rtl ? width - (p.x - bounds.left) : p.x - bounds.left,
         y: Math.max(2, Math.min(height - 2, p.y - bounds.top)),
@@ -418,6 +436,17 @@ export function installPageGestures(
     }
   };
   let active: Gesture | undefined;
+  const cancel = () => {
+    if (active) {
+      active.cancelled = true;
+      active.released = true;
+      active.stop?.();
+      active = undefined;
+    }
+  };
+  const unwatch = watchReaderActivity((focused) => {
+    if (!focused) cancel();
+  });
   for (const direction of ["prev", "next"] as const) {
     const edge = document.createElement("div");
     edge.className = "page-curl-edge";
@@ -428,6 +457,7 @@ export function installPageGestures(
     edges.push(edge);
     edge.onpointerdown = (e) => {
       if (
+        !readerCanInteract() ||
         !allowed(direction) ||
         turning.has(root) ||
         window.getSelection()?.toString() ||
@@ -466,12 +496,9 @@ export function installPageGestures(
         active.stop?.();
       }
     };
-    edge.onpointercancel = () => {
-      if (active) {
-        active.cancelled = true;
-        active.released = true;
-        active.stop?.();
-      }
+    edge.onpointercancel = cancel;
+    edge.onlostpointercapture = () => {
+      if (active && !active.released) cancel();
     };
   }
   placeEdges();
@@ -493,11 +520,8 @@ export function installPageGestures(
   return () => {
     disposePreviews();
     resize.disconnect();
-    if (active && !active.released) {
-      active.cancelled = true;
-      active.released = true;
-      active.stop?.();
-    }
+    unwatch();
+    if (active && !active.released) cancel();
     edges.forEach((e) => e.remove());
   };
 }

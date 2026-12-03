@@ -14,6 +14,7 @@ import type {
 import { paintTextMarks } from "../lib/selection";
 import { watchReadingSelection } from "../lib/selection-settler";
 import { combinePassages, MAX_QUOTE_LENGTH } from "../lib/reader-collection";
+import { observeReaderSize, readerCanInteract } from "../lib/reader-activity";
 import {
   capturePage,
   installPageGestures,
@@ -449,7 +450,8 @@ export function PdfPages(props: Props) {
     };
   }, [pdf, current, step, width, size.height, scrolling, zoom]);
   useEffect(() => {
-    const observer = new ResizeObserver(() => {
+    if (!root.current) return;
+    return observeReaderSize(root.current, () => {
       if (root.current)
         setSize((previous) => {
           const width = root.current!.clientWidth - 32,
@@ -459,8 +461,6 @@ export function PdfPages(props: Props) {
             : { width, height };
         });
     });
-    if (root.current) observer.observe(root.current);
-    return () => observer.disconnect();
   }, []);
   useEffect(() => {
     const chapter = [...chapters]
@@ -573,6 +573,7 @@ export function PdfPages(props: Props) {
     const visiblePages = new Set<HTMLElement>();
     const observer = new IntersectionObserver(
       (entries) => {
+        if (!readerCanInteract()) return;
         for (const entry of entries) {
           const sheet = entry.target as HTMLElement;
           if (entry.isIntersecting) visiblePages.add(sheet);

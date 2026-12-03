@@ -83,6 +83,13 @@ import { epubChapters, chapterAtHref } from "../lib/reader-chapters";
 import { readerUpdateText } from "../lib/reader-update-i18n";
 import { ReaderComfort } from "./ReaderComfort";
 import { useReaderComfort } from "../lib/use-reader-comfort";
+import { useReaderAwake } from "../lib/use-reader-awake";
+import {
+  useReaderActivity,
+  readerCanInteract,
+  readerActivityEpoch,
+  observeReaderSize,
+} from "../lib/reader-activity";
 import { addReadingInterval } from "../lib/reading-habits";
 import {
   setReaderFullscreen,
@@ -115,6 +122,8 @@ export default function Reader({
   const t = translator(state.language),
     settings = state.settings;
   const comfort = useReaderComfort(settings.brightness);
+  useReaderActivity();
+  useReaderAwake(settings.keepAwake !== false);
   const lastReadingAction = useRef(Date.now());
   const r = readerText(state.language);
   const rt = readerUpdateText(state.language);
@@ -307,6 +316,7 @@ export default function Reader({
       lastTick = now;
       if (
         !visible ||
+        !readerCanInteract() ||
         now - lastReadingAction.current > 180000 ||
         now - start < 1000
       )
@@ -338,6 +348,15 @@ export default function Reader({
   }, [ready, error, panel, selection, editingDetails, update]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (
+        !readerCanInteract() ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey
+      )
+        return;
       const modal = document.querySelector<HTMLElement>(
         "[data-reader-overlay]",
       );
@@ -910,6 +929,7 @@ export default function Reader({
                     state={state}
                     comfort={comfort}
                     onBrightness={(brightness) => patchSettings({ brightness })}
+                    onKeepAwake={(keepAwake) => patchSettings({ keepAwake })}
                   />
                   {canChooseFormat && (
                     <div className="reader-format-setting">
@@ -1388,7 +1408,7 @@ function TextViewer({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => {
+    return observeReaderSize(el, () => {
       const style = getComputedStyle(el);
       const next = {
         width:
@@ -1406,8 +1426,6 @@ function TextViewer({
           : next,
       );
     });
-    observer.observe(el);
-    return () => observer.disconnect();
   }, []);
   const spread =
     settings.layout === "spread" &&
@@ -1506,6 +1524,7 @@ function TextViewer({
   }, [safeIndex, pages, onProgress, fontsReady]);
   const go = useCallback(
     (next: number) => {
+      if (!readerCanInteract()) return;
       const value =
         Math.floor(Math.max(0, Math.min(pages.length - 1, next)) / step) * step;
       if (value === index) return;
@@ -1548,6 +1567,7 @@ function TextViewer({
     const el = root.current;
     const observer = new IntersectionObserver(
       (items) => {
+        if (!readerCanInteract()) return;
         const visible = items.filter((i) => i.isIntersecting);
         if (visible.length)
           setIndex(Number(visible[0].target.getAttribute("data-page")));
@@ -1560,7 +1580,7 @@ function TextViewer({
     });
     return () => observer.disconnect();
   }, [settings.mode, pages]);
-  const touch = useRef({ x: 0, y: 0 });
+  const touch = useRef<{ x: number; y: number; epoch: number } | null>(null);
   const capture = () => {
     if (!root.current || document.querySelector("[data-reader-overlay]"))
       return;
@@ -1615,11 +1635,29 @@ function TextViewer({
       dir={direction}
       style={{ fontSize: settings.fontSize, lineHeight: settings.lineHeight }}
       onTouchStart={(e) => {
-        touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        touch.current =
+          readerCanInteract() && e.touches.length === 1
+            ? {
+                x: e.touches[0].clientX,
+                y: e.touches[0].clientY,
+                epoch: readerActivityEpoch(),
+              }
+            : null;
+      }}
+      onTouchCancel={() => {
+        touch.current = null;
       }}
       onTouchEnd={(e) => {
-        const dx = e.changedTouches[0].clientX - touch.current.x,
-          dy = e.changedTouches[0].clientY - touch.current.y;
+        const start = touch.current;
+        touch.current = null;
+        if (
+          !start ||
+          !readerCanInteract(start.epoch) ||
+          !e.changedTouches.length
+        )
+          return;
+        const dx = e.changedTouches[0].clientX - start.x,
+          dy = e.changedTouches[0].clientY - start.y;
         if (
           !window.getSelection()?.toString() &&
           settings.mode === "page" &&
@@ -1739,7 +1777,7 @@ function EpubViewer({
   }, []);
   useEffect(() => {
     let active = true;
-    let resize: ResizeObserver | undefined;
+    let stopResize: (() => void) | undefined;
     let removeEdges = () => {};
     const selections = new Map<
       Document,
@@ -2010,7 +2048,7 @@ function EpubViewer({
         paint();
         refreshEdges.current();
         if (!active) return;
-        resize = new ResizeObserver(() => {
+        stopResize = observeReaderSize(container.current, () => {
           if (!container.current) return;
           const nextSize = size();
           if (
@@ -2021,7 +2059,6 @@ function EpubViewer({
           lastSize = nextSize;
           view.resize(nextSize.width, nextSize.height);
         });
-        resize.observe(container.current);
       } catch (e) {
         if (active)
           onError(
@@ -2031,7 +2068,7 @@ function EpubViewer({
     })();
     return () => {
       active = false;
-      resize?.disconnect();
+      stopResize?.();
       removeEdges();
       selections.forEach(({ watcher }) => watcher.dispose());
       selections.clear();

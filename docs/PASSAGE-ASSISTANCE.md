@@ -28,3 +28,7 @@ Daily/monthly counters use Netlify Blobs with strong reads and conditional write
 `GET /api/passage-assist` reports whether credentials are configured; a successful POST is required to verify actual inference and storage. Errors are mapped to safe codes without including provider messages or credentials. The model has no tools and receives passage text and attribution as quoted JSON data, separate from its translation/explanation instructions.
 
 References: [Netlify AI Gateway](https://docs.netlify.com/build/ai-gateway/overview/), [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/), [OpenAI API quickstart](https://developers.openai.com/api/docs/quickstart), [Gemini text generation](https://ai.google.dev/api/generate-content), [Gemini free-tier availability and data use](https://ai.google.dev/gemini-api/docs/pricing).
+
+## Word definitions (1.11.1)
+
+Explain meaning detects single words, including French apostrophes, hyphenated forms and Arabic diacritics, and requests a concise dictionary definition with an original usage example. It does not require a surrounding sentence or infer a sense from the book title. Longer selections continue to use passage explanation guidance. Translation behavior and request limits are unchanged.

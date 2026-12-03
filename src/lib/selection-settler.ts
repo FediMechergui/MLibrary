@@ -1,3 +1,4 @@
+import { readerCanInteract, watchReaderActivity } from "./reader-activity";
 /** Give native selection handles time to settle; never open tools during a drag. */
 export const SELECTION_SETTLE_MS = 3000;
 export function watchReadingSelection(doc: Document, capture: () => void) {
@@ -14,10 +15,25 @@ export function watchReadingSelection(doc: Document, capture: () => void) {
   };
   const schedule = () => {
     clear();
-    if (disposed || !dirty || nativeContact || touches || pointers.size) return;
+    if (
+      disposed ||
+      !dirty ||
+      nativeContact ||
+      touches ||
+      pointers.size ||
+      !readerCanInteract()
+    )
+      return;
     timer = setTimeout(() => {
       timer = undefined;
-      if (disposed || nativeContact || touches || pointers.size) return;
+      if (
+        disposed ||
+        nativeContact ||
+        touches ||
+        pointers.size ||
+        !readerCanInteract()
+      )
+        return;
       dirty = false;
       const selection = doc.getSelection();
       if (selection && !selection.isCollapsed && selection.toString().trim())
@@ -45,7 +61,7 @@ export function watchReadingSelection(doc: Document, capture: () => void) {
     nativeContact ? clear() : schedule();
   };
   const hidden = () => {
-    if (doc.hidden) {
+    if (doc.hidden || !readerCanInteract()) {
       dirty = false;
       pointers.clear();
       touches = 0;
@@ -53,6 +69,7 @@ export function watchReadingSelection(doc: Document, capture: () => void) {
       clear();
     }
   };
+  const unwatch = watchReaderActivity(hidden);
   doc.addEventListener("selectionchange", changed);
   doc.addEventListener("pointerdown", down, true);
   doc.addEventListener("pointerup", up, true);
@@ -71,6 +88,7 @@ export function watchReadingSelection(doc: Document, capture: () => void) {
     dispose() {
       disposed = true;
       clear();
+      unwatch();
       pointers.clear();
       doc.removeEventListener("selectionchange", changed);
       doc.removeEventListener("pointerdown", down, true);

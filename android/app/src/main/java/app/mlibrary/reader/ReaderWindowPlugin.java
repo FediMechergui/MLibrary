@@ -79,7 +79,19 @@ public class ReaderWindowPlugin extends Plugin {
             .put("enabled", focusRequested)
             .put("active", focusRequested && notifications().getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL);
     }
-    @PluginMethod public void getComfortState(PluginCall call) { call.resolve(comfortState()); }
+    @PluginMethod public void getComfortState(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).publishReaderFocus();
+            call.resolve(comfortState());
+        });
+    }
+    @PluginMethod public void setKeepAwake(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).setReaderKeepAwake(enabled);
+            call.resolve();
+        });
+    }
     @PluginMethod public void requestDndAccess(PluginCall call) {
         try {
             getActivity().startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
@@ -108,6 +120,7 @@ public class ReaderWindowPlugin extends Plugin {
         focusRequested = false;
         brightness = -1f;
         getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).setReaderKeepAwake(false);
             try { stopDnd(); } catch (SecurityException ignored) { }
             restoreBrightness();
             call.resolve();

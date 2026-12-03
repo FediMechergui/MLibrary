@@ -9,6 +9,42 @@ import {
 } from "../server/passage-assist.mjs";
 
 let id = 0;
+test("single-word meanings use dictionary guidance in English, French and Arabic", () => {
+  for (const text of [
+    "serendipity",
+    "‘revolution’",
+    "l’obscurité",
+    "well-known",
+    "ثَوْرَةٌ",
+    "émerveillement",
+    "running",
+  ]) {
+    for (const language of ["en", "fr", "ar"]) {
+      const messages = passageMessages(
+        passageInput({ action: "explain", language, text }),
+      );
+      assert.match(messages[0].content, /Define the single selected word/);
+      assert.match(messages[0].content, /Do not require a full sentence/);
+      assert.equal(JSON.parse(messages[1].content).passage, text);
+    }
+  }
+  for (const text of [
+    "A quiet room.",
+    "dark romance",
+    "معنى هذه العبارة",
+    "l’amour du livre",
+  ]) {
+    assert.match(
+      passageMessages({ action: "explain", language: "en", text })[0].content,
+      /Explain the supplied passage/,
+    );
+  }
+  assert.match(
+    passageMessages({ action: "translate", language: "fr", text: "quiet" })[0]
+      .content,
+    /Translate only/,
+  );
+});
 test("Gemini keeps its key in a server header, bounds output and excludes thought parts", async () => {
   const selected = {
     action: "translate",

@@ -16,6 +16,7 @@ export const ReaderWindow = registerPlugin<{
   requestDndAccess(): Promise<void>;
   setDoNotDisturb(options: { enabled: boolean }): Promise<ComfortState>;
   setBrightness(options: { value: number }): Promise<void>;
+  setKeepAwake(options: { enabled: boolean }): Promise<void>;
   endReading(): Promise<void>;
   addListener(
     event: "comfortChanged",

@@ -7,16 +7,35 @@ export function ReaderComfort({
   state,
   comfort,
   onBrightness,
+  onKeepAwake,
 }: {
   state: AppState;
   comfort: ReturnType<typeof useReaderComfort>;
   onBrightness: (value: number) => void;
+  onKeepAwake: (value: boolean) => void;
 }) {
   const t = comfortText(state.language),
     value = state.settings.brightness ?? -1;
   return (
     <section className="reader-comfort" aria-label={t.title}>
       <h3>{t.title}</h3>
+      <div className="comfort-toggle">
+        <div>
+          <Sun size={20} />
+          <strong>{t.awake}</strong>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-label={t.awake}
+          className={`comfort-switch ${state.settings.keepAwake !== false ? "is-on" : ""}`}
+          aria-checked={state.settings.keepAwake !== false}
+          onClick={() => onKeepAwake(state.settings.keepAwake === false)}
+        >
+          <span />
+        </button>
+      </div>
+      <p className="panel-note">{t.awakeHint}</p>
       <div className="comfort-toggle">
         <div>
           <BellSlash size={20} />

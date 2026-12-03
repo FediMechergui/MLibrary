@@ -1,4 +1,4 @@
-const VERSION = "mlibrary-shell-1.11.0";
+const VERSION = "mlibrary-shell-1.11.1";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches

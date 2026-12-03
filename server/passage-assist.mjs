@@ -42,10 +42,15 @@ export function passageInput(value) {
   };
 }
 export function passageMessages(input) {
+  const word = /^[\p{L}\p{M}\p{N}]+(?:['’\-‑][\p{L}\p{M}\p{N}]+)*$/u.test(
+    input.text.trim().replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, ""),
+  );
   const task =
     input.action === "translate"
       ? `Translate only the supplied passage into ${languages[input.language]}. Preserve its meaning, tone and paragraph breaks. Return only the translation. Do not invent missing text.`
-      : `Explain the supplied passage in clear ${languages[input.language]} in at most 180 words. Explain difficult wording, idioms and likely meaning. Distinguish literal meaning from interpretation. Use only the passage and supplied book attribution; do not invent plot context, quotes or spoilers. If more context is needed, say so.`;
+      : word
+        ? `Define the single selected word in clear ${languages[input.language]} in at most 120 words, like a helpful dictionary. Give its common meaning and part of speech when identifiable, and one short original usage example. For an inflected word, mention the base form when useful. If it has several meanings, briefly list the main ones. Do not require a full sentence to give a definition. Do not invent a surrounding phrase or book context, and do not treat the book attribution as evidence of a specific sense. If the word is unfamiliar or ambiguous, say so without guessing.`
+        : `Explain the supplied passage in clear ${languages[input.language]} in at most 180 words. Explain difficult wording, idioms and likely meaning. Distinguish literal meaning from interpretation. Use only the passage and supplied book attribution; do not invent plot context, quotes or spoilers. If more context is needed, say so.`;
   return [
     {
       role: "system",

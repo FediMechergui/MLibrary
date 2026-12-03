@@ -2,6 +2,37 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 
 const passage =
   "The window caught the morning light. A quiet room can hold a thousand journeys.";
+test("a single selected word can be explained without adding a surrounding sentence", async ({
+  page,
+}) => {
+  let submitted: any;
+  await page.route("**/api/passage-assist", (route) => {
+    submitted = route.request().postDataJSON();
+    return route.fulfill({
+      json: { text: "Window (noun): an opening in a wall that admits light." },
+    });
+  });
+  const text = await openBook(page);
+  await text.evaluate((el) => {
+    const doc = el.ownerDocument,
+      node = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = doc.createRange();
+    range.setStart(node, 4);
+    range.setEnd(node, 10);
+    doc.getSelection()!.removeAllRanges();
+    doc.getSelection()!.addRange(range);
+    doc.dispatchEvent(new Event("selectionchange"));
+  });
+  await page
+    .getByRole("button", { name: "Explain meaning", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "AI explanation" }),
+  ).toContainText("Window (noun)");
+  expect(submitted.text).toBe("window");
+  expect(submitted.action).toBe("explain");
+  await expect(page.locator(".mark-editor blockquote")).toHaveText("window");
+});
 async function openBook(page: Page, format = "txt") {
   await page.route("**/api/book-tags?**", (route) =>
     route.fulfill({ json: { tags: [], sources: [], partial: false } }),

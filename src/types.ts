@@ -157,6 +157,7 @@ export type ReaderSettings = {
   highlightColor: HighlightColor;
   focus: boolean;
   brightness?: number;
+  keepAwake?: boolean;
 };
 export type AppState = {
   sync?: {

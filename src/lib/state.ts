@@ -32,6 +32,7 @@ export const defaults: AppState = {
     highlightColor: "honey",
     focus: false,
     brightness: -1,
+    keepAwake: true,
   },
 };
 function load(): AppState {
@@ -44,6 +45,7 @@ function load(): AppState {
           settings: {
             ...defaults.settings,
             ...raw.settings,
+            keepAwake: raw.settings?.keepAwake !== false,
             brightness:
               Number.isFinite(raw.settings?.brightness) &&
               raw.settings.brightness >= 0

@@ -2,6 +2,9 @@ import type { Language } from "../types";
 const text = {
   en: {
     title: "Focus & lighting",
+    awake: "Keep screen awake",
+    awakeHint:
+      "Keep the screen on while reading. Your normal timeout returns when you leave the reader.",
     dnd: "Do Not Disturb",
     quiet: "Silence interruptions while reading. Alarms stay on.",
     grant: "Allow Do Not Disturb access",
@@ -35,6 +38,9 @@ const text = {
   },
   fr: {
     title: "Concentration et lumière",
+    awake: "Garder l’écran allumé",
+    awakeHint:
+      "L’écran reste allumé pendant la lecture. La mise en veille habituelle revient en quittant le lecteur.",
     dnd: "Ne pas déranger",
     quiet:
       "Coupez les interruptions pendant la lecture. Les alarmes restent actives.",
@@ -69,6 +75,9 @@ const text = {
   },
   ar: {
     title: "التركيز والإضاءة",
+    awake: "إبقاء الشاشة مضاءة",
+    awakeHint:
+      "تبقى الشاشة مضاءة أثناء القراءة وتعود مهلة الإطفاء المعتادة عند مغادرة القارئ.",
     dnd: "عدم الإزعاج",
     quiet: "أوقف المقاطعات أثناء القراءة مع إبقاء المنبهات مفعلة.",
     grant: "السماح بعدم الإزعاج",

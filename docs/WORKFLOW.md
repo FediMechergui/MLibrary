@@ -19,6 +19,8 @@ Use small changes that can be verified independently: source adapters, reader be
 
 For native reader comfort changes, run `node scripts/android-comfort-smoke.mjs --isolated` with the isolated emulator's WebView forwarded to port 9223. It checks notification-policy settings, foreground/background restoration, window-only brightness and preservation of a stricter existing DND rule. It restores the initial library, removes its generated fixture and revokes its test permission afterward. Back up the emulator before in-place upgrade testing.
 
+`node scripts/android-reader-interruptions-smoke.mjs --isolated` checks an actual notification reply draft, page preservation, screen-awake defaults and cleanup. It requires the private pre-update snapshot at `artifacts/emulator-before-1.11.1.json` and the emulator's default Messages app. It sends only a simulated incoming SMS through the emulator console; the reply draft is never sent. Its generated book is removed and the original library restored. Android screen-awake ownership belongs to the WebView: clearing the Activity's flag alone leaves that view's request active.
+
 ## Performance checks
 
 `tests/performance.test.mjs` verifies shared request cancellation, ordered parallel downloads, bounded source searches and the separation of indexed/live results. `tests/browser/experience.spec.ts` checks early search results, PDF cache reuse, page jumps, immediate progress saving, and mobile scroll restoration. Existing reader tests cover zoom, text selection, OCR, page folds, quotes and chapter bookmarks.
