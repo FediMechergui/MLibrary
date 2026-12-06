@@ -103,7 +103,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.11.1", time: new Date().toISOString() },
+        { status: "ok", version: "1.11.2", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")

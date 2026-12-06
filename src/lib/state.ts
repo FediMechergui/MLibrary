@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { get, set, del } from "idb-keyval";
 import type { AppState, Book, BookContent } from "../types";
 import { embeddedMetadata, imagePdf } from "./book-metadata";
@@ -69,21 +69,25 @@ function load(): AppState {
 }
 export function useLibraryState() {
   const [state, setState] = useState<AppState>(load);
+  const current = useRef(state);
   const update = useCallback(
-    (fn: (previous: AppState) => AppState, preserveClocks = false) =>
-      setState((previous) => {
-        const next = preserveClocks
-          ? fn(previous)
-          : stampChanges(previous, fn(previous));
-        if (next === previous) return previous;
-        try {
-          localStorage.setItem(KEY, JSON.stringify(next));
-        } catch {
-          window.dispatchEvent(new Event("mlibrary-storage-error"));
-          return previous;
-        }
-        return next;
-      }),
+    (fn: (previous: AppState) => AppState, preserveClocks = false) => {
+      // Save synchronously: Android can suspend the WebView before React
+      // evaluates a queued state updater during pagehide or reader cleanup.
+      const previous = current.current;
+      const next = preserveClocks
+        ? fn(previous)
+        : stampChanges(previous, fn(previous));
+      if (next === previous) return;
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        window.dispatchEvent(new Event("mlibrary-storage-error"));
+        return;
+      }
+      current.current = next;
+      setState(next);
+    },
     [],
   );
   return [state, update] as const;

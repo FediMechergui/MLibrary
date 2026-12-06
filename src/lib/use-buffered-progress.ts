@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Progress } from "../types";
+import { watchReaderActivity } from "./reader-activity";
 /** Keep the reader responsive; persist the final position on close/background. */
 export function useBufferedProgress(save: (progress: Progress) => void) {
   const latest = useRef(save);
@@ -21,10 +22,14 @@ export function useBufferedProgress(save: (progress: Progress) => void) {
     };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", hidden);
+    const unwatch = watchReaderActivity((active) => {
+      if (!active) flush();
+    });
     return () => {
       flush();
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", hidden);
+      unwatch();
     };
   }, [flush]);
   return useCallback(
