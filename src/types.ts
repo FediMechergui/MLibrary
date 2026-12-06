@@ -140,6 +140,7 @@ export type ShelfEntry = {
   status: "want" | "reading" | "finished";
   progress?: Progress;
   bookmarks: Bookmark[];
+  readingUpdatedAt?: number;
   offline: boolean;
   tags?: string[];
   tagsMode?: "auto" | "custom";

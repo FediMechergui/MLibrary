@@ -230,6 +230,61 @@ async function assertEpubAnchor(page: Page, cfi: string) {
     .toBe(true);
 }
 
+test("a stale Android storage snapshot recovers the latest page and bookmarks without undoing a deletion", async ({
+  page,
+}) => {
+  await open(page, "Durable reading.txt", Buffer.from(text));
+  await expect.poll(async () => (await entry(page)).progress?.position).toBe(0);
+  const stale = await page.evaluate(() => localStorage.getItem("mlibrary:v1")!);
+  await page.getByRole("button", { name: "Next page", exact: true }).click();
+  await expect.poll(async () => (await entry(page)).progress.position).toBe(1);
+  await page
+    .getByRole("button", { name: "Bookmark this page", exact: true })
+    .click();
+  const latest = await entry(page);
+  await page.getByRole("button", { name: "Back to library" }).click();
+  const simulateStaleSnapshot = async (snapshot: string) => {
+    // Wait behind the pending durable writes, then simulate the older
+    // localStorage file observed after a real Android force-stop.
+    await page.evaluate(async (snapshot) => {
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("mlibrary-reading");
+        request.onerror = reject;
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("positions");
+          tx.objectStore("positions").getAll();
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = reject;
+        };
+      });
+      localStorage.setItem("mlibrary:v1", snapshot);
+    }, snapshot);
+    await page.reload();
+    await reopen(page);
+  };
+  await simulateStaleSnapshot(stale);
+  await assertTextAnchor(page, latest.progress.offset);
+  expect((await entry(page)).bookmarks).toEqual(latest.bookmarks);
+  const beforeDelete = await page.evaluate(
+    () => localStorage.getItem("mlibrary:v1")!,
+  );
+  await page
+    .getByRole("button", { name: "Contents & bookmarks", exact: true })
+    .click();
+  await page
+    .locator(".bookmark-row")
+    .getByRole("button", { name: "Remove from library", exact: true })
+    .click();
+  await closePanel(page);
+  await page.getByRole("button", { name: "Back to library" }).click();
+  await simulateStaleSnapshot(beforeDelete);
+  expect((await entry(page)).bookmarks).toEqual([]);
+});
+
 async function longEpub() {
   const zip = new JSZip();
   zip.file("mimetype", "application/epub+zip");

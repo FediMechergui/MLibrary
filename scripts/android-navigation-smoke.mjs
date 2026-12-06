@@ -414,6 +414,9 @@ try {
     await evaluate(
       `(async()=>{const original=${JSON.stringify(restore.original)};if(original===null)localStorage.removeItem('mlibrary:v1');else localStorage.setItem('mlibrary:v1',original);await new Promise((resolve,reject)=>{const request=indexedDB.open('keyval-store');request.onerror=reject;request.onsuccess=()=>{const db=request.result;const tx=db.transaction('keyval','readwrite');for(const id of ${JSON.stringify(restore.ids)})tx.objectStore('keyval').delete('book:'+id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=reject;};});})()`,
     ).catch(() => {});
+    await evaluate(
+      `(async()=>{if(!(await indexedDB.databases()).some(db=>db.name==='mlibrary-reading'))return;await new Promise((resolve,reject)=>{const request=indexedDB.open('mlibrary-reading');request.onerror=reject;request.onsuccess=()=>{const db=request.result;if(!db.objectStoreNames.contains('positions')){db.close();resolve();return;}const tx=db.transaction('positions','readwrite');for(const id of ${JSON.stringify(restore.ids)})tx.objectStore('positions').delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=reject;};});})()`,
+    ).catch(() => {});
     await reload().catch(() => {});
   }
   socket?.close();

@@ -25,6 +25,8 @@ For reading-position updates, install the previous APK in an isolated emulator a
 
 `tests/browser/reader-position.spec.ts` checks deep saved passages across layout changes in all three text reading modes, EPUB passage visibility (including its actual text range), PDF page restoration, bookmarks above long chapter lists and synchronous progress flushing on native focus loss. Text offsets and EPUB CFIs are authoritative; page numbers are recalculated for the current layout. EPUB typography must be applied before seeking a CFI in a newly rendered iframe, including fullscreen resize and reopening.
 
+Android force-stop testing also exposed deferred localStorage disk writes. Reading progress and bookmarks have a small IndexedDB checkpoint with strict transaction durability, restored before React mounts. Each record has a revision time, so recovery cannot overwrite a newer save, undo a bookmark deletion or resurrect a removed book. Keep large covers, quote artwork and book files out of these frequent checkpoint writes.
+
 ## Performance checks
 
 `tests/performance.test.mjs` verifies shared request cancellation, ordered parallel downloads, bounded source searches and the separation of indexed/live results. `tests/browser/experience.spec.ts` checks early search results, PDF cache reuse, page jumps, immediate progress saving, and mobile scroll restoration. Existing reader tests cover zoom, text selection, OCR, page folds, quotes and chapter bookmarks.

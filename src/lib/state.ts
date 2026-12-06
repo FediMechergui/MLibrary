@@ -5,6 +5,10 @@ import { embeddedMetadata, imagePdf } from "./book-metadata";
 import { stampChanges } from "./library-sync";
 import { sourceTags } from "./book-tags";
 import { dayKey } from "./reading-habits";
+import {
+  stampReadingChanges,
+  persistReadingCheckpoints,
+} from "./reading-checkpoints";
 const KEY = "mlibrary:v1";
 export const defaults: AppState = {
   version: 1,
@@ -75,9 +79,8 @@ export function useLibraryState() {
       // Save synchronously: Android can suspend the WebView before React
       // evaluates a queued state updater during pagehide or reader cleanup.
       const previous = current.current;
-      const next = preserveClocks
-        ? fn(previous)
-        : stampChanges(previous, fn(previous));
+      const changed = stampReadingChanges(previous, fn(previous));
+      const next = preserveClocks ? changed : stampChanges(previous, changed);
       if (next === previous) return;
       try {
         localStorage.setItem(KEY, JSON.stringify(next));
@@ -86,6 +89,7 @@ export function useLibraryState() {
         return;
       }
       current.current = next;
+      persistReadingCheckpoints(previous, next);
       setState(next);
     },
     [],
