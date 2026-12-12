@@ -8,7 +8,6 @@ import java.util.Locale;
 
 /** Rules shared by the native browser and incoming-document receiver. */
 public final class BookDownloadRules {
-    public static final long MAX_BYTES = 50L * 1024 * 1024;
     public static String publisher(String value) {
         try {
             URI uri = new URI(value);
@@ -94,12 +93,10 @@ public final class BookDownloadRules {
     }
     public interface Progress { void update(long bytes) throws IOException; }
     public static long copy(InputStream input, OutputStream output, String filename, long expected, Progress progress) throws IOException {
-        if (expected > MAX_BYTES) throw new IOException("size");
         byte[] buffer = new byte[32768], signature = new byte[68];
         int signatureSize = 0, count; long total = 0;
         while ((count = input.read(buffer)) != -1) {
             total += count;
-            if (total > MAX_BYTES) throw new IOException("size");
             for (int i = 0; i < count && signatureSize < signature.length; i++) signature[signatureSize++] = buffer[i];
             output.write(buffer, 0, count);
             progress.update(total);

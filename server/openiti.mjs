@@ -101,17 +101,9 @@ export async function openitiContent(id, chapter, fetcher = fetch) {
       });
     const reader = response.body.getReader(),
       parts = [];
-    let size = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      size += value.length;
-      if (size > 50 * 1024 * 1024) {
-        await reader.cancel();
-        throw new Error(
-          "This edition exceeds the 50 MiB reader limit. Import a smaller volume.",
-        );
-      }
       parts.push(value);
     }
     const text = cleanOpenITI(Buffer.concat(parts).toString("utf8"));

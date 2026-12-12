@@ -20,7 +20,6 @@ const languages = {
   ar: "ar",
 };
 const editions = new Map();
-const MAX_FILE = 50 * 1024 * 1024;
 
 export function libgenSnapshot() {
   try {
@@ -77,7 +76,9 @@ export function parseLibgenSearch(html, { language = "all", page = 1 } = {}) {
   const table = document.querySelector("#tablelibgen");
   if (!table) {
     if (
-      /Library Genesis/.test(document.querySelector("title")?.textContent || "") &&
+      /Library Genesis/.test(
+        document.querySelector("title")?.textContent || "",
+      ) &&
       [...document.querySelectorAll('a[href*="curtab=f"]')].some((a) =>
         /^Files\s+0$/.test(text(a)),
       )
@@ -171,10 +172,8 @@ export function parseLibgenFile(raw, id) {
   if (!file || !["epub", "pdf"].includes(file.extension))
     throw new Error("No matching LibGen EPUB/PDF edition");
   const size = Number(file.filesize);
-  if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_FILE)
-    throw new Error(
-      "This LibGen file exceeds the 50 MB import limit or has no valid size",
-    );
+  if (!Number.isSafeInteger(size) || size <= 0)
+    throw new Error("This LibGen file has no valid size");
   const editionId = Object.values(file.editions || {})
     .map((e) => e.e_id)
     .find((id) => /^\d{1,12}$/.test(id));

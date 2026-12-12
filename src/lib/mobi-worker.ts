@@ -9,21 +9,16 @@ async function prepare(data: ArrayBuffer) {
   book = await (version >= 8 ? initKf8File : initMobiFile)(
     new Uint8Array(withOptionalMetadata(data)),
   );
-  const spine = book
-    .getSpine()
-    .map((c) => ({
-      id: c.id,
-      start: "start" in c ? c.start : undefined,
-      end: "end" in c ? c.end : undefined,
-    }));
+  const spine = book.getSpine().map((c) => ({
+    id: c.id,
+    start: "start" in c ? c.start : undefined,
+    end: "end" in c ? c.end : undefined,
+  }));
   if (!spine.length || spine.length > 5000)
     throw new Error("Invalid MOBI chapters");
-  let size = 0;
   const chapters = spine.map((c) => {
     const loaded = book!.loadChapter(c.id);
     if (!loaded) throw new Error("Missing MOBI chapter");
-    size += loaded.html.length * 2;
-    if (size > 50 * 1024 * 1024) throw new Error("MOBI content too large");
     return loaded;
   });
   let cover = "";

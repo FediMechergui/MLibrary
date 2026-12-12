@@ -46,8 +46,8 @@ export async function importIncoming(
 ) {
   if (
     !item.path.startsWith("file:///") ||
-    item.size <= 0 ||
-    item.size > 50 * 1024 * 1024
+    !Number.isSafeInteger(item.size) ||
+    item.size <= 0
   )
     throw new Error("Invalid incoming file");
   const response = await fetch(Capacitor.convertFileSrc(item.path));

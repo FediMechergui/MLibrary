@@ -53,7 +53,7 @@ const en = {
   emptyLibrary: "Every library begins with one book.",
   emptyLibraryCopy: "Save a book from Discover, or bring one of your own.",
   import: "Import a book",
-  importHint: "EPUB, PDF, MOBI, AZW3 or TXT · up to 50 MB",
+  importHint: "EPUB, PDF, MOBI, AZW3 or TXT · no file-size cap",
   mobiProtected:
     "This Kindle book is locked with DRM. Import an unlocked copy to read it here.",
   want: "Want to read",
@@ -145,7 +145,7 @@ const en = {
   pdfHint:
     "PDF preserves the original page layout. Use page controls to turn scanned pages.",
   importError:
-    "Choose a complete EPUB, PDF, MOBI, AZW3 or TXT file under 50 MB.",
+    "Choose a complete EPUB, PDF, MOBI, AZW3 or TXT file. Check available storage and try again.",
   deleteConfirm:
     "Remove this book, its progress, and its downloaded copy from this device?",
   cancel: "Cancel",
@@ -224,7 +224,7 @@ const fr: Messages = {
   emptyLibrary: "Toute bibliothèque commence par un livre.",
   emptyLibraryCopy: "Ajoutez un livre depuis Découvrir, ou importez le vôtre.",
   import: "Importer un livre",
-  importHint: "EPUB, PDF, MOBI, AZW3 ou TXT · 50 Mo maximum",
+  importHint: "EPUB, PDF, MOBI, AZW3 ou TXT · sans limite de taille",
   mobiProtected:
     "Ce livre Kindle est verrouillé par DRM. Importez une copie non protégée pour le lire ici.",
   want: "À lire",
@@ -317,7 +317,7 @@ const fr: Messages = {
   pdfHint:
     "Le PDF conserve la mise en page originale. Utilisez les commandes pour tourner les pages.",
   importError:
-    "Choisissez un fichier EPUB, PDF, MOBI, AZW3 ou TXT complet de moins de 50 Mo.",
+    "Choisissez un fichier EPUB, PDF, MOBI, AZW3 ou TXT complet. Vérifiez l’espace disponible puis réessayez.",
   deleteConfirm:
     "Supprimer ce livre, sa progression et sa copie téléchargée de cet appareil ?",
   cancel: "Annuler",
@@ -394,7 +394,7 @@ const ar: Messages = {
   emptyLibrary: "كل مكتبة تبدأ بكتاب.",
   emptyLibraryCopy: "أضف كتابًا من صفحة اكتشف، أو استورد كتابك.",
   import: "استيراد كتاب",
-  importHint: "EPUB أو PDF أو MOBI أو AZW3 أو TXT · حتى ٥٠ ميغابايت",
+  importHint: "EPUB أو PDF أو MOBI أو AZW3 أو TXT · دون حد لحجم الملف",
   mobiProtected:
     "هذا الكتاب مقفل بحماية Kindle DRM. استورد نسخة غير محمية لقراءته هنا.",
   want: "أريد قراءتها",
@@ -481,7 +481,7 @@ const ar: Messages = {
   epubHint: "يستخدم EPUB ترقيم فصوله. يمكنك تعديل حجم النص وألوانه.",
   pdfHint: "يحافظ PDF على تخطيط الصفحات الأصلي. استخدم الأزرار لتقليب الصفحات.",
   importError:
-    "اختر ملف EPUB أو PDF أو MOBI أو AZW3 أو TXT كاملًا بحجم أقل من ٥٠ ميغابايت.",
+    "اختر ملف EPUB أو PDF أو MOBI أو AZW3 أو TXT كاملًا. تحقق من مساحة التخزين المتاحة وحاول مجددًا.",
   deleteConfirm: "هل تريد حذف الكتاب وتقدمه ونسخته المحمّلة من هذا الجهاز؟",
   cancel: "إلغاء",
   confirm: "حذف الكتاب",

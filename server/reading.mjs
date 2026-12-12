@@ -98,13 +98,7 @@ export async function getReaderFileChunk(id, name, start, end) {
       ["EPUB", "Text PDF", "Image Container PDF"].includes(f.format),
   );
   const size = Number(file?.size);
-  if (
-    !file ||
-    !Number.isSafeInteger(size) ||
-    size <= 0 ||
-    size > (file.format === "EPUB" ? 50 : 500) * 1024 * 1024 ||
-    start >= size
-  )
+  if (!file || !Number.isSafeInteger(size) || size <= 0 || start >= size)
     throw new Error("No publicly accessible reader file");
   end = Math.min(end, size - 1);
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -250,8 +244,8 @@ export async function resolveArchive(
       files.filter(
         (f) =>
           f.format === format &&
-          Number(f.size) > 0 &&
-          Number(f.size) <= (format === "EPUB" ? 50 : 500) * 1024 * 1024,
+          Number.isSafeInteger(Number(f.size)) &&
+          Number(f.size) > 0,
       ),
     )[0];
     if (file)

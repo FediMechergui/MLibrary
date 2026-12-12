@@ -4,7 +4,7 @@ const findings = {
   openiti: [
     "limited",
     "Primary Arabic editions are indexed from an official, pinned OpenITI release. Full texts open in the reader; large works are divided into navigable sections. OCR and transcription quality varies.",
-    "Search in Arabic or transliterated author/title. Open Contents for large works. Download fetches every section before marking the complete work offline. Files above 50 MiB require a smaller volume. Preserve OpenITI attribution and the CC BY-NC-SA license.",
+    "Search in Arabic or transliterated author/title. Open Contents for large works. Download fetches every section before marking the complete work offline. Large works need sufficient device storage and memory. Preserve OpenITI attribution and the CC BY-NC-SA license.",
   ],
   gutenberg: [
     "limited",
@@ -62,7 +62,7 @@ export function sourceAudit(id) {
     libgen: [
       "limited",
       "Live search and current metadata requests worked on 30 November 2026. An English EPUB and French PDF were downloaded completely and matched their catalogue hashes. Arabic metadata search also worked; not every file was tested.",
-      "Search by title or author, then open an EPUB/PDF. Downloads are checked against the exact file hash and limited to 50 MiB. Unavailable editions keep their source-page option. Anna records also try this exact-file route.",
+      "Search by title or author, then open an EPUB/PDF. Downloads are checked against the exact file hash, without a fixed book-size cap. Unavailable editions keep their source-page option. Anna records also try this exact-file route.",
     ],
     memory: [
       "limited",
@@ -95,11 +95,10 @@ export function sourceAudit(id) {
     status,
     finding,
     solution,
-    checkedAt:
-      ["libgen", "annas"].includes(id)
-        ? "2026-11-30T13:00:00.000Z"
-        : id === "memory"
-          ? "2026-11-30T12:04:21.222Z"
-          : "2026-11-30T09:55:51.744Z",
+    checkedAt: ["libgen", "annas"].includes(id)
+      ? "2026-11-30T13:00:00.000Z"
+      : id === "memory"
+        ? "2026-11-30T12:04:21.222Z"
+        : "2026-11-30T09:55:51.744Z",
   };
 }

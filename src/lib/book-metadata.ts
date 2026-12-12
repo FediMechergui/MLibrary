@@ -26,11 +26,16 @@ export function updateBookDetails(
   };
 }
 export async function embeddedMetadata(
-  data: ArrayBuffer,
+  data: ArrayBuffer | Blob,
   format: string,
+  signal?: AbortSignal,
 ): Promise<Partial<Book>> {
   try {
     if (format === "pdf") {
+      if (data instanceof Blob) {
+        const { pdfFileMetadata } = await import("./pdf-file-metadata");
+        return await pdfFileMetadata(data, signal);
+      }
       const { PDFDocument } = await import("pdf-lib");
       const pdf = await PDFDocument.load(data, {
         ignoreEncryption: true,
@@ -51,7 +56,7 @@ export async function embeddedMetadata(
           .slice(0, 30),
       };
     }
-    if (format === "epub") {
+    if (format === "epub" && data instanceof ArrayBuffer) {
       const { default: JSZip } = await import("jszip");
       const zip = await JSZip.loadAsync(data);
       const xml = async (name: string) => {

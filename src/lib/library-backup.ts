@@ -307,7 +307,7 @@ export async function createBackup(
       const bytes = data instanceof Blob ? await data.arrayBuffer() : data;
       total += bytes.byteLength;
       assert(
-        total <= MAX && bytes.byteLength <= 50 * MiB,
+        total <= MAX,
         "This backup exceeds 250 MiB. Export notes only or remove some offline downloads first.",
       );
       const hash = await digest(bytes),
@@ -412,7 +412,6 @@ export async function inspectBackup(file: File): Promise<PreparedBackup> {
     assert(
       Number.isInteger(asset.size) &&
         asset.size > 0 &&
-        asset.size <= 50 * MiB &&
         (total += asset.size) <= MAX,
     );
     const entry = zip.file(asset.path);

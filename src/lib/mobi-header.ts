@@ -1,18 +1,12 @@
-const LIMIT = 50 * 1024 * 1024;
-
 /** Validate the Palm database before parsing; encrypted content is never decoded. */
 export function mobiVersion(data: ArrayBuffer) {
   const view = new DataView(data);
   const text = (offset: number, length: number) =>
     new TextDecoder().decode(data.slice(offset, offset + length));
-  if (
-    data.byteLength < 86 ||
-    data.byteLength > LIMIT ||
-    text(60, 8) !== "BOOKMOBI"
-  )
+  if (data.byteLength < 86 || text(60, 8) !== "BOOKMOBI")
     throw new Error("Invalid MOBI file");
   const count = view.getUint16(76);
-  if (!count || count > 20000 || 78 + count * 8 > data.byteLength)
+  if (!count || 78 + count * 8 > data.byteLength)
     throw new Error("Invalid MOBI records");
   let previous = 78 + count * 8;
   for (let i = 0; i < count; i++) {
@@ -31,11 +25,18 @@ export function mobiVersion(data: ArrayBuffer) {
     if (first + 132 > end || text(first + 16, 4) !== "MOBI")
       throw new Error("Invalid MOBI header");
     if (view.getUint16(first + 12) !== 0) throw new Error("MOBI_DRM");
+    if (view.getUint16(first + 8) >= count - record)
+      throw new Error("MOBI content incomplete");
+    // Validate the declared text against the available record capacity rather
+    // than imposing a fixed size limit on complete books.
+    const textRecords = view.getUint16(first + 8);
+    const recordSize = view.getUint16(first + 10);
     if (
-      view.getUint32(first + 4) > LIMIT ||
-      view.getUint16(first + 8) >= count - record
+      !textRecords ||
+      !recordSize ||
+      view.getUint32(first + 4) > textRecords * recordSize
     )
-      throw new Error("MOBI content too large or incomplete");
+      throw new Error("Invalid MOBI text length");
     const length = view.getUint32(first + 20);
     if (length < 116 || first + 16 + length > end)
       throw new Error("Invalid MOBI header");

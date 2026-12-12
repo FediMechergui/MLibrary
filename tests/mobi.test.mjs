@@ -27,7 +27,7 @@ test("MOBI validates the Palm directory, declared length and protection before p
   assert.throws(() => mobiVersion(buffer(invalid)), /records/);
   const huge = mobiFixture();
   huge.writeUInt32BE(200 * 1024 * 1024, huge.readUInt32BE(78) + 4);
-  assert.throws(() => mobiVersion(buffer(huge)), /too large/);
+  assert.throws(() => mobiVersion(buffer(huge)), /text length/);
   assert.throws(
     () => mobiVersion(buffer(Buffer.from("<html>Not a MOBI</html>"))),
     /Invalid/,

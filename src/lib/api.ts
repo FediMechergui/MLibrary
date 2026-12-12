@@ -222,7 +222,6 @@ export async function downloadTextSections(
   if (book.source !== "openiti" || !content.chapters.length || content.sections)
     return content;
   const sections: Record<string, string> = {};
-  let total = 0;
   for (const chapter of content.chapters) {
     if (!chapter.id || !/^part-[1-9]\d{0,3}$/.test(chapter.id))
       throw new Error("Invalid book section");
@@ -234,9 +233,6 @@ export async function downloadTextSections(
             .content;
     if (part.type !== "text" || part.chapter !== chapter.id)
       throw new Error("Incomplete book section");
-    total += new TextEncoder().encode(part.text).length;
-    if (total > 50 * 1024 * 1024)
-      throw new Error("This book exceeds the offline text limit");
     sections[chapter.id] = part.text;
   }
   return { ...content, sections };
@@ -267,10 +263,6 @@ export async function downloadReaderFile(
     options.signal,
     options.file,
   );
-  if (first.size > (format === "pdf" ? 500 : 50) * 1024 * 1024)
-    throw new Error(
-      `This file exceeds the ${format === "pdf" ? 500 : 50} MB download limit.`,
-    );
   if (
     format === "pdf"
       ? new TextDecoder().decode(first.bytes.slice(0, 5)) !== "%PDF-"
@@ -431,7 +423,6 @@ async function fetchFileRange(
   if (
     !Number.isSafeInteger(size) ||
     size <= 0 ||
-    size > 500 * 1024 * 1024 ||
     bytes.length !== Math.min(end, size) - start
   )
     throw new Error("The source returned an incomplete book file.");

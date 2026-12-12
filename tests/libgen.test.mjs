@@ -74,11 +74,16 @@ test("LibGen validates identifiers, exact edition identity, size, and each downl
   };
   assert.equal(parseLibgenFile(metadata, id).editionId, "42");
   assert.throws(() => parseLibgenFile(metadata, "0".repeat(32)), /matching/);
-  assert.throws(
-    () =>
-      parseLibgenFile({ 42: { ...metadata[42], filesize: "999999999" } }, id),
-    /50 MB/,
+  assert.equal(
+    parseLibgenFile({ 42: { ...metadata[42], filesize: "999999999" } }, id)
+      .size,
+    999999999,
   );
+  for (const filesize of ["0", "-1", "NaN", "1.5", "9007199254740992"])
+    assert.throws(
+      () => parseLibgenFile({ 42: { ...metadata[42], filesize } }, id),
+      /valid size/,
+    );
   const query = `md5=${id}&key=PUBLICLINK1234567`;
   assert.equal(
     libgenDownloadUrl(`https://cdn3.booksdl.lc/get.php?${query}`, id),

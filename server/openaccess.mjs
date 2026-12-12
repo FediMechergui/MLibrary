@@ -1,6 +1,7 @@
 import { DOMParser } from "linkedom";
 import { oapenId } from "./openaccess-catalog.mjs";
 import { upstreamFetch } from "./upstream.mjs";
+import { createBookFileCache } from "./book-file-cache.mjs";
 
 const repositories = {
   oapen: {
@@ -15,11 +16,9 @@ const repositories = {
   },
 };
 const editions = new Map(),
-  files = new Map(),
   queues = new Map(),
   cooldowns = new Map();
-let fileBytes = 0;
-const WHOLE_FILE_LIMIT = 32 * 1024 * 1024;
+const files = createBookFileCache({ ttl: 600000 });
 export function openAccessId(source, id) {
   if (!repositories[source] || !/^\d{1,10}$/.test(id))
     throw new Error("Invalid open-access edition");
@@ -422,15 +421,8 @@ export async function openAccessFileChunk(source, id, format, start, end) {
   const file = edition.downloads.find((file) => file.format === format);
   if (!edition.open || !file)
     throw new Error("No supported public file is available");
-  const previous = files.get(file.url);
-  if (previous && previous.until > Date.now()) {
-    if (start >= previous.bytes.length)
-      throw new Error("Invalid reader file range");
-    return {
-      bytes: previous.bytes.subarray(start, end + 1),
-      size: previous.bytes.length,
-    };
-  }
+  const previous = await files.cachedRange(file.url, start, end);
+  if (previous) return previous;
   const response = await downloadResponse(file.url, {
     Range: `bytes=${start}-${end}`,
   });
@@ -444,8 +436,7 @@ export async function openAccessFileChunk(source, id, format, start, end) {
       Number(range[1]) !== start ||
       Number(range[2]) !== Math.min(end, size - 1) ||
       !Number.isSafeInteger(size) ||
-      size <= start ||
-      size > (format === "pdf" ? 500 : 50) * 1024 * 1024
+      size <= start
     ) {
       await response.body?.cancel();
       throw new Error("Invalid publisher download range");
@@ -456,21 +447,17 @@ export async function openAccessFileChunk(source, id, format, start, end) {
     if (start === 0) validateSignature(bytes, format);
     return { bytes, size };
   }
-  // OAPEN serves whole files without ranges. Cache a bounded complete file once;
-  // expose small ranges to the app without repeatedly downloading the same PDF.
-  const bytes = await readBytes(response, WHOLE_FILE_LIMIT);
-  validateSignature(bytes, format);
-  if ((file.size && bytes.length !== file.size) || start >= bytes.length)
-    throw new Error("Incomplete publisher download");
-  while (files.size && fileBytes + bytes.length > 64 * 1024 * 1024) {
-    const first = files.keys().next().value;
-    fileBytes -= files.get(first).bytes.length;
-    files.delete(first);
+  // OAPEN can ignore Range. Stream its complete response to temporary storage
+  // once, then serve bounded ranges without a whole-book memory allocation.
+  let consumed = false;
+  try {
+    return await files.range(file.url, start, end, async () => {
+      consumed = true;
+      return { response, format, size: file.size || undefined };
+    });
+  } finally {
+    if (!consumed) await response.body?.cancel();
   }
-  if (files.has(file.url)) fileBytes -= files.get(file.url).bytes.length;
-  files.set(file.url, { bytes, until: Date.now() + 600000 });
-  fileBytes += bytes.length;
-  return { bytes: bytes.subarray(start, end + 1), size: bytes.length };
 }
 function validateSignature(bytes, format) {
   if (

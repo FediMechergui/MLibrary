@@ -149,8 +149,7 @@ export async function standardFileChunk(path, start, end) {
     Number(range[1]) !== start ||
     Number(range[2]) !== Math.min(end, size - 1) ||
     !Number.isSafeInteger(size) ||
-    size <= 0 ||
-    size > 50 * 1024 * 1024
+    size <= start
   ) {
     await response.body?.cancel();
     throw new Error(

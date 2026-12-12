@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { createHash } from "node:crypto";
+import { createBookFileCache } from "./book-file-cache.mjs";
 import { parseHTML } from "linkedom";
 import { upstreamFetch } from "./upstream.mjs";
 import { searchMemory, memoryEdition, memoryFileUrl } from "./memory.mjs";
@@ -17,10 +17,8 @@ import {
 
 let snapshot;
 let searchIndex;
-const editions = new Map(),
-  files = new Map(),
-  pending = new Map();
-const MAX = 50 * 1024 * 1024;
+const editions = new Map();
+const files = createBookFileCache();
 function data() {
   return (snapshot ||= JSON.parse(
     gunzipSync(readFileSync("server/data/community.json.gz")),
@@ -102,7 +100,7 @@ export function allowedCommunityUrl(source, value) {
 async function bytes(response, max) {
   if (Number(response.headers.get("content-length")) > max) {
     await response.body?.cancel();
-    throw new Error("This publisher file exceeds the 50 MB import limit");
+    throw new Error("Publisher metadata exceeds the response limit");
   }
   const chunks = [];
   let size = 0;
@@ -341,86 +339,32 @@ export async function communityFileChunk(source, id, format, start, end) {
   )
     throw new Error("Invalid reader file range");
   const key = `${source}:${id}:${format}`;
-  let cached = files.get(key);
-  if (cached?.expires < Date.now()) {
-    files.delete(key);
-    cached = null;
-  }
-  if (!cached) {
-    let job = pending.get(key);
-    if (!job) {
-      if (pending.size >= 2)
-        throw Object.assign(
-          new Error("Publisher download queue is busy. Retry shortly."),
-          { status: 429 },
-        );
-      job = (async () => {
-        const { book, downloads, cookie } = await communityEdition(source, id);
-        const file = downloads.find((f) => f.format === format);
-        if (!file) throw new Error("No publicly accessible reader file");
-        const resolved =
-          source === "libgen" ? await libgenFileResponse(id, format) : null;
-        const r =
-          resolved?.response ||
-          (await upstream(source, file.url, {
-            ...(cookie ? { Cookie: cookie } : {}),
-            // Fragments never belong in an HTTP Referer header.
-            Referer: book.sourceUrl.split("#")[0],
-            "Accept-Encoding": "identity",
-          }));
-        if (/text\/html/.test(r.headers.get("content-type") || "")) {
-          await r.body.cancel();
-          throw new Error(
-            "Publisher returned a webpage instead of a book. Open the source and complete any verification before importing.",
-          );
-        }
-        const buffer = await bytes(r, MAX);
-        if (
-          source === "libgen" &&
-          (buffer.length !== resolved.size ||
-            createHash("md5").update(buffer).digest("hex") !== id)
-        )
-          throw new Error(
-            "LibGen download is incomplete or does not match this edition",
-          );
-        if (
-          format === "pdf"
-            ? buffer.subarray(0, 5).toString() !== "%PDF-"
-            : buffer.subarray(0, 4).toString("hex") !== "504b0304"
-        )
-          throw new Error("Publisher did not return a valid book file");
-        const length = Number(r.headers.get("content-length"));
-        if (length && buffer.length !== length)
-          throw new Error("Incomplete publisher download");
-        let total = [...files.values()].reduce(
-          (n, f) => n + f.buffer.length,
-          0,
-        );
-        while (
-          files.size &&
-          (files.size >= 4 || total + buffer.length > 96 * 1024 * 1024)
-        ) {
-          const first = files.keys().next().value;
-          total -= files.get(first).buffer.length;
-          files.delete(first);
-        }
-        const value = { buffer, expires: Date.now() + 180000 };
-        files.set(key, value);
-        return value;
-      })().finally(() => pending.delete(key));
-      pending.set(key, job);
+  return files.range(key, start, end, async () => {
+    const { book, downloads, cookie } = await communityEdition(source, id);
+    const file = downloads.find((f) => f.format === format);
+    if (!file) throw new Error("No publicly accessible reader file");
+    const resolved =
+      source === "libgen" ? await libgenFileResponse(id, format) : null;
+    const r =
+      resolved?.response ||
+      (await upstream(source, file.url, {
+        ...(cookie ? { Cookie: cookie } : {}),
+        // Fragments never belong in an HTTP Referer header.
+        Referer: book.sourceUrl.split("#")[0],
+        "Accept-Encoding": "identity",
+      }));
+    if (/text\/html/.test(r.headers.get("content-type") || "")) {
+      await r.body.cancel();
+      throw new Error(
+        "Publisher returned a webpage instead of a book. Open the source and complete any verification before importing.",
+      );
     }
-    cached = await job;
-  }
-  if (start >= cached.buffer.length)
-    throw new Error("Invalid reader file range");
-  return {
-    bytes: cached.buffer.subarray(
-      start,
-      Math.min(end + 1, cached.buffer.length),
-    ),
-    size: cached.buffer.length,
-  };
+    return {
+      response: r,
+      format,
+      ...(resolved ? { size: resolved.size, md5: id } : {}),
+    };
+  });
 }
 export const annaDomains = [
   "annas-archive.gd",

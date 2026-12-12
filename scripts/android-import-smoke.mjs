@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { PDFDocument } from "pdf-lib";
 
 const adb =
   process.env.ADB ||
@@ -143,8 +144,19 @@ try {
   );
   socket.close();
   const stamp = Date.now();
+  let original = await readFile("tests/fixtures/reader.pdf");
+  if (process.argv.includes("--large")) {
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(`MLibrary-native-${stamp}`);
+    pdf.setAuthor("MLibrary original test fixture");
+    pdf.addPage().drawText("Large imported PDF: readable offline.");
+    pdf.context.register(
+      pdf.context.stream(Buffer.alloc(52 * 1024 * 1024, 65)),
+    );
+    original = Buffer.from(await pdf.save({ useObjectStreams: false }));
+  }
   const bytes = Buffer.concat([
-    await readFile("tests/fixtures/reader.pdf"),
+    original,
     Buffer.from(`\n% MLibrary native import test ${stamp}\n`),
   ]);
   const id = "local:" + createHash("sha256").update(bytes).digest("hex");
@@ -187,7 +199,7 @@ try {
     "cold-start Open with imports and opens the PDF",
   );
   const stored = await evaluate(
-    `new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;const q=db.transaction('keyval').objectStore('keyval').get(${JSON.stringify("book:" + id)});q.onsuccess=()=>{resolve(q.result?.data?.byteLength);db.close()};q.onerror=()=>reject(q.error)}})`,
+    `new Promise((resolve,reject)=>{const r=indexedDB.open('keyval-store');r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;const q=db.transaction('keyval').objectStore('keyval').get(${JSON.stringify("book:" + id)});q.onsuccess=()=>{resolve(q.result?.data?.size ?? q.result?.data?.byteLength);db.close()};q.onerror=()=>reject(q.error)}})`,
   );
   assert.equal(stored, bytes.length);
   console.log("PASS: complete original bytes saved offline");

@@ -76,14 +76,25 @@ public class BookDownloadRulesTest {
         rejected("incomplete", new byte[0], "book.pdf", -1);
         rejected("invalid", "PKxx".getBytes(StandardCharsets.UTF_8), "book.epub", -1);
     }
-    @Test public void declaredAndStreamedSizeLimitsAreEnforced() throws Exception {
-        rejected("size", new byte[0], "book.pdf", BookDownloadRules.MAX_BYTES + 1);
-        InputStream endless = new InputStream() {
-            @Override public int read() { return 1; }
-            @Override public int read(byte[] bytes, int offset, int length) { return length; }
-        };
-        try { BookDownloadRules.copy(endless, OutputStream.nullOutputStream(), "book.txt", -1, bytes -> {}); fail("accepted oversize stream"); }
-        catch (IOException error) { assertEquals("size", error.getMessage()); }
+    @Test public void largeFilesStreamWithKnownAndUnknownLengths() throws Exception {
+        final long size = 60L * 1024 * 1024 + 17;
+        for (long expected : new long[]{size, -1}) {
+            InputStream input = new InputStream() {
+                long left = size;
+                @Override public int read() { if (left == 0) return -1; left--; return 65; }
+                @Override public int read(byte[] bytes, int offset, int length) {
+                    if (left == 0) return -1;
+                    int count = (int) Math.min(left, length);
+                    java.util.Arrays.fill(bytes, offset, offset + count, (byte) 65);
+                    left -= count;
+                    return count;
+                }
+            };
+            final long[] progress = {0};
+            assertEquals(size, BookDownloadRules.copy(input, OutputStream.nullOutputStream(), "book.txt", expected, bytes -> progress[0] = bytes));
+            assertEquals(size, progress[0]);
+        }
+        rejected("incomplete", "%PDF-1.7".getBytes(StandardCharsets.UTF_8), "book.pdf", size);
     }
     @Test public void cancellationStopsStream() throws Exception {
         try { BookDownloadRules.copy(new ByteArrayInputStream(new byte[100000]), OutputStream.nullOutputStream(), "book.txt", -1, bytes -> { throw new IOException("cancelled"); }); fail("ignored cancellation"); }

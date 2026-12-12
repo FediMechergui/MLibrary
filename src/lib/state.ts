@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from "react";
 import { get, set, del } from "idb-keyval";
 import type { AppState, Book, BookContent } from "../types";
 import { embeddedMetadata, imagePdf } from "./book-metadata";
+import { hashBookFile } from "./file-hash";
 import { stampChanges } from "./library-sync";
 import { sourceTags } from "./book-tags";
 import { dayKey } from "./reading-habits";
@@ -143,11 +144,14 @@ export async function importBook(
       "jpeg",
       "webp",
     ].includes(extension) ||
-    file.size > 50 * 1024 * 1024 ||
     !file.size
   )
     throw new Error("Invalid file");
-  let buffer = await file.arrayBuffer();
+  // PDFs stay file-backed. Hash and inspect small ranges instead of copying a
+  // large scan into a contiguous buffer before it even reaches the reader.
+  let buffer = await (
+    extension === "pdf" ? file.slice(0, 5) : file
+  ).arrayBuffer();
   signal?.throwIfAborted();
   const bytes = new Uint8Array(buffer);
   if (
@@ -156,10 +160,13 @@ export async function importBook(
     (extension === "epub" && (bytes[0] !== 0x50 || bytes[1] !== 0x4b))
   )
     throw new Error("Invalid file");
-  const hash = Array.from(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
-    (b) => b.toString(16).padStart(2, "0"),
-  ).join("");
+  const hash =
+    extension === "pdf"
+      ? await hashBookFile(file, signal)
+      : Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
   const isImage = ["png", "jpg", "jpeg", "webp"].includes(extension);
   if (isImage) buffer = await imagePdf(buffer);
   const isMobi = ["mobi", "azw3"].includes(extension);
@@ -171,7 +178,11 @@ export async function importBook(
     cover = converted.cover;
   }
   const format = isImage ? "pdf" : isMobi ? "epub" : extension;
-  const metadata = await embeddedMetadata(buffer, format);
+  const metadata = await embeddedMetadata(
+    extension === "pdf" ? file : buffer,
+    format,
+    signal,
+  );
   const bookLanguage = metadata.language || language;
   const book: Book = {
     id: `local:${hash}`,
@@ -200,7 +211,15 @@ export async function importBook(
           sourceUrl: "",
           attribution: "",
         }
-      : { type: format as "epub" | "pdf", data: buffer };
+      : format === "pdf"
+        ? {
+            type: "pdf",
+            data:
+              extension === "pdf"
+                ? file.slice(0, file.size, "application/pdf")
+                : new Blob([buffer], { type: "application/pdf" }),
+          }
+        : { type: "epub", data: buffer };
   signal?.throwIfAborted();
   await saveOffline(book.id, content);
   return book;

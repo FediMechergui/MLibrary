@@ -150,7 +150,6 @@ public class QdlBrowserActivity extends AppCompatActivity {
                     busy = false; cancel.setVisibility(View.GONE); progress.setVisibility(View.GONE);
                     String code = error.getMessage();
                     status.setText(cancelled.get() ? text("Download cancelled.", "Téléchargement annulé.", "تم إلغاء التنزيل.")
-                        : "size".equals(code) ? text("This book exceeds the 50 MB import limit.", "Ce livre dépasse la limite de 50 Mo.", "يتجاوز هذا الملف حد الاستيراد البالغ 50 ميغابايت.")
                         : text("The publisher did not provide a complete EPUB, PDF or MOBI. You can finish verification and retry, or use Open browser. In Chrome, download the PDF and choose Open with / Share to MLibrary.", "La source n’a pas fourni de livre complet. Terminez la vérification et réessayez, ou utilisez Navigateur. Dans Chrome, téléchargez le PDF puis choisissez Ouvrir avec / Partager vers MLibrary.", "لم توفر المكتبة ملف PDF كاملًا. أكمل التحقق وأعد المحاولة أو استخدم المتصفح. بعد التنزيل في Chrome اختر فتح باستخدام أو مشاركة إلى MLibrary."));
                 });
             }

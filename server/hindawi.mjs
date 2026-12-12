@@ -4,8 +4,7 @@ import { upstreamFetch } from "./upstream.mjs";
 
 const copies = new Map(),
   pending = new Map();
-const LIMIT = 32 * 1024 * 1024,
-  CACHE_LIMIT = 64 * 1024 * 1024;
+const CACHE_LIMIT = 64 * 1024 * 1024;
 let used = 0,
   cooldown = 0,
   queue = Promise.resolve();
@@ -104,7 +103,7 @@ async function download(id) {
       status: response.status,
     });
   }
-  const bytes = await readBytes(response, LIMIT);
+  const bytes = await readBytes(response, Infinity);
   const length = Number(response.headers.get("content-length"));
   if (
     bytes.subarray(0, 5).toString() !== "%PDF-" ||

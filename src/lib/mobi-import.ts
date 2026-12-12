@@ -1,7 +1,6 @@
 import JSZip from "jszip";
 import { prepareMobi } from "./mobi-worker-client";
 
-const LIMIT = 50 * 1024 * 1024;
 const xml = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -41,11 +40,6 @@ export async function mobiToEpub(
     );
     const manifest: string[] = [];
     const resources = new Map<string, string>();
-    let size = 0;
-    const account = (bytes: number) => {
-      size += bytes;
-      if (size > LIMIT) throw new Error("MOBI content too large");
-    };
     const resource = async (url: string): Promise<string> => {
       // Only fetch resources produced locally by the parser, never remote book URLs.
       if (!url.startsWith("blob:")) return "";
@@ -54,7 +48,6 @@ export async function mobiToEpub(
       const response = await fetch(url);
       if (!response.ok) throw new Error("Missing MOBI resource");
       const blob = await response.blob();
-      account(blob.size);
       const mime = blob.type || "application/octet-stream";
       const extension =
         (
@@ -101,7 +94,6 @@ export async function mobiToEpub(
       signal?.throwIfAborted();
       const loaded = book.chapters[index];
       if (!loaded) throw new Error("Missing MOBI chapter");
-      account(loaded.html.length * 2);
       const doc = new DOMParser().parseFromString(loaded.html, "text/html");
       doc
         .querySelectorAll("script,iframe,object,embed,form,base,meta,link")
@@ -251,7 +243,6 @@ export async function mobiToEpub(
       compression: "DEFLATE",
     });
     signal?.throwIfAborted();
-    if (buffer.byteLength > LIMIT) throw new Error("MOBI content too large");
     return { data: buffer, cover: coverData };
   } finally {
     book.dispose();
