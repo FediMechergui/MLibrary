@@ -4,6 +4,7 @@ import { groupBooks, normalizeIsbn } from "../shared/catalog-books.mjs";
 import {
   searchCatalog,
   rankBooks,
+  wikiBylines,
   validateSearch,
   sourceDirectory,
   discoveryPreview,
@@ -20,6 +21,53 @@ const row = (source, title, props = {}) => ({
   rights: source + " rights",
   sourceUrl: "https://" + source + ".example/book",
   ...props,
+});
+test("Wikisource bylines group editions only with supporting header metadata", () => {
+  const wiki = (language, title, description) =>
+    row("wikisource", title, {
+      id: "wikisource:" + language + ":123",
+      authors: ["Wikisource"],
+      language,
+      description,
+    });
+  const title = "Pride and Prejudice";
+  const jane = row("archive", title, {
+    language: "en",
+    authors: ["Austen, Jane, 1775-1817"],
+  });
+  const english = wiki(
+    "en",
+    title,
+    "Versions of Pride and Prejudice by\u00a0Jane Austen 123Pride and PrejudiceJane Austen Versions of this work",
+  );
+  const french = wiki(
+    "fr",
+    "Les Misérables",
+    "1890. bookLes MisérablesVictor HugoGeorges Jeanniot",
+  );
+  const arabic = wiki(
+    "ar",
+    "المقدمة",
+    "\u200bالمقدمة\u200b  المؤلف ابن خلدون  ويكي بيانات.",
+  );
+  const enriched = wikiBylines([
+    english,
+    jane,
+    french,
+    row("gutenberg", "Les Misérables"),
+    arabic,
+  ]);
+  assert.equal(groupBooks(enriched).length, 3);
+  assert.deepEqual(enriched[0].authors, ["Jane Austen"]);
+  assert.deepEqual(enriched[2].authors, ["Victor Hugo"]);
+  assert.deepEqual(enriched[4].authors, ["ابن خلدون"]);
+  const prose = wiki(
+    "en",
+    title,
+    "I read Pride and Prejudice by Jane Austen yesterday.",
+  );
+  assert.equal(groupBooks(wikiBylines([prose, jane])).length, 2);
+  assert.equal(wikiBylines([french])[0], french);
 });
 test("title aliases surface the matching work ahead of partial matches", () => {
   const { q } = validateSearch(

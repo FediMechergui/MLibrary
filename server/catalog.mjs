@@ -445,6 +445,65 @@ export async function discoveryPreview(language) {
     ),
   );
 }
+// Some search snippets include the page header. Only use its explicit byline
+// or a corroborated metadata field, never a name mentioned in ordinary prose.
+export function wikiBylines(books) {
+  return books.map((book) => {
+    if (book.source !== "wikisource" || book.authors?.[0] !== "Wikisource")
+      return book;
+    const clean = (s) =>
+      s
+        .replace(/[\u200B-\u200F\uFEFF]/gu, "")
+        .replace(/\s+/gu, " ")
+        .trim();
+    const header = clean(book.description || "");
+    const title = clean(book.title);
+    if (!title) return book;
+    let name;
+    if (book.language === "en") {
+      // The Versions template repeats both fields immediately after the page ID.
+      const marker = " " + book.id.split(":").at(-1) + title;
+      const at = header.indexOf(marker);
+      const start = header.lastIndexOf(title + " by ", at);
+      if (at >= 0 && start >= 0) {
+        const byline = header.slice(start + title.length + 4, at);
+        if (header.slice(at + marker.length).startsWith(byline + " "))
+          name = byline;
+      }
+    } else if (
+      book.language === "ar" &&
+      header.startsWith(title + " المؤلف ")
+    ) {
+      name = header
+        .slice(title.length)
+        .match(/^ المؤلف (.+?) ويكي بيانات/)?.[1];
+    } else if (book.language === "fr" && header.includes("book" + title)) {
+      const metadata = header.split("book" + title)[1];
+      const matches = new Set();
+      for (const other of books) {
+        if (
+          other.source === "wikisource" ||
+          other.language !== book.language ||
+          clean(other.title) !== title ||
+          other.authors?.length !== 1
+        )
+          continue;
+        const author = other.authors[0]
+          .replace(/,\s*\d{3,4}\s*[-–]\s*\d{0,4}$/, "")
+          .replace(/^([^,]+),\s*([^,]+)$/, "$2 $1");
+        if (
+          author.includes(" ") &&
+          metadata.startsWith(author) &&
+          !/^\p{Ll}/u.test(metadata.slice(author.length))
+        )
+          matches.add(author);
+      }
+      if (matches.size === 1) name = [...matches][0];
+    }
+    if (!name || !/^\p{L}[\p{L}\p{M} .’'-]{1,95}$/u.test(name)) return book;
+    return { ...book, authors: [name] };
+  });
+}
 export function rankBooks(books, query) {
   const title = normalizeTitle(query || "");
   if (!title) return books;
@@ -522,7 +581,7 @@ export async function searchCatalog(options) {
       });
   });
   return {
-    books: rankBooks(deduplicate(books), options.q),
+    books: rankBooks(deduplicate(wikiBylines(books)), options.q),
     sources,
     errors,
     hasMore: sources.some((s) => s.hasMore && options.page < maxPage(s.source)),
