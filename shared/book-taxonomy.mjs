@@ -6,7 +6,7 @@ const rows = [
     "Vampires",
     "Vampires",
     "مصاصو الدماء",
-    "vampire|vampirism|vampirisme|مصاص دماء|مصاصي الدماء",
+    "vampire|vampirism|vampirisme|مصاص دماء|مصاص الدماء|مصاصي الدماء|مصاصو دماء|مصاصون",
   ],
   [
     "speculative",
@@ -41,7 +41,7 @@ const rows = [
     "Science fiction",
     "Science-fiction",
     "الخيال العلمي",
-    "sci fi|science fiction|خيال علمي",
+    "sci fi|scifi|science fiction|خيال علمي|الخيال العلمي",
   ],
   [
     "speculative",
@@ -139,14 +139,14 @@ const rows = [
     "Crime",
     "Crime",
     "الجريمة",
-    "crime fiction|criminals|criminels|crimes|جريمة|الجريمة",
+    "crime fiction|criminals|criminels|crimes|جريمة|الجريمة|جرائم|الجرائم",
   ],
   [
     "mystery",
     "Thriller",
     "Thriller",
     "الإثارة",
-    "thrillers|thrillers fiction|thrillers general|thriller fiction|اثارة",
+    "thrillers|thrillers fiction|thrillers general|thriller fiction|اثارة|روايات الإثارة",
   ],
   [
     "mystery",
@@ -160,7 +160,7 @@ const rows = [
     "Mystery",
     "Mystère",
     "الغموض",
-    "detective and mystery stories|mystery and detective|mystery fiction|romans policiers|غموض|روايات بوليسية",
+    "detective and mystery stories|mystery and detective|mystery fiction|roman policier|romans policiers|polars|polar|غموض|روايات بوليسية|رواية بوليسية|الروايات البوليسية",
   ],
   [
     "mystery",
@@ -195,7 +195,7 @@ const rows = [
     "Revolution",
     "Révolution",
     "الثورة",
-    "revolutions|revolutionaries|revolutionary movements|revolution francaise|ثورة|الثورات",
+    "revolutions|revolutionaries|revolutionary movements|revolution francaise|ثورة|الثورات|ثورات",
   ],
   [
     "history",
@@ -209,7 +209,7 @@ const rows = [
     "Historical fiction",
     "Roman historique",
     "الرواية التاريخية",
-    "historical novels|fiction historical|roman historique|رواية تاريخية",
+    "historical novels|fiction historical|roman historique|romans historiques|رواية تاريخية|روايات تاريخية|الروايات التاريخية",
   ],
   ["history", "War", "Guerre", "الحرب", "war stories|world war|guerre|حرب"],
   [
@@ -289,7 +289,7 @@ const rows = [
     "Fiction",
     "Fiction",
     "الخيال الأدبي",
-    "fiction|belletristik|roman|روايات",
+    "fiction|belletristik|romans|روايات|رواية|الروايات",
   ],
   [
     "literature",
@@ -369,7 +369,7 @@ const rows = [
     "Young adult",
     "Jeunes adultes",
     "اليافعون",
-    "young adult fiction|teen fiction|adolescent fiction|يافعين|يافعون",
+    "young adult fiction|teen fiction|adolescent fiction|jeune adulte|يافعين|يافعون|اليافعين",
   ],
   [
     "audience",
@@ -434,7 +434,7 @@ rows.push(
     "LGBTQ+ literature",
     "Littérature LGBTQ+",
     "أدب مجتمع الميم",
-    "gay and lesbian|lgbt|lgbtq|lgbtq fiction|gay fiction|lesbian fiction|ادب مجتمع الميم",
+    "gay and lesbian|lgbt|lgbtq|lgbtq fiction|queer fiction|queer literature|gay fiction|lesbian fiction|ادب مجتمع الميم",
   ],
   [
     "literature",
@@ -473,11 +473,67 @@ rows.push(
     "التشويق",
     "suspense|suspense fiction|تشويق",
   ],
+  [
+    "audience",
+    "Middle grade",
+    "Romans 8–12 ans",
+    "أدب الناشئة",
+    "middle grade fiction|middle readers|livres 8 12 ans|للناشئة",
+  ],
+  [
+    "literature",
+    "Gothic fiction",
+    "Roman gothique",
+    "الأدب القوطي",
+    "gothic novels|gothic horror|romans gothiques|الرواية القوطية|أدب قوطي",
+  ],
+  [
+    "literature",
+    "Fairy tales",
+    "Contes de fées",
+    "الحكايات الخرافية",
+    "fairy tale|conte de fees|حكايات خرافية|قصص خرافية",
+  ],
+  [
+    "ideas",
+    "Essays",
+    "Essais",
+    "المقالات",
+    "essay collections|essais litteraires|مقالات|فنون المقال",
+  ],
+  [
+    "ideas",
+    "Islam",
+    "Islam",
+    "الإسلام",
+    "islamic studies|islamic civilization|civilisation islamique|اسلام|الدراسات الاسلامية",
+  ],
+  [
+    "ideas",
+    "Mathematics",
+    "Mathématiques",
+    "الرياضيات",
+    "maths|mathematiques|رياضيات",
+  ],
+  [
+    "ideas",
+    "Technology",
+    "Technologie",
+    "التقنية",
+    "technologies|تكنولوجيا|التكنولوجيا|تقنية",
+  ],
+  [
+    "ideas",
+    "Artificial intelligence",
+    "Intelligence artificielle",
+    "الذكاء الاصطناعي",
+    "machine learning|apprentissage automatique|ذكاء اصطناعي|تعلم الآلة",
+  ],
 );
 export const normalizeSubject = (value) =>
   String(value || "")
     .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
+    .replace(/[\p{M}\u0640]/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -501,48 +557,91 @@ export const bookTaxonomy = rows.map(([group, en, fr, ar, extra]) => ({
 }));
 const housekeeping =
   /^(accessible book|protected daisy|in ?library|overdrive|large type books|lending library|internet archive wishlist|nyt bestseller.*|fiction in english|general|texts|downloadable books|english literature translations.*|[\d -]+)$/i;
+const byLabel = new Map(bookTaxonomy.map((entry) => [entry.label, entry]));
+// Index aliases by their first word. A record with hundreds of subjects only
+// needs one Unicode normalisation per subject, not one per taxonomy alias.
+const aliasIndex = new Map();
+for (const entry of bookTaxonomy) {
+  for (const alias of entry.aliases) {
+    const head = alias.split(" ", 1)[0];
+    if (!aliasIndex.has(head)) aliasIndex.set(head, []);
+    aliasIndex.get(head).push({ entry, alias: " " + alias + " " });
+  }
+}
 export function meaningfulTags(values = []) {
   // Keep each provider's hierarchy intact: “Fiction / Thrillers / Psychological”
   // conveys a subgenre that would be lost by splitting it into isolated words.
-  const subjects = values
-    .filter((v) => typeof v === "string")
-    .map((v) => v.replace(/^#+/, "").trim())
-    .filter((v) => v && !housekeeping.test(normalizeSubject(v)));
-  const found = bookTaxonomy.filter((t) =>
-    subjects.some((s) => {
-      const subject = normalizeSubject(s);
-      if (
-        t.label === "Science" &&
-        /science fiction|political science/.test(subject)
-      )
-        return false;
-      return t.aliases.some((alias) => ` ${subject} `.includes(` ${alias} `));
-    }),
-  );
+  const matches = new Set(),
+    other = [];
+  if (!Array.isArray(values)) return [];
+  for (const raw of values.slice(0, 500)) {
+    if (typeof raw !== "string") continue;
+    const text = raw.slice(0, 500).replace(/^#+/, "").trim();
+    const key = normalizeSubject(text);
+    if (!key || housekeeping.test(key)) continue;
+    if (key === "roman") {
+      matches.add(byLabel.get("Fiction"));
+      continue;
+    }
+    const subject = " " + key + " ";
+    let recognized = false;
+    for (const word of new Set(key.split(" "))) {
+      for (const { entry, alias } of aliasIndex.get(word) || []) {
+        if (!subject.includes(alias)) continue;
+        if (
+          entry.label === "Science" &&
+          /science fiction|political science/.test(key)
+        )
+          continue;
+        if (entry.label === "Fiction" && /non fiction/.test(key)) continue;
+        matches.add(entry);
+        recognized = true;
+      }
+    }
+    if (!recognized) other.push(text);
+  }
+  const found = bookTaxonomy.filter((entry) => matches.has(entry));
   found.sort((a, b) => Number(b.specific) - Number(a.specific));
   const tags = found.map((t) => t.label),
     seen = new Set(tags.map(normalizeSubject));
-  for (const s of subjects) {
-    if (
-      bookTaxonomy.some((t) =>
-        t.aliases.some((alias) =>
-          ` ${normalizeSubject(s)} `.includes(` ${alias} `),
-        ),
-      )
-    )
-      continue;
+  for (const s of other) {
     for (const part of s.split(/\s+\/\s+|--/)) {
       const tag = part.trim().slice(0, 32),
         key = normalizeSubject(tag);
       if (key && !housekeeping.test(key) && !seen.has(key)) {
         tags.push(tag);
         seen.add(key);
+        if (tags.length >= 12) return tags.slice(0, 12);
       }
     }
   }
   return tags.slice(0, 12);
 }
 export const hasSpecificTags = (tags) =>
-  tags.some((tag) => bookTaxonomy.some((t) => t.label === tag && t.specific));
+  tags.some((tag) => byLabel.get(tag)?.specific);
 export const genreLabel = (tag, language = "en") =>
-  bookTaxonomy.find((t) => t.label === tag)?.labels[language] || tag;
+  byLabel.get(tag)?.labels[language] || tag;
+
+// Metadata may arrive from an older endpoint or a restored backup. Keep only
+// exact public record URLs and labels supplied by that particular record.
+export function tagSourcesFor(sources, tags) {
+  if (!Array.isArray(sources) || !tags?.length) return [];
+  const records = new Map();
+  for (const row of sources.slice(0, 12)) {
+    if (typeof row?.url !== "string" || !Array.isArray(row.tags)) continue;
+    const { url } = row;
+    const name = /^https:\/\/openlibrary\.org\/works\/OL\d{1,16}W$/.test(url)
+      ? "Open Library"
+      : /^https:\/\/books\.google\.com\/books\?id=[\w-]{1,64}$/.test(url)
+        ? "Google Books"
+        : null;
+    if (!name || row.name !== name) continue;
+    const hits = new Set(row.tags.slice(0, 12));
+    const previous = records.get(url)?.tags || [];
+    const matched = tags.filter(
+      (tag) => hits.has(tag) || previous.includes(tag),
+    );
+    if (matched.length) records.set(url, { name, url, tags: matched });
+  }
+  return [...records.values()];
+}

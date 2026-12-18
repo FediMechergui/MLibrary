@@ -73,6 +73,18 @@ import { studioText } from "./lib/studio-i18n";
 import { openNativeSource, trustedSourceUrl } from "./lib/source-view";
 import { useLibrarySync } from "./lib/use-library-sync";
 import { LibraryBackup } from "./components/LibraryBackup";
+import {
+  CatalogueSearch,
+  TopicShelf,
+  ResultTools,
+  initialFilters,
+  refineBooks,
+  isFiltered,
+  catalogueText,
+} from "./components/CatalogueTools";
+import { EditionCitation } from "./components/EditionCitation";
+import { EditionTopics } from "./components/EditionTopics";
+import { displayAuthor, citationText } from "./lib/citations";
 import { DiscoveryPreview } from "./components/DiscoveryPreview";
 import {
   canSearch,
@@ -143,10 +155,13 @@ export default function App() {
   const [detail, setDetail] = useState<Book | null>(null);
   const [editingDetails, setEditingDetails] = useState<string | null>(null);
   useEffect(() => {
-    if (editingDetails && editingDetails !== detail?.id) setEditingDetails(null);
+    if (editingDetails && editingDetails !== detail?.id)
+      setEditingDetails(null);
   }, [editingDetails, detail?.id]);
   const [reading, setReading] = useState<Book | null>(null);
-  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState(initialFilters);
+  const [compactResults, setCompactResults] = useState(true);
+  const cat = catalogueText(state.language);
   const [search, setSearch] = useState("");
   const [bookLanguage, setBookLanguage] = useState("all");
   const [source, setSource] = useState("all");
@@ -191,7 +206,6 @@ export default function App() {
   const importController = useRef<AbortController | null>(null);
   const [importing, setImporting] = useState("");
   useEffect(() => () => importController.current?.abort(), []);
-  const searchRef = useRef<HTMLInputElement>(null);
   const notify = useCallback((text: string) => setToast(text), []);
   const adoptIncoming = useCallback(
     (book: Book) => {
@@ -401,6 +415,7 @@ export default function App() {
   };
   const changeFilter = (fn: () => void) => {
     fn();
+    setFilters(initialFilters);
     setSearchAttempt((attempt) => attempt + 1);
     setPage(1);
     setResult(null);
@@ -417,7 +432,6 @@ export default function App() {
     const title = book.title.trim().slice(0, 160);
     setReading(null);
     setDetail(null);
-    setQuery(title);
     changeFilter(() => {
       setSearch(title);
       setBookLanguage(
@@ -434,14 +448,23 @@ export default function App() {
     });
     goTab("discover");
   };
-  const submitSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitSearch = (term: string) => {
     changeFilter(() => {
-      setSearch(query.trim());
+      setSearch(term.trim());
       setGenre("allBooks");
     });
     goTab("discover");
   };
+  const searchTopic = (topic: string) => {
+    setDetail(null);
+    setEditingDetails(null);
+    setBookLanguage("all");
+    setSource("all");
+    submitSearch(topic);
+  };
+  useLayoutEffect(() => {
+    if (searchAttempt) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [searchAttempt]);
   const handleImport = async (file?: File, read = false) => {
     if (!file) return;
     if (importController.current) return;
@@ -501,14 +524,25 @@ export default function App() {
     setRemove(null);
     setDetail(null);
   };
-  const entries = Object.values(state.shelf).sort(
-    (a, b) =>
-      (b.progress?.updatedAt || b.addedAt) -
-      (a.progress?.updatedAt || a.addedAt),
+  const entries = useMemo(
+    () =>
+      Object.values(state.shelf).sort(
+        (a, b) =>
+          (b.progress?.updatedAt || b.addedAt) -
+          (a.progress?.updatedAt || a.addedAt),
+      ),
+    [state.shelf],
+  );
+  const suggestionBooks = useMemo(
+    () => [
+      ...entries.map((e) => e.book),
+      ...featured,
+      ...(result?.books || []).slice(0, 96),
+    ],
+    [entries, featured, result],
   );
   const todayMinutes = Math.floor((state.activity[localDay()] || 0) / 60);
-  const preferenceScore = (book: Book) => {
-    const subjects = book.subjects.join(" ").toLowerCase();
+  const recommended = useMemo(() => {
     const purposes: Record<string, string[]> = {
       escape: ["fiction", "adventure", "fantasy"],
       learn: ["science", "history", "biography"],
@@ -519,16 +553,24 @@ export default function App() {
       ...state.preferences.genres.map((v) => v.toLowerCase()),
       ...state.preferences.purposes.flatMap((p) => purposes[p] || []),
     ];
-    return (
-      interests.filter((genre) => subjects.includes(genre)).length * 3 +
-      (state.preferences.languages.includes(book.language as Language) ? 1 : 0)
-    );
-  };
-  const displayed =
-    result?.books ||
-    (isBrowse
-      ? [...featured].sort((a, b) => preferenceScore(b) - preferenceScore(a))
-      : []);
+    const score = (book: Book) => {
+      const subjects = book.subjects.join(" ").toLowerCase();
+      return (
+        interests.filter((genre) => subjects.includes(genre)).length * 3 +
+        (state.preferences.languages.includes(book.language as Language)
+          ? 1
+          : 0)
+      );
+    };
+    return featured
+      .map((book) => ({ book, score: score(book) }))
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.book);
+  }, [featured, state.preferences]);
+  const displayed = useMemo(
+    () => refineBooks(result?.books || (isBrowse ? recommended : []), filters),
+    [result, isBrowse, recommended, filters],
+  );
   const shelf = entries.filter(
     (e) =>
       (!shelfTag || e.tags?.includes(shelfTag)) &&
@@ -570,7 +612,19 @@ export default function App() {
           aria-label={book.title}
         >
           <BookCover book={book} />
-          <span className="book-language" hidden={book.language === "und"}>
+          {choices.length > 1 && (
+            <span
+              className="edition-total"
+              title={choices.length + " " + cat.count}
+            >
+              <Books size={14} />
+              {choices.length}
+            </span>
+          )}
+          <span
+            className="book-language"
+            hidden={book.language === "und" || book.source === "openlibrary"}
+          >
             {languageNames[book.language] || book.language}
           </span>
         </button>
@@ -579,9 +633,25 @@ export default function App() {
             <h3>{book.title}</h3>
           </button>
           <p dir="auto">
-            {book.authors[0]?.replace(/^([^,]+), (.+)$/, "$2 $1") ||
-              t("unknownAuthor")}
+            {displayAuthor(book.authors[0]) || t("unknownAuthor")}
           </p>
+          <div className="edition-caption">
+            {" "}
+            {[
+              isOfflineOnly(book)
+                ? r("archivedEdition")
+                : book.source === "local"
+                  ? citationText(state.language).local
+                  : sourceNames[book.source],
+              book.year &&
+                (book.source === "openlibrary"
+                  ? citationText(state.language).first + " " + book.year
+                  : book.year),
+              book.formats.join(" / "),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
           <div className="book-meta">
             <span>
               {isOfflineOnly(book) ? (
@@ -763,36 +833,13 @@ export default function App() {
               {tab === "quotes" ? r("quotes") : t(tab)}
             </span>
           </span>
-          <form className="header-search" onSubmit={submitSearch}>
-            <MagnifyingGlass size={20} />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("search")}
-              aria-label={t("searchLabel")}
-            />
-            {query && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t("close")}
-                onClick={() => {
-                  setQuery("");
-                  changeFilter(() => setSearch(""));
-                }}
-              >
-                <X size={16} />
-              </button>
-            )}
-            <button
-              className="search-submit"
-              type="submit"
-              aria-label={t("searchLabel")}
-            >
-              <ArrowRight size={17} />
-            </button>
-          </form>
+          <CatalogueSearch
+            key={searchAttempt}
+            language={state.language}
+            books={suggestionBooks}
+            submitted={search}
+            onSearch={submitSearch}
+          />
           <div className="header-actions">
             <PaletteToggle
               value={palette}
@@ -882,6 +929,13 @@ export default function App() {
               )}
               {isBrowse && (
                 <DiscoveryPreview
+                  topics={
+                    <TopicShelf
+                      language={state.language}
+                      onSearch={searchTopic}
+                    />
+                  }
+                  onSource={setSourceView}
                   language={state.language}
                   sources={state.sources}
                   renderCard={renderCard}
@@ -964,7 +1018,6 @@ export default function App() {
                         changeFilter(() => {
                           setGenre(key);
                           setSearch("");
-                          setQuery("");
                         })
                       }
                     >
@@ -975,6 +1028,16 @@ export default function App() {
                     {displayed.length} {t("shown")}
                   </span>
                 </div>
+                {!isBrowse && result && result.books.length > 0 && (
+                  <ResultTools
+                    books={result.books}
+                    language={state.language}
+                    filters={filters}
+                    onChange={setFilters}
+                    list={compactResults}
+                    onList={setCompactResults}
+                  />
+                )}
                 {result?.errors.length ? (
                   <div className="notice" role="status">
                     {t("partial")}{" "}
@@ -1024,7 +1087,19 @@ export default function App() {
                     ))}
                   </div>
                 ) : displayed.length ? (
-                  <div className="book-grid">{displayed.map(renderCard)}</div>
+                  <div
+                    className={
+                      !isBrowse && compactResults
+                        ? "book-grid result-list"
+                        : "book-grid"
+                    }
+                  >
+                    {displayed.map(renderCard)}
+                  </div>
+                ) : isFiltered(filters) && result?.books.length ? (
+                  <p className="filtered-empty" role="status">
+                    {cat.none}
+                  </p>
                 ) : (
                   !error && (
                     <Empty
@@ -1300,7 +1375,6 @@ export default function App() {
                     setSource(selectedSource);
                     setBookLanguage(language);
                     setSearch("");
-                    setQuery("");
                     setGenre("allBooks");
                   });
                   goTab("discover");
@@ -1358,18 +1432,37 @@ export default function App() {
           <div className="book-detail">
             <div className="detail-cover">
               <BookCover book={detail} large />
-              <span className="detail-source">
-                {isOfflineOnly(detail)
-                  ? r("archivedEdition")
-                  : sourceNames[detail.source]}
-              </span>
             </div>
             <div className="detail-body">
-              <span className="eyebrow">{t("about")}</span>
-              <h2 dir="auto">{detail.title}</h2>
-              <p className="detail-author" dir="auto">
-                {detail.authors.join(" · ") || t("unknownAuthor")}
-              </p>
+              <div className="detail-heading">
+                <span className="detail-source">
+                  {isOfflineOnly(detail)
+                    ? r("archivedEdition")
+                    : detail.source === "local"
+                      ? citationText(state.language).local
+                      : sourceNames[detail.source]}
+                </span>
+                <h2 dir="auto">{detail.title}</h2>
+                <p className="detail-author" dir="auto">
+                  {detail.authors.map(displayAuthor).join(" · ") ||
+                    t("unknownAuthor")}
+                </p>
+                {(detail.year || detail.publisher) && (
+                  <small>
+                    {[
+                      detail.publisher,
+                      detail.year &&
+                        (detail.source === "openlibrary"
+                          ? citationText(state.language).first +
+                            " " +
+                            detail.year
+                          : detail.year),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                )}
+              </div>
               {editions.length > 1 &&
                 editions.some((edition) => edition.id === detail.id) &&
                 !editingDetails && (
@@ -1410,70 +1503,17 @@ export default function App() {
                   </label>
                 )}
               <div className="detail-tags">
-                <span>{languageNames[detail.language] || detail.language}</span>
+                {(detail.source === "openlibrary" && detail.languages?.length
+                  ? detail.languages
+                  : [detail.language]
+                ).map((lang) => (
+                  <span key={lang}>{languageNames[lang] || lang}</span>
+                ))}
                 {detail.formats.map((f) => (
                   <span key={f}>{f}</span>
                 ))}
               </div>
-              <div
-                key={`details-editor-${detail.id}-${editingDetails === detail.id}`}
-              >
-                {editingDetails === detail.id ? (
-                  <BookDetailsEditor
-                    key={detail.id}
-                    book={detail}
-                    language={state.language}
-                    tags={state.shelf[detail.id]?.tags}
-                    onCancel={() => setEditingDetails(null)}
-                    onSave={(book, tags) => {
-                      update((s) =>
-                        updateBookDetails(
-                          {
-                            ...s,
-                            shelf: {
-                              ...s.shelf,
-                              [book.id]: s.shelf[book.id] || newEntry(book),
-                            },
-                          },
-                          book,
-                          tags,
-                        ),
-                      );
-                      setDetail(book);
-                      setEditingDetails(null);
-                      notify(studioText(state.language)("saved"));
-                    }}
-                  />
-                ) : (
-                  <button
-                    className="button secondary"
-                    onClick={() => setEditingDetails(detail.id)}
-                  >
-                    {studioText(state.language)("editDetails")}
-                  </button>
-                )}
-              </div>
-              <p className="detail-description" dir="auto">
-                {detail.description || t("noDescription")}
-              </p>
               <div className="detail-buttons">
-                {editingDetails !== detail.id && (
-                  <button
-                    className="button secondary"
-                    onClick={() => {
-                      setEditingDetails(detail.id);
-                      requestAnimationFrame(() =>
-                        requestAnimationFrame(() =>
-                          document
-                            .querySelector(".book-detail .cover-picker")
-                            ?.scrollIntoView({ block: "center" }),
-                        ),
-                      );
-                    }}
-                  >
-                    {readingViewsText(state.language).covers}
-                  </button>
-                )}
                 <button
                   className="button primary"
                   onClick={() => openBook(detail)}
@@ -1500,44 +1540,144 @@ export default function App() {
                   {t(state.shelf[detail.id] ? "saved" : "save")}
                 </button>
               </div>
-              <form
-                className="book-tag-editor"
-                key={detail.id}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const tags = normalizeTags(
-                    String(new FormData(e.currentTarget).get("tags") || ""),
-                  );
-                  update((s) => ({
-                    ...s,
-                    shelf: {
-                      ...s.shelf,
-                      [detail.id]: {
-                        ...(s.shelf[detail.id] || newEntry(detail)),
-                        tags,
-                        tagsMode: "custom",
-                      },
-                    },
-                  }));
-                  notify(r("tagSaved"));
-                }}
-              >
-                <label htmlFor="book-tags">{r("tagLibrary")}</label>
-                <div>
-                  <input
-                    id="book-tags"
-                    name="tags"
-                    maxLength={400}
-                    defaultValue={
-                      state.shelf[detail.id]?.tags?.join(", ") || ""
-                    }
-                    placeholder={r("tagPlaceholder")}
-                  />
-                  <button className="button secondary" type="submit">
-                    {r("done")}
+              {!editingDetails && detail.source === "openlibrary" && (
+                <div className="work-access">
+                  <small>
+                    {citationText(state.language).work}
+                    {detail.editionCount && detail.editionCount > 1
+                      ? " · " +
+                        detail.editionCount.toLocaleString(state.language) +
+                        " " +
+                        cat.count
+                      : ""}
+                  </small>
+                  <button
+                    className="text-button"
+                    onClick={() => findEdition(detail)}
+                  >
+                    <MagnifyingGlass size={16} />
+                    {r("findEdition")}
                   </button>
                 </div>
-              </form>
+              )}
+              {!editingDetails && (
+                <>
+                  <EditionTopics
+                    key={detail.id}
+                    book={detail}
+                    entry={state.shelf[detail.id]}
+                    language={state.language}
+                    onSearch={searchTopic}
+                  />
+                  <EditionCitation
+                    key={"cite" + detail.id}
+                    book={detail}
+                    language={state.language}
+                  />{" "}
+                  <p className="detail-description" dir="auto">
+                    {detail.description || t("noDescription")}
+                  </p>
+                </>
+              )}
+              <div className="edition-edit">
+                {" "}
+                <div
+                  key={`details-editor-${detail.id}-${editingDetails === detail.id}`}
+                >
+                  {editingDetails === detail.id ? (
+                    <BookDetailsEditor
+                      key={detail.id}
+                      book={detail}
+                      language={state.language}
+                      tags={state.shelf[detail.id]?.tags}
+                      onCancel={() => setEditingDetails(null)}
+                      onSave={(book, tags) => {
+                        update((s) =>
+                          updateBookDetails(
+                            {
+                              ...s,
+                              shelf: {
+                                ...s.shelf,
+                                [book.id]: s.shelf[book.id] || newEntry(book),
+                              },
+                            },
+                            book,
+                            tags,
+                          ),
+                        );
+                        setDetail(book);
+                        setEditingDetails(null);
+                        notify(studioText(state.language)("saved"));
+                      }}
+                    />
+                  ) : (
+                    <button
+                      className="button secondary"
+                      onClick={() => setEditingDetails(detail.id)}
+                    >
+                      {studioText(state.language)("editDetails")}
+                    </button>
+                  )}
+                </div>
+                {editingDetails !== detail.id && (
+                  <button
+                    className="button secondary"
+                    onClick={() => {
+                      setEditingDetails(detail.id);
+                      requestAnimationFrame(() =>
+                        requestAnimationFrame(() =>
+                          document
+                            .querySelector(".book-detail .cover-picker")
+                            ?.scrollIntoView({ block: "center" }),
+                        ),
+                      );
+                    }}
+                  >
+                    {readingViewsText(state.language).covers}
+                  </button>
+                )}
+              </div>
+              {!editingDetails && (
+                <form
+                  className="book-tag-editor"
+                  key={detail.id}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const tags = normalizeTags(
+                      String(new FormData(e.currentTarget).get("tags") || ""),
+                    );
+                    update((s) => ({
+                      ...s,
+                      shelf: {
+                        ...s.shelf,
+                        [detail.id]: {
+                          ...(s.shelf[detail.id] || newEntry(detail)),
+                          tags,
+                          tagsMode: "custom",
+                          tagSources: undefined,
+                        },
+                      },
+                    }));
+                    notify(r("tagSaved"));
+                  }}
+                >
+                  <label htmlFor="book-tags">{r("tagLibrary")}</label>
+                  <div>
+                    <input
+                      id="book-tags"
+                      name="tags"
+                      maxLength={400}
+                      defaultValue={
+                        state.shelf[detail.id]?.tags?.join(", ") || ""
+                      }
+                      placeholder={r("tagPlaceholder")}
+                    />
+                    <button className="button secondary" type="submit">
+                      {r("done")}
+                    </button>
+                  </div>
+                </form>
+              )}
               <div className="rights-note">
                 <strong>{t("rights")}</strong>
                 {isOfflineOnly(detail) ? (
@@ -1552,7 +1692,12 @@ export default function App() {
                     </button>
                   </>
                 ) : (
-                  <p>{detail.rights}</p>
+                  <p>
+                    {detail.source === "openlibrary" &&
+                    detail.rights === "Availability depends on the edition"
+                      ? cat.availability
+                      : detail.rights}
+                  </p>
                 )}
                 {!isOfflineOnly(detail) &&
                   trustedSourceUrl(detail.sourceUrl) && (

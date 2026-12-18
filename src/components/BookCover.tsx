@@ -1,6 +1,7 @@
+import { displayAuthor } from "../lib/citations";
 import type { Book } from "../types";
 import { visibleCover } from "../lib/catalogue-sources";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 export function BookCover({
   book,
   large = false,
@@ -8,26 +9,32 @@ export function BookCover({
   book: Book;
   large?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [book.cover]);
+  const [loaded, setLoaded] = useState<string>();
+  const [failed, setFailed] = useState<string>();
   const hash = [...book.id].reduce((a, c) => a + c.charCodeAt(0), 0);
-  const image = !failed && visibleCover(book, book.cover);
+  const image = visibleCover(book, book.cover);
   return (
     <div
       className={`book-cover palette-${hash % 7} ${large ? "large" : ""}`}
       dir={book.language === "ar" ? "rtl" : "ltr"}
     >
-      {image ? (
+      {image && failed !== image && (
         <img
+          key={image}
           src={image}
+          className={loaded === image ? "cover-loaded" : "cover-loading"}
+          referrerPolicy="no-referrer"
+          onLoad={() => setLoaded(image)}
           alt={book.title}
-          loading="lazy"
-          onError={() => setFailed(true)}
+          loading={large ? "eager" : "lazy"}
+          decoding="async"
+          onError={() => setFailed(image)}
         />
-      ) : (
+      )}
+      {(!image || loaded !== image || failed === image) && (
         <>
           <span className="cover-author">
-            {book.authors[0]?.replace(/^([^,]+), (.+)$/, "$2 $1") || "MLibrary"}
+            {displayAuthor(book.authors[0]) || "MLibrary"}
           </span>
           <strong>{book.title}</strong>
           <div className={`cover-art art-${hash % 4}`} aria-hidden="true">

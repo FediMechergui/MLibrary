@@ -110,7 +110,7 @@ test("mobile Arabic layout, imported text, scroll mode, and reading milestones",
   await page.getByLabel("Language", { exact: true }).selectOption("ar");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(
-    page.getByRole("heading", { name: "قليل من الوقت. عالم جديد بالكامل." }),
+    page.getByRole("heading", { name: "استكشف حسب الموضوع" }),
   ).toBeVisible();
   expect(
     await page.evaluate(

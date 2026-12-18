@@ -62,6 +62,7 @@ export function BookDetailsEditor({
             language: lang,
             languages: [lang],
             description: String(data.get("description") || "").trim(),
+            publisher: String(data.get("publisher") || "").trim() || undefined,
             year: year > 0 && year < 3000 ? year : undefined,
           },
           tagsEdited ? normalizeTags(tagValue) : undefined,
@@ -114,6 +115,15 @@ export function BookDetailsEditor({
           />
         </label>
       </div>
+      <label>
+        {{ en: "Publisher", fr: "Maison d’édition", ar: "دار النشر" }[language]}
+        <input
+          name="publisher"
+          dir="auto"
+          defaultValue={book.publisher || ""}
+          maxLength={240}
+        />
+      </label>
       <label>
         {t("description")}
         <textarea

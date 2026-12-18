@@ -6,11 +6,13 @@ import {
   bookTaxonomy,
   genreLabel,
   normalizeSubject,
+  type TagSource,
 } from "../../shared/book-taxonomy.mjs";
+import { TopicSources } from "./TopicSources";
 const labels = {
   en: {
     title: "Tags & genres",
-    hint: "Separate your tags with commas. Suggestions come from book metadata; you can change or remove any tag.",
+    hint: "Separate tags with commas. Add or remove any suggestion.",
     find: "Find tags & genres",
     loading: "Finding tags…",
     empty: "No matching tags found. Add your own.",
@@ -45,8 +47,8 @@ export function TagPicker({
   onChange: (value: string) => void;
 }) {
   const t = labels[language],
-    [suggestions, setSuggestions] = useState(sourceTags(book)),
-    [sources, setSources] = useState<{ name: string; url: string }[]>([]),
+    [suggestions, setSuggestions] = useState(() => sourceTags(book)),
+    [sources, setSources] = useState<TagSource[]>([]),
     [status, setStatus] = useState("idle");
   const request = useRef<AbortController | null>(null);
   const [browse, setBrowse] = useState(false),
@@ -77,6 +79,7 @@ export function TagPicker({
     );
   useEffect(() => () => request.current?.abort(), []);
   const selected = normalizeTags(value);
+  const searchTerm = normalizeSubject(query);
   return (
     <fieldset className="tag-picker">
       <legend>{t.title}</legend>
@@ -96,14 +99,7 @@ export function TagPicker({
             className="chip"
             key={tag}
             aria-pressed={selected.includes(tag)}
-            onClick={() =>
-              onChange(
-                (selected.includes(tag)
-                  ? selected.filter((s) => s !== tag)
-                  : normalizeTags([...selected, tag].join(", "))
-                ).join(", "),
-              )
-            }
+            onClick={() => toggle(tag)}
           >
             {genreLabel(tag, language)}
           </button>
@@ -130,8 +126,7 @@ export function TagPicker({
             {bookTaxonomy
               .filter(
                 (g) =>
-                  !query.trim() ||
-                  g.aliases.some((a) => a.includes(normalizeSubject(query))),
+                  !searchTerm || g.aliases.some((a) => a.includes(searchTerm)),
               )
               .map((g) => (
                 <button
@@ -155,13 +150,19 @@ export function TagPicker({
           const data = e.currentTarget.form
             ? new FormData(e.currentTarget.form)
             : null;
-          const title = String(data?.get("title") || book.title),
-            authors = String(data?.get("author") || book.authors.join("; "))
+          const title = String(data?.get("title") ?? book.title).trim(),
+            authors = String(data?.get("author") ?? book.authors.join("; "))
               .split(/[;؛]/)
-              .map((s) => s.trim());
+              .map((s) => s.trim())
+              .filter(Boolean);
+          const identityChanged =
+            title !== book.title ||
+            authors.join(";") !== book.authors.join(";");
           request.current?.abort();
           const controller = new AbortController();
           request.current = controller;
+          setSources([]);
+          setSuggestions(sourceTags(book));
           setStatus("loading");
           try {
             const result = await lookupTags(
@@ -169,7 +170,8 @@ export function TagPicker({
                 ...book,
                 title,
                 authors,
-                ...(title !== book.title ? { source: "local", isbn: [] } : {}),
+                language: String(data?.get("language") || book.language),
+                ...(identityChanged ? { source: "local", isbn: [] } : {}),
               },
               controller.signal,
             );
@@ -186,11 +188,9 @@ export function TagPicker({
       </button>
       {status === "error" && <p role="alert">{t.error}</p>}
       {status === "empty" && <p role="status">{t.empty}</p>}
-      {sources.map((s) => (
-        <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
-          {s.name}
-        </a>
-      ))}
+      {sources.length > 0 && (
+        <TopicSources language={language} sources={sources} />
+      )}
     </fieldset>
   );
 }

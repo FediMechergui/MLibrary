@@ -6,6 +6,7 @@ import {
   GlobeHemisphereWest,
 } from "@phosphor-icons/react";
 import type { Book, Language, ShelfEntry, SourcePreference } from "../types";
+import { displayAuthor } from "../lib/citations";
 import { BookCover } from "./BookCover";
 import { experienceText } from "../lib/experience-i18n";
 import { readerText } from "../lib/reader-i18n";
@@ -90,9 +91,7 @@ export function ReadingDesk({
           <div className="desk-book-copy">
             <span className="desk-label">{recent ? t.continue : t.browse}</span>
             <h2 dir="auto">{display.title}</h2>
-            <p dir="auto">
-              {display.authors[0]?.replace(/^([^,]+), (.+)$/, "$2 $1")}
-            </p>
+            <p dir="auto">{displayAuthor(display.authors[0])}</p>
             {recent?.progress && (
               <>
                 <div className="desk-progress">

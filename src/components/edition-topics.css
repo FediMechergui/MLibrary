@@ -1,0 +1,99 @@
+.edition-topics {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-block: 0.85rem;
+  font-size: 0.88rem;
+  color: var(--ink);
+  min-inline-size: 0;
+}
+.edition-topics h3 {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  margin: 0 0 0.22rem;
+}
+.edition-topic-options {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+.edition-topic-options button {
+  max-inline-size: 100%;
+  min-block-size: 2.4rem;
+  overflow-wrap: anywhere;
+  padding: 0.35rem 0.72rem;
+  border-radius: 0.6rem;
+  background: var(--desk-surface);
+  color: var(--accent-hover);
+  transition: background 130ms;
+}
+.edition-topic-options .topic-toggle {
+  background: transparent;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.edition-topic-options button:is(:focus-visible, :hover) {
+  background: var(--nav-active);
+}
+.topic-sources {
+  flex-basis: 100%;
+  min-inline-size: 0;
+  font-size: 0.82rem;
+}
+.topic-sources summary,
+.edition-topics .find-topics,
+.topic-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  color: var(--accent);
+  cursor: pointer;
+  min-block-size: 2.25rem;
+  font-weight: 500;
+  padding: 0;
+}
+.topic-sources summary::-webkit-details-marker {
+  display: none;
+}
+.topic-sources summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.topic-sources[open] summary svg {
+  transform: rotate(180deg);
+}
+.topic-sources ul {
+  display: grid;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--track);
+}
+.topic-sources li {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.topic-sources a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.topic-sources strong {
+  font-weight: 600;
+}
+.edition-topics > [role="status"] {
+  align-self: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .edition-topic-options button {
+    transition: none;
+  }
+}

@@ -151,6 +151,21 @@ export const getDiscoveryPreview = <T>(
     signal,
     300000,
   );
+export type TrendingFeed = {
+  books: Book[];
+  updatedAt: string | null;
+  sourceUrl: string;
+  stale?: boolean;
+};
+export function getTrending(language: Language | "all", signal: AbortSignal) {
+  const url = "/trending?language=" + language;
+  return cachedRequest(
+    url,
+    (shared) => request<TrendingFeed>(url, shared),
+    signal,
+    300000,
+  );
+}
 export const importStandardBook = (url: string, signal?: AbortSignal) =>
   request<{ book: Book }>(
     `/import-standard?${new URLSearchParams({ url })}`,

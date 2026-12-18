@@ -299,7 +299,96 @@ async function wikiOne({ q, page }, language) {
     })),
   };
 }
-async function openlibrary({ q, language, page }) {
+const workFields =
+  "key,title,author_name,cover_i,language,first_publish_year,ebook_access,subject,edition_count";
+// A popular work can have thousands of ISBNs and publishers. Only request
+// those fields for the single edition included in the search response.
+export const openLibraryEditionFields =
+  workFields +
+  ",editions,editions.key,editions.language,editions.isbn,editions.publisher";
+
+function labels(values, limit) {
+  if (!Array.isArray(values)) return [];
+  const unique = new Map();
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const label = value.trim().slice(0, 160);
+    const key = label.normalize("NFC").toLowerCase();
+    if (key && !unique.has(key)) unique.set(key, label);
+    if (unique.size === limit) break;
+  }
+  return [...unique.values()];
+}
+
+function availableLanguages(record) {
+  return LANGUAGES.filter(
+    (l) =>
+      Array.isArray(record.language) &&
+      (record.language.includes(codes[l]) ||
+        (l === "fr" && record.language.includes("fra"))),
+  );
+}
+
+export function openLibraryWork(work, language = "all") {
+  const id =
+    typeof work?.key === "string" &&
+    /^\/works\/(OL[1-9]\d{0,12}W)$/.exec(work.key)?.[1];
+  if (!id || typeof work.title !== "string" || !work.title.trim()) return null;
+  const languages = availableLanguages(work);
+  if (
+    !languages.length ||
+    (language !== "all" && !languages.includes(language))
+  )
+    return null;
+
+  // The work's first year isn't the date of a particular edition. Never
+  // merge records using an arbitrary ISBN belonging to another translation.
+  const editionCount = work.edition_count;
+  const edition = work.editions?.docs?.[0];
+  const editionLanguages = edition?.language && availableLanguages(edition);
+  const publication = {};
+  if (Number.isSafeInteger(editionCount) && editionCount > 0)
+    publication.editionCount = editionCount;
+  if (
+    editionCount === 1 &&
+    (work.editions?.numFound ?? 1) === 1 &&
+    work.editions?.docs?.length === 1 &&
+    typeof edition?.key === "string" &&
+    /^\/books\/OL[1-9]\d{0,12}M$/.test(edition?.key) &&
+    (!editionLanguages || languages.every((l) => editionLanguages.includes(l)))
+  ) {
+    const isbn = [
+      ...new Set(labels(edition.isbn, 8).map(normalizeIsbn).filter(Boolean)),
+    ];
+    const publishers = labels(edition.publisher, 2);
+    if (isbn.length === 1) publication.isbn = isbn;
+    if (publishers.length === 1) publication.publisher = publishers[0];
+  }
+  const year = work.first_publish_year;
+  if (Number.isInteger(year) && year > 0 && year <= 9999)
+    publication.year = year;
+  const subjects = labels(work.subject, 16);
+  return {
+    id: `openlibrary:${id}`,
+    title: work.title.trim().slice(0, 500),
+    authors: labels(work.author_name, 20),
+    language: language === "all" ? languages[0] : language,
+    languages,
+    source: "openlibrary",
+    sourceUrl: `https://openlibrary.org/works/${id}`,
+    cover:
+      Number.isSafeInteger(work.cover_i) && work.cover_i > 0
+        ? `https://covers.openlibrary.org/b/id/${work.cover_i}-M.jpg`
+        : null,
+    subjects,
+    description: subjects.slice(0, 6).join(" · "),
+    access: work.ebook_access === "borrowable" ? "borrow" : "source",
+    rights: "Availability depends on the edition",
+    formats: [],
+    ...publication,
+  };
+}
+async function openlibrary({ q, language, page, source }) {
   const u = new URL("https://openlibrary.org/search.json");
   u.search = new URLSearchParams({
     q: q || "subject:fiction",
@@ -310,35 +399,16 @@ async function openlibrary({ q, language, page }) {
         }),
     page: String(page),
     limit: "24",
-    fields:
-      "key,title,author_name,cover_i,language,first_publish_year,ebook_access,subject",
+    // Expanding editions multiplies latency on common works. Keep the
+    // federated lane lean, and enrich explicit Open Library searches.
+    fields: source === "openlibrary" ? openLibraryEditionFields : workFields,
   }).toString();
   const data = await json(u);
   return {
     source: "openlibrary",
     count: data.numFound,
     hasMore: page * 24 < data.numFound,
-    books: data.docs.map((b) => ({
-      id: `openlibrary:${b.key.split("/").pop()}`,
-      title: b.title,
-      authors: b.author_name || [],
-      language:
-        language === "all"
-          ? LANGUAGES.find((l) => b.language?.includes(codes[l])) || "en"
-          : language,
-      languages: LANGUAGES.filter((l) => b.language?.includes(codes[l])),
-      source: "openlibrary",
-      sourceUrl: `https://openlibrary.org${b.key}`,
-      cover: b.cover_i
-        ? `https://covers.openlibrary.org/b/id/${b.cover_i}-M.jpg`
-        : null,
-      subjects: (b.subject || []).slice(0, 8),
-      description: (b.subject || []).slice(0, 6).join(" · "),
-      access: b.ebook_access === "borrowable" ? "borrow" : "source",
-      rights: "Availability depends on the edition",
-      formats: [],
-      year: b.first_publish_year,
-    })),
+    books: data.docs.map((b) => openLibraryWork(b, language)).filter(Boolean),
   };
 }
 export function archiveQuery(q, language) {
