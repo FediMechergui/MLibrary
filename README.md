@@ -1,10 +1,12 @@
 # MLibrary
 
-**[MLibrary 1.12.0 for Android](https://github.com/FediMechergui/MLibrary/releases/tag/v1.12.0)** · [Release notes](docs/RELEASE-1.12.0.md) · [Catalogue coverage](docs/PLAY-CATALOG.md) · [Store preparation](docs/STORE-READINESS.md)
+**[MLibrary 1.13.0 for Android](https://github.com/FediMechergui/MLibrary/releases/tag/v1.13.0)** · [Release notes](docs/RELEASE-1.13.0.md) · [Catalogue coverage](docs/PLAY-CATALOG.md) · [Store preparation](docs/STORE-READINESS.md)
 
-Search includes the Standard Ebooks publisher index and refreshed DOAB/OAPEN records. Matching results share one card with separate edition choices. Old archive references can resolve to titles, and previously saved files remain on the device.
+Explore [82 topics, daily charts and edition filters](docs/DISCOVERY-1.13.md). MLibrary checks Wikisource scans and matching artwork for missing covers. Every book has a local cover design that works offline. Book details show topic sources and support plain-text, BibTeX and RIS citations.
 
 ## Earlier releases
+
+[Version 1.12.0](docs/RELEASE-1.12.0.md) grouped results by work and added Standard Ebooks and refreshed DOAB/OAPEN records.
 
 **Version 1.11.0:** [Understand your reading](https://github.com/FediMechergui/MLibrary/releases/tag/v1.11.0). Patient highlighting, passage translation and explanation in English, French and Arabic, and meaningful editable genres and themes. [Release details](docs/RELEASE-1.11.0.md).
 
