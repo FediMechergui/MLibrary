@@ -1,10 +1,16 @@
 import type { AppState, Book } from "../types";
+import { meaningfulTags } from "../../shared/book-taxonomy.mjs";
 export function updateBookDetails(
   state: AppState,
   book: Book,
   tags?: string[],
 ): AppState {
   const entry = state.shelf[book.id];
+  const metadataChanged =
+    entry?.tagsMode === "auto" &&
+    (entry.book.title !== book.title ||
+      entry.book.language !== book.language ||
+      entry.book.authors.join(";") !== book.authors.join(";"));
   return {
     ...state,
     shelf: entry
@@ -13,7 +19,16 @@ export function updateBookDetails(
           [book.id]: {
             ...entry,
             book,
-            ...(tags ? { tags, tagsMode: "custom" as const } : {}),
+            ...(tags
+              ? { tags, tagsMode: "custom" as const, tagSources: undefined }
+              : metadataChanged
+                ? {
+                    tags: meaningfulTags(book.subjects),
+                    tagSources: undefined,
+                    tagsVersion: undefined,
+                    tagsCheckedAt: undefined,
+                  }
+                : {}),
           },
         }
       : state.shelf,

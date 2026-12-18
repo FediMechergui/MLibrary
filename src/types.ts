@@ -15,6 +15,8 @@ export type Book = {
   rights: string;
   formats: string[];
   year?: number;
+  publisher?: string;
+  editionCount?: number;
   downloads?: number;
   isbn?: string[];
   editionKey?: string;
@@ -146,6 +148,7 @@ export type ShelfEntry = {
   offline: boolean;
   tags?: string[];
   tagsMode?: "auto" | "custom";
+  tagSources?: import("../shared/book-taxonomy.mjs").TagSource[];
   tagsCheckedAt?: number;
   tagsVersion?: number;
   coverLookup?: { identity: string; checkedAt: number };

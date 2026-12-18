@@ -1,6 +1,6 @@
-# MLibrary 1.12.0 · Catalogue and editions
+# MLibrary 1.13.0 · Catalogue and editions
 
-The [web app](https://mlibrary-fedimechergui.netlify.app) and [GitHub Android release](RELEASE-1.12.0.md) use the production catalogue. Install the GitHub release to switch from the Android preview to production.
+The [web app](https://mlibrary-fedimechergui.netlify.app) and [GitHub Android release](RELEASE-1.13.0.md) use the production catalogue. Install the GitHub release to switch from the Android preview to production.
 
 ## Finding a book
 

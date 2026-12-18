@@ -112,6 +112,18 @@ export function SourceSettings({
               </span>
               <h3>{source.name}</h3>
               <p>{source.description}</p>
+              {connected && (
+                <label className="source-toggle">
+                  <input
+                    type="checkbox"
+                    checked={config.enabled !== false}
+                    onChange={(e) =>
+                      patch(source.id, { enabled: e.target.checked })
+                    }
+                  />
+                  {t("enabled")}
+                </label>
+              )}
               {source.id === "qdl" && <QdlImport language={state.language} />}
               <details className="source-settings">
                 <summary>{t("settings")}</summary>
@@ -147,18 +159,6 @@ export function SourceSettings({
                     <h4>{t("solution")}</h4>
                     <p>{source.audit.solution}</p>
                   </div>
-                )}
-                {connected && (
-                  <label className="source-toggle">
-                    <input
-                      type="checkbox"
-                      checked={config.enabled !== false}
-                      onChange={(e) =>
-                        patch(source.id, { enabled: e.target.checked })
-                      }
-                    />
-                    {t("enabled")}
-                  </label>
                 )}
                 <div className="source-controls">
                   {["archive", "openlibrary", "oapen", "doab"].includes(

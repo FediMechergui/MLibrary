@@ -27,7 +27,7 @@ export function cacheKey(options) {
   return createHash("sha256")
     .update(
       JSON.stringify({
-        revision: 10,
+        revision: 12,
         ...options,
         q: options.q?.normalize("NFKC").trim().replace(/\s+/g, " "),
         excluded: options.excluded?.slice().sort(),

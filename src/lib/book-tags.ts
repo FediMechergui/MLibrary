@@ -1,29 +1,48 @@
 import type { Book } from "../types";
 import { API } from "./api";
-import { normalizeTags } from "./annotations";
-import { meaningfulTags } from "../../shared/book-taxonomy.mjs";
+import {
+  meaningfulTags,
+  tagSourcesFor,
+  type TagSource,
+} from "../../shared/book-taxonomy.mjs";
+import { normalizeIsbn } from "../../shared/catalog-books.mjs";
+import { cachedRequest } from "./request-cache";
 export const sourceTags = (book: Book) => meaningfulTags(book.subjects);
 export const tagIdentity = (book: Book) =>
-  JSON.stringify([book.id, book.title, book.authors, book.isbn]);
+  JSON.stringify([book.id, book.title, book.authors, book.isbn, book.language]);
 export async function lookupTags(
   book: Book,
   signal?: AbortSignal,
 ): Promise<{
   tags: string[];
-  sources: { name: string; url: string }[];
+  sources: TagSource[];
   partial: boolean;
 }> {
   const work =
     book.source === "openlibrary" ? book.id.split(":").pop() || "" : "";
-  const isbn =
-    book.isbn
-      ?.find((id) => /^(?:\d{9}[\dXx]|\d{13})$/.test(id.replace(/[-\s]/g, "")))
-      ?.replace(/[-\s]/g, "") || "";
-  const response = await fetch(
-    `${API}/api/book-tags?${new URLSearchParams({ title: book.title.slice(0, 500), author: book.authors[0]?.slice(0, 500) || "", language: book.language, ...(/^OL\d+W$/.test(work) ? { work } : {}), ...(isbn ? { isbn } : {}) })}`,
-    { signal },
+  const isbn = book.isbn?.map(normalizeIsbn).find(Boolean);
+  const query = new URLSearchParams({
+    title: book.title.trim().slice(0, 500),
+    author: book.authors[0]?.trim().slice(0, 500) || "",
+    language: book.language,
+    ...(/^OL\d{1,16}W$/.test(work) ? { work } : {}),
+    ...(isbn ? { isbn } : {}),
+  });
+  const url = API + "/api/book-tags?" + query;
+  return cachedRequest(
+    url,
+    async (shared) => {
+      const response = await fetch(url, { signal: shared });
+      if (!response.ok) throw new Error("Tag lookup failed");
+      const result = await response.json();
+      const tags = meaningfulTags(result.tags);
+      return {
+        tags,
+        sources: tagSourcesFor(result.sources, tags),
+        partial: !!result.partial,
+      };
+    },
+    signal,
+    300000,
   );
-  if (!response.ok) throw new Error("Tag lookup failed");
-  const result = await response.json();
-  return { ...result, tags: normalizeTags((result.tags || []).join(", ")) };
 }

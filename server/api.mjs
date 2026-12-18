@@ -9,8 +9,10 @@ import {
   sourceDirectory,
   searchCatalog,
   validateSearch,
+  LANGUAGES,
   SOURCES,
 } from "./catalog.mjs";
+import { trending } from "./trending.mjs";
 import { ocrRequest } from "./ocr.mjs";
 import { vaultRequest } from "./vault.mjs";
 import {
@@ -89,6 +91,27 @@ export default async function handler(request) {
           headers: { ...headers, "Cache-Control": "public, max-age=900" },
         },
       );
+    if (path === "/trending") {
+      const language = url.searchParams.get("language") ?? "all";
+      if (![...LANGUAGES, "all"].includes(language))
+        return Response.json(
+          { error: "Invalid trending language" },
+          { status: 400, headers },
+        );
+      const data = await trending(language);
+      return Response.json(data, {
+        headers: {
+          ...headers,
+          "Netlify-Vary": "query=language",
+          "Cache-Control": data.stale
+            ? "public, max-age=60"
+            : "public, max-age=900",
+          "Netlify-CDN-Cache-Control": data.stale
+            ? "public, s-maxage=60"
+            : "public, s-maxage=3600, stale-while-revalidate=1800",
+        },
+      });
+    }
     if (path === "/covers") {
       const data = await coverOptions(coverOptionsInput(url.searchParams));
       return Response.json(data, {
@@ -105,7 +128,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.12.0", time: new Date().toISOString() },
+        { status: "ok", version: "1.13.0", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")

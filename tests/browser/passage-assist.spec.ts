@@ -355,9 +355,14 @@ test("genre browser supports searchable personal choices on a narrow phone", asy
     });
   await page.getByRole("button", { name: /Browse genres & themes/ }).click();
   await page.getByLabel("Search genres, themes or tropes").fill("dark");
-  await page.getByRole("button", { name: "Dark romance", exact: true }).click();
+  const genrePicker = page.getByRole("dialog").locator(".tag-picker");
+  await genrePicker
+    .getByRole("button", { name: "Dark romance", exact: true })
+    .click();
   await page.getByLabel("Search genres, themes or tropes").fill("revolution");
-  await page.getByRole("button", { name: "Revolution", exact: true }).click();
+  await genrePicker
+    .getByRole("button", { name: "Revolution", exact: true })
+    .click();
   await expect(
     page.getByRole("textbox", { name: "Tags & genres", exact: true }),
   ).toHaveValue("Dark romance, Revolution");

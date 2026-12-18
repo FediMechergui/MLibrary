@@ -1,3 +1,4 @@
+import { quoteCitation } from "../lib/citations";
 import { useEffect, useRef, useState } from "react";
 import {
   Quotes,
@@ -298,9 +299,7 @@ export function MyQuotes({
     }));
   const copy = async (mark: ReadingMark) => {
     try {
-      await navigator.clipboard.writeText(
-        `“${mark.text}”\n— ${mark.book.authors.join(", ")}, ${mark.book.title}`,
-      );
+      await navigator.clipboard.writeText(quoteCitation(mark, state.language));
       notify(r("copied"));
     } catch {
       notify(r("exportError"));
