@@ -32,7 +32,7 @@ const text = {
     remaining: "min to your daily goal",
     covers: "Fill missing covers",
     coverHint:
-      "Open Library matches titles and authors. Existing and custom covers stay as you chose them.",
+      "Match missing artwork on visible catalogue books and your shelf using Open Library and Wikisource. Your cover choices are preserved.",
     coverOn: "Automatic covers are on",
     coverOff: "Automatic covers are paused",
   },
@@ -69,7 +69,7 @@ const text = {
     remaining: "min avant votre objectif",
     covers: "Compléter les couvertures",
     coverHint:
-      "Open Library utilise les titres et auteurs. Vos couvertures existantes et personnalisées sont conservées.",
+      "Open Library et Wikisource complètent les couvertures manquantes du catalogue visible et de votre bibliothèque. Vos choix sont conservés.",
     coverOn: "Couvertures automatiques activées",
     coverOff: "Couvertures automatiques en pause",
   },
@@ -104,7 +104,7 @@ const text = {
     remaining: "دقيقة لإكمال هدفك اليومي",
     covers: "إكمال الأغلفة الناقصة",
     coverHint:
-      "يطابق Open Library العنوان والمؤلف. لن تتغير أغلفتك الحالية أو المخصصة.",
+      "يُكمل Open Library وويكي مصدر الأغلفة الناقصة للكتب المعروضة وفي مكتبتك مع الاحتفاظ باختياراتك.",
     coverOn: "الأغلفة التلقائية مفعّلة",
     coverOff: "الأغلفة التلقائية متوقفة",
   },

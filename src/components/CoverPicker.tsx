@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Book, Language } from "../types";
 import { readerUpdateText } from "../lib/reader-update-i18n";
+import { coverAuthor } from "../lib/cover-lookup";
 import { API } from "../lib/api";
 import { CoverUpload } from "./CoverUpload";
 import { visibleCover } from "../lib/catalogue-sources";
@@ -42,9 +43,11 @@ export function CoverPicker({
     setStatus("loading");
     const fields = button.form ? new FormData(button.form) : undefined;
     const title = String(fields?.get("title") || book.title).trim(),
-      author = String(fields?.get("author") || book.authors[0] || "")
-        .split(/[;؛]/)[0]
-        .trim();
+      author = coverAuthor(
+        String(fields?.get("author") || book.authors[0] || "")
+          .split(/[;؛]/)[0]
+          .trim(),
+      );
     const work =
       book.source === "openlibrary" && title === book.title
         ? book.id.split(":")[1]

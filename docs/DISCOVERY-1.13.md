@@ -10,6 +10,12 @@ After a search, switch between a compact list and covers. Narrow the loaded resu
 
 In **Our sources**, use the switch next to each searchable collection to choose which ones appear in all-source search. The language, format and fallback controls remain under each provider’s settings. Turning off Open Library removes the daily shelf. Automatic cover and subject lookups are independent metadata features.
 
+## Covers and source credit
+
+Wikisource results use explicit front covers or the first page of a linked scan when available. Already-saved books with missing covers are checked by their original page ID. Open Library can supply a matching work cover, including when Wikidata links a Wikisource title to an Open Library work across scripts. The displayed cover may be from another edition. **Cover source** links to its credit separately from the book citation.
+
+Only visible or nearby catalogue cards are queued for missing-cover lookups, in batches of up to eight. **Fill missing covers** in My library controls these and the separate shelf checks. Uploaded covers and the explicit generated-cover option take priority. If an image is still loading, is a one-pixel placeholder, fails or cannot be matched, the app draws a jacket locally with the title and an ornament. These local designs work offline.
+
 ## Understanding topics and citations
 
 - **Explore by topic** includes the full set of 82 localized topics in English, French and Arabic. On a book, **Topic sources** shows which terms came from the record, embedded file metadata, online enrichment or personal edits. Legacy tags whose origin was never saved are labeled as saved topics.

@@ -24,6 +24,7 @@ export function ReadingDesk({
   onSource,
   onPreferences,
   onQdl,
+  autoCovers,
 }: {
   language: Language;
   entries: ShelfEntry[];
@@ -37,6 +38,7 @@ export function ReadingDesk({
   onSource: (source: string) => void;
   onPreferences: () => void;
   onQdl: () => void;
+  autoCovers: boolean;
 }) {
   const t = experienceText(language),
     recent = entries.find((e) => e.status === "reading" && e.progress),
@@ -86,7 +88,7 @@ export function ReadingDesk({
             onClick={() => (recent ? onRead(display) : onDetails(display))}
             aria-label={display.title}
           >
-            <BookCover book={display} />
+            <BookCover book={display} auto={autoCovers && !recent} />
           </button>
           <div className="desk-book-copy">
             <span className="desk-label">{recent ? t.continue : t.browse}</span>

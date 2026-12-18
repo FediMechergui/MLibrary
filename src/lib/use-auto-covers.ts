@@ -1,35 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { AppState, Book } from "../types";
-import { API } from "./api";
+import { coverIdentity, lookupCovers } from "./cover-lookup";
 import { updateBookDetails } from "./book-metadata";
-export const coverIdentity = (book: Book) =>
-  JSON.stringify([book.id, book.title, book.authors, book.language]);
-async function usableCover(url: string, signal: AbortSignal): Promise<boolean> {
-  if (
-    !/^https:\/\/covers\.openlibrary\.org\/b\/id\/\d+-L\.jpg\?default=false$/.test(
-      url,
-    ) ||
-    signal.aborted
-  )
-    return false;
-  return new Promise((resolve) => {
-    const image = new Image();
-    const done = (valid: boolean) => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", abort);
-      image.onload = image.onerror = null;
-      if (!valid) image.src = "";
-      resolve(valid);
-    };
-    const abort = () => done(false);
-    const timer = setTimeout(() => done(false), 6000);
-    image.onload = () =>
-      done(image.naturalWidth > 10 && image.naturalHeight > 10);
-    image.onerror = () => done(false);
-    signal.addEventListener("abort", abort, { once: true });
-    image.src = url;
-  });
-}
 export function useAutoCovers(
   state: AppState,
   update: (fn: (s: AppState) => AppState) => void,
@@ -61,33 +33,7 @@ export function useAutoCovers(
     const run = async () => {
       let matches: { id: string; cover: string; coverSource: string }[] = [];
       try {
-        const response = await fetch(`${API}/api/cover-backfill`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            books: books.map((book) => ({
-              id: book.id,
-              title: book.title.slice(0, 500),
-              author: book.authors[0]?.slice(0, 500) || "",
-              language: book.language,
-            })),
-          }),
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(15000),
-          ]),
-        });
-        if (response.ok) {
-          const data = await response.json();
-          for (const match of (data.matches || []).slice(0, 8)) {
-            if (controller.signal.aborted) return;
-            if (
-              books.some((book) => book.id === match.id) &&
-              (await usableCover(match.cover, controller.signal))
-            )
-              matches.push(match);
-          }
-        }
+        matches = await lookupCovers(books, controller.signal, "shelf");
       } catch {
         /* Reading and existing covers remain usable when the provider is offline. */
       }

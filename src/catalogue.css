@@ -941,3 +941,76 @@
     font-size: 18px;
   }
 }
+
+/* The local jacket is also the loading surface for a remote cover. */
+.book-cover.local-jacket {
+  border-inline-start: 0;
+  background-image: linear-gradient(
+    90deg,
+    #0002,
+    transparent 3%,
+    #fff1 4%,
+    #0001 5%,
+    transparent 7%
+  );
+}
+.book-cover.local-jacket::after {
+  inset: 5.8cqi;
+  border: 1px solid currentColor;
+  box-shadow: none;
+  opacity: 0.35;
+}
+.book-cover.local-jacket .cover-art.jacket-art {
+  display: block;
+  flex: 0 0 auto;
+  position: absolute;
+  width: 60%;
+  height: 29%;
+  bottom: 12%;
+  inset-inline-start: 20%;
+  opacity: 0.85;
+  scale: 1;
+  transform: none;
+  margin: 0;
+}
+.book-cover.local-jacket .cover-author {
+  min-height: 0;
+  letter-spacing: 0.08em;
+}
+.book-cover.local-jacket .cover-edition {
+  display: none;
+}
+.book-cover.local-jacket strong {
+  font-size: clamp(11px, 12.3cqi, 25px);
+  line-height: 1.09;
+  max-height: 55cqi;
+  margin-top: 7cqi;
+  overflow-wrap: anywhere;
+}
+.book-cover.local-jacket[dir="rtl"] :is(strong, .cover-author) {
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+.book-cover.local-jacket[dir="rtl"] strong {
+  -webkit-line-clamp: 3;
+}
+.book-detail .cover-credit {
+  min-height: 44px;
+  font-size: 12px;
+  line-height: 1.45;
+  gap: 5px;
+  text-align: start;
+}
+@container (max-width:96px) {
+  .book-cover.local-jacket .cover-author {
+    display: none;
+  }
+  .book-cover.local-jacket strong {
+    margin-top: 6cqi;
+    -webkit-line-clamp: 3;
+    max-height: 49cqi;
+  }
+  .book-cover.local-jacket .cover-art.jacket-art {
+    bottom: 10%;
+  }
+}

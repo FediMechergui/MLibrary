@@ -99,6 +99,7 @@ import { clearRequestCache } from "./lib/request-cache";
 import { PaletteToggle } from "./components/PaletteToggle";
 import { HabitSummary, AchievementGrid } from "./components/ReadingHabits";
 import { awardAchievements } from "./lib/reading-habits";
+import { resolvedBook } from "./lib/cover-lookup";
 import { useAutoCovers } from "./lib/use-auto-covers";
 import { comfortText } from "./lib/comfort-i18n";
 const Reader = lazy(() => import("./components/Reader"));
@@ -388,7 +389,17 @@ export default function App() {
     return () => removeListener?.();
   }, [reading, detail, tab, sourceView, preferencesOpen]);
 
+  const autoCovers =
+    online &&
+    !reading &&
+    !editingDetails &&
+    !importing &&
+    tab !== "quotes" &&
+    state.preferences.autoCovers !== false;
+  const coverCredit =
+    detail?.coverSource && trustedSourceUrl(detail.coverSource);
   const saveBook = (book: Book) => {
+    if (autoCovers) book = resolvedBook(book);
     update((s) =>
       s.shelf[book.id]
         ? s
@@ -397,6 +408,7 @@ export default function App() {
     notify(t("savedToast"));
   };
   const openBook = (book: Book, mark?: ReadingMark) => {
+    if (autoCovers) book = resolvedBook(book);
     scrollPositions.current[tab] = window.scrollY;
     update((s) => ({
       ...s,
@@ -602,7 +614,7 @@ export default function App() {
       choices[0];
     const showBook = () => {
       setEditions(choices);
-      setDetail(book);
+      setDetail(autoCovers ? resolvedBook(book) : book);
     };
     return (
       <article className="book-card" key={book.id}>
@@ -611,7 +623,10 @@ export default function App() {
           onClick={showBook}
           aria-label={book.title}
         >
-          <BookCover book={book} />
+          <BookCover
+            book={book}
+            auto={autoCovers && (!state.shelf[book.id] || !!book.cover)}
+          />
           {choices.length > 1 && (
             <span
               className="edition-total"
@@ -896,6 +911,7 @@ export default function App() {
             <>
               {isBrowse && (
                 <ReadingDesk
+                  autoCovers={autoCovers}
                   language={state.language}
                   entries={entries}
                   featured={featured}
@@ -1431,7 +1447,12 @@ export default function App() {
         <Modal onClose={() => setDetail(null)} label={detail.title}>
           <div className="book-detail">
             <div className="detail-cover">
-              <BookCover book={detail} large />
+              <BookCover
+                book={detail}
+                large
+                auto={autoCovers && (!state.shelf[detail.id] || !!detail.cover)}
+                onResolved={setDetail}
+              />
             </div>
             <div className="detail-body">
               <div className="detail-heading">
@@ -1677,6 +1698,27 @@ export default function App() {
                     </button>
                   </div>
                 </form>
+              )}
+              {coverCredit && (
+                <button
+                  className="text-button cover-credit"
+                  onClick={() => setSourceView(coverCredit)}
+                >
+                  {
+                    {
+                      en: "Cover source",
+                      fr: "Source de la couverture",
+                      ar: "مصدر الغلاف",
+                    }[state.language]
+                  }{" "}
+                  ·{" "}
+                  {new URL(coverCredit).hostname.endsWith("wikisource.org")
+                    ? "Wikisource"
+                    : new URL(coverCredit).hostname === "openlibrary.org"
+                      ? "Open Library"
+                      : new URL(coverCredit).hostname}
+                  <ArrowUpRight size={15} />
+                </button>
               )}
               <div className="rights-note">
                 <strong>{t("rights")}</strong>
