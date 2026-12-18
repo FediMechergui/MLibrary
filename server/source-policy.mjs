@@ -14,9 +14,6 @@ const defaults = {
   doab: { timeoutMs: 12000, retries: 1 },
   oapen: { timeoutMs: 12000, retries: 0 },
   qdl: { timeoutMs: 8000, retries: 0 },
-  annas: { timeoutMs: 8000, retries: 0 },
-  memory: { timeoutMs: 10000, retries: 1 },
-  libgen: { timeoutMs: 10000, retries: 0 },
 };
 export function sourcePolicy(source) {
   let overrides = {};
@@ -49,13 +46,6 @@ export function sourceFromUrl(value) {
     "bnf.fr": "gallica",
     "qdl.qa": "qdl",
     "openiti.org": "openiti",
-    "annas-archive.gd": "annas",
-    "annas-archive.gl": "annas",
-    "annas-archive.pk": "annas",
-    "library.memoryoftheworld.org": "memory",
-    "libgen.la": "libgen",
-    "libgen.gl": "libgen",
-    "booksdl.lc": "libgen",
   }))
     if (domain(name)) return source;
   if (host === "standardebooks.org") return "standardebooks";

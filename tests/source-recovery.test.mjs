@@ -18,7 +18,10 @@ test("format preference selects original scans and automatic recovers from broke
   let downloads = 0;
   t.mock.method(globalThis, "fetch", async (url) => {
     if (String(url).includes("metadata/"))
-      return Response.json({ metadata: { title: "Formats" }, files });
+      return Response.json({
+        metadata: { title: "Formats", rights: "Public Domain" },
+        files,
+      });
     downloads++;
     return new Response("<html>Source error page</html>");
   });
@@ -41,7 +44,10 @@ test("missing formats and restricted editions have distinct recovery reasons", a
   let restricted = false;
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({
-      metadata: { "access-restricted-item": restricted },
+      metadata: {
+        "access-restricted-item": restricted,
+        rights: "Public Domain",
+      },
       files: [files[0]],
     }),
   );
@@ -61,7 +67,7 @@ test("disabled providers are never requested by federated search", async (t) => 
   });
   const options = validateSearch(
     new URLSearchParams(
-      "q=Alice&exclude=wikisource,archive,openlibrary,doab,oapen,gallica,openiti,unglue,fadedpage,globalgrey,annas,memory,libgen",
+      "q=Alice&exclude=wikisource,archive,openlibrary,doab,oapen,gallica,openiti,unglue,fadedpage,globalgrey,standardebooks,annas,memory,libgen",
     ),
   );
   const result = await searchCatalog(options);
@@ -140,6 +146,7 @@ test("Open Library work-level alternatives verify item language before reading",
       return Response.json({
         metadata: {
           title: "A work",
+          rights: "Public domain",
           language: String(url).includes("english-only") ? "eng" : "fre",
         },
         files: [files[0]],

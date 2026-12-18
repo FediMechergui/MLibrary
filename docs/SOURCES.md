@@ -1,5 +1,9 @@
 # Source research and integration status
 
+**1.12.0 Play candidate** · See [the current catalogue](PLAY-CATALOG.md) for the active providers, edition grouping, legacy lookup and limitations. The current app has no live Anna’s Archive, Library Genesis, Memory of the World or Open SLUM connection.
+
+## Historical findings by release
+
 **Version 1.8.2 — Anna slow downloads:** Anna feed and search records now open the free slow-server flow directly, with a second HTTPS slow server available. This replaces the 1.8.1 LibGen fallback for Anna records. Android accepts the provider’s confirmed slow-server hosts and imports completed supported files. Verification and queues still apply; live entry checks reached verification, so a complete live Anna download remains unverified. [Implementation and limits](RELEASE-1.8.2.md).
 
 **Version 1.8.0 — catalogue discovery:** [Anna’s free-account investigation and linked alternatives](DISCOVERY-1.8.md) adds a 51-record Anna metadata preview and Memory of the World live search with automatic EPUB/PDF import. A complete sample EPUB was verified; the home sample contains 45 records. Anna’s free account signed in, but full search still reached verification and no live Anna download was verified. There are now 16 listed sources. Covers remain selectable through Open Library, with a new **Change cover** action.

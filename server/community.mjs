@@ -3,8 +3,6 @@ import { gunzipSync } from "node:zlib";
 import { createBookFileCache } from "./book-file-cache.mjs";
 import { parseHTML } from "linkedom";
 import { upstreamFetch } from "./upstream.mjs";
-import { searchMemory, memoryEdition, memoryFileUrl } from "./memory.mjs";
-import { searchLibgen, libgenEdition, libgenFileResponse } from "./libgen.mjs";
 import {
   communitySources,
   communityId,
@@ -32,8 +30,6 @@ export function searchCommunity({
   language = "all",
   page = 1,
 }) {
-  if (source === "memory") return searchMemory({ q, language, page });
-  if (source === "libgen") return searchLibgen({ q, language, page });
   const terms = normalize(q).split(/\s+/).filter(Boolean);
   searchIndex ||= data().records.map((book) => ({
     book,
@@ -61,7 +57,6 @@ export function communityStatus() {
   return { updatedAt: data().updatedAt, sources: data().report };
 }
 export function allowedCommunityUrl(source, value) {
-  if (source === "memory") return memoryFileUrl(value);
   try {
     const u = new URL(value);
     if (
@@ -153,8 +148,6 @@ async function upstream(source, value, headers = {}) {
   throw new Error("Too many publisher redirects");
 }
 export async function communityEdition(source, id) {
-  if (source === "memory") return memoryEdition(id);
-  if (source === "libgen") return libgenEdition(id);
   communityId(source, id);
   const key = `${source}:${id}`,
     cached = editions.get(key);
@@ -343,16 +336,12 @@ export async function communityFileChunk(source, id, format, start, end) {
     const { book, downloads, cookie } = await communityEdition(source, id);
     const file = downloads.find((f) => f.format === format);
     if (!file) throw new Error("No publicly accessible reader file");
-    const resolved =
-      source === "libgen" ? await libgenFileResponse(id, format) : null;
-    const r =
-      resolved?.response ||
-      (await upstream(source, file.url, {
-        ...(cookie ? { Cookie: cookie } : {}),
-        // Fragments never belong in an HTTP Referer header.
-        Referer: book.sourceUrl.split("#")[0],
-        "Accept-Encoding": "identity",
-      }));
+    const r = await upstream(source, file.url, {
+      ...(cookie ? { Cookie: cookie } : {}),
+      // Fragments never belong in an HTTP Referer header.
+      Referer: book.sourceUrl.split("#")[0],
+      "Accept-Encoding": "identity",
+    });
     if (/text\/html/.test(r.headers.get("content-type") || "")) {
       await r.body.cancel();
       throw new Error(
@@ -362,92 +351,6 @@ export async function communityFileChunk(source, id, format, start, end) {
     return {
       response: r,
       format,
-      ...(resolved ? { size: resolved.size, md5: id } : {}),
     };
   });
-}
-export const annaDomains = [
-  "annas-archive.gd",
-  "annas-archive.gl",
-  "annas-archive.pk",
-];
-export function parseSourceMonitor(html) {
-  const { document: d } = parseHTML(html);
-  return annaDomains.map((domain) => {
-    const a = [...d.querySelectorAll("a.domain-link")].find(
-      (a) => a.getAttribute("href") === "https://" + domain,
-    );
-    const row = a?.closest("li");
-    const status = row
-      ? [...row.querySelectorAll("a,span")]
-          .map((e) => e.textContent.trim())
-          .find((t) => /^(PROTECTED|UP|DOWN)$/.test(t)) || "UNKNOWN"
-      : "UNKNOWN";
-    return { domain, status };
-  });
-}
-let monitor;
-export async function sourceMonitor() {
-  if (monitor && Date.now() - monitor.time < 900000) return monitor.value;
-  try {
-    let target = "https://open-slum.org/",
-      r;
-    for (let hop = 0; hop < 3; hop++) {
-      r = await upstreamFetch(target, {
-        timeoutMs: 12000,
-        retries: 0,
-        redirect: "manual",
-        headers: {
-          "User-Agent":
-            "MLibrary/1.6 (+https://github.com/FediMechergui/MLibrary)",
-          Accept: "text/html",
-        },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (![301, 302, 303, 307, 308].includes(r.status)) break;
-      const location = r.headers.get("location");
-      await r.body?.cancel();
-      const next = new URL(location || "", target);
-      if (
-        !location ||
-        next.protocol !== "https:" ||
-        next.username ||
-        next.password ||
-        next.port ||
-        !["open-slum.org", "www.open-slum.org"].includes(next.hostname)
-      )
-        throw new Error("Monitor redirect unavailable");
-      target = next.href;
-    }
-    if (!r.ok) {
-      await r.body?.cancel();
-      throw Object.assign(new Error("Monitor unavailable"), {
-        status: r.status,
-      });
-    }
-    const value = {
-      checkedAt: new Date().toISOString(),
-      url: "https://open-slum.org/",
-      domains: parseSourceMonitor(
-        (await bytes(r, 1024 * 1024)).toString("utf8"),
-      ),
-      note: "Availability reports do not prove books can be downloaded. PROTECTED means verification is required.",
-    };
-    monitor = { time: Date.now(), value };
-    return value;
-  } catch (error) {
-    return {
-      ...(monitor?.value || {
-        domains: annaDomains.map((domain) => ({ domain, status: "UNKNOWN" })),
-        checkedAt: null,
-        url: "https://open-slum.org/",
-      }),
-      stale: true,
-      reason: error.status
-        ? `HTTP ${error.status}`
-        : error.name === "TimeoutError"
-          ? "timeout"
-          : "connection",
-    };
-  }
 }

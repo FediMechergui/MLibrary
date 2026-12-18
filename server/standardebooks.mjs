@@ -1,7 +1,9 @@
 import { parseHTML } from "linkedom";
-import { fetchUpstream, fetchWithRetry } from "./catalog.mjs";
+import { fetchUpstream } from "./catalog.mjs";
+import { createBookFileCache } from "./book-file-cache.mjs";
 const host = "https://standardebooks.org";
 const cache = new Map();
+const files = createBookFileCache();
 export function standardPath(value) {
   if (
     typeof value !== "string" ||
@@ -50,14 +52,16 @@ export async function standardBook(path) {
       "This page does not offer a compatible public EPUB. Import a downloaded copy instead.",
     );
   const file = new URL(href, host);
+  const filename = file.pathname.split("/").pop();
   if (
     file.origin !== host ||
-    !file.pathname.startsWith(`/ebooks/${path}/downloads/`) ||
-    !/^[-a-z0-9_]+\.epub$/.test(file.pathname.split("/").pop())
+    file.hash ||
+    file.search ||
+    file.pathname !== `/ebooks/${path}/downloads/${filename}` ||
+    !/^[-a-z0-9_]+\.epub$/.test(filename)
   )
     throw new Error("Unsupported publisher download link");
-  // The publisher's ordinary download button uses this query to deliver bytes,
-  // while the same URL without it serves an HTML thank-you page.
+  // Keep the public link in the app, never the publisher's temporary URL.
   file.search = "source=download";
   const title = document
     .querySelector('h1[property="schema:name"]')
@@ -115,6 +119,50 @@ async function limitedBytes(response, limit) {
   }
   return Buffer.concat(chunks);
 }
+
+function isDownloadPage(response) {
+  return /^(?:text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(
+    response.headers.get("content-type") || "",
+  );
+}
+
+// The public download sometimes returns a thank-you page with an immediate
+// refresh. Follow exactly one refresh to this same file, with no script,
+// arbitrary redirect, or persistent storage of the temporary URL.
+async function publisherFile(url, start, end) {
+  const options = {
+    redirect: "error",
+    headers: {
+      Range: `bytes=${start}-${end}`,
+      Accept:
+        "application/epub+zip, application/octet-stream, application/xhtml+xml, text/html",
+      "Accept-Encoding": "identity",
+    },
+  };
+  const response = await fetchUpstream(url, options);
+  if (response.status !== 200 || !isDownloadPage(response)) return response;
+  const html = await limitedBytes(response, 1024 * 1024);
+  const { document } = parseHTML(html.toString("utf8"));
+  const refresh = document
+    .querySelector('meta[http-equiv="refresh" i]')
+    ?.getAttribute("content");
+  const href = /^\s*0\s*;\s*url\s*=\s*(\S+)\s*$/i.exec(refresh || "")?.[1];
+  const expected = new URL(url);
+  const target =
+    href && URL.canParse(href, expected) ? new URL(href, expected) : null;
+  if (
+    !target ||
+    target.origin !== host ||
+    target.username ||
+    target.password ||
+    target.hash ||
+    target.pathname !== expected.pathname ||
+    !/^\?download-token=[a-z0-9._~-]{1,512}$/i.test(target.search)
+  )
+    throw new Error("The publisher did not offer a valid EPUB download");
+  return fetchUpstream(target.href, options);
+}
+
 export async function standardFileChunk(path, start, end) {
   standardPath(path);
   if (
@@ -126,18 +174,24 @@ export async function standardFileChunk(path, start, end) {
   )
     throw new Error("Invalid reader file range");
   const { content } = await standardBook(path);
-  const response = await fetchWithRetry(content.url, {
-    redirect: "error",
-    headers: {
-      Range: `bytes=${start}-${end}`,
-      "User-Agent": "MLibrary/1.0 (https://github.com/FediMechergui/MLibrary)",
-    },
-  });
-  if (!response.ok) {
+  const cached = await files.cachedRange(content.url, start, end);
+  if (cached) return cached;
+  const response = await publisherFile(content.url, start, end);
+  if (isDownloadPage(response)) {
     await response.body?.cancel();
-    throw Object.assign(new Error(`Source returned ${response.status}`), {
-      status: response.status,
-    });
+    throw new Error("The publisher returned a page instead of a book file");
+  }
+  if (response.status === 200 && !response.headers.has("content-range")) {
+    // A whole-file response is streamed once and validated before serving ranges.
+    let consumed = false;
+    try {
+      return await files.range(content.url, start, end, async () => {
+        consumed = true;
+        return { response, format: "epub" };
+      });
+    } finally {
+      if (!consumed) await response.body?.cancel();
+    }
   }
   const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(
     response.headers.get("content-range") || "",
@@ -162,5 +216,7 @@ export async function standardFileChunk(path, start, end) {
   );
   if (bytes.length !== Math.min(end, size - 1) - start + 1)
     throw new Error("The publisher returned an incomplete EPUB file");
+  if (start === 0 && (bytes[0] !== 80 || (bytes.length > 1 && bytes[1] !== 75)))
+    throw new Error("The publisher did not return an EPUB file");
   return { bytes, size };
 }

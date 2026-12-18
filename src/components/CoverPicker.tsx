@@ -3,6 +3,7 @@ import type { Book, Language } from "../types";
 import { readerUpdateText } from "../lib/reader-update-i18n";
 import { API } from "../lib/api";
 import { CoverUpload } from "./CoverUpload";
+import { visibleCover } from "../lib/catalogue-sources";
 type Option = {
   id: string;
   url: string;
@@ -29,8 +30,11 @@ export function CoverPicker({
     );
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  const original =
-    book.originalCover === undefined ? book.cover : book.originalCover;
+  const original = visibleCover(
+    book,
+    book.originalCover === undefined ? book.cover : book.originalCover,
+  );
+  const visible = visibleCover(book, value);
   const search = async (button: HTMLButtonElement) => {
     request.current?.abort();
     const controller = new AbortController();
@@ -82,7 +86,9 @@ export function CoverPicker({
           {t.generatedCover}
         </button>
       </div>
-      {value && <img className="chosen-cover" src={value} alt={book.title} />}
+      {visible && (
+        <img className="chosen-cover" src={visible} alt={book.title} />
+      )}
       <CoverUpload language={language} onChange={(value) => onChange(value)} />
       <button
         type="button"

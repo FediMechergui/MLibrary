@@ -19,7 +19,7 @@ test("reader file delivery bounds each range, verifies availability and preserve
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (String(url).includes("metadata"))
       return Response.json({
-        metadata: { title: "Scan" },
+        metadata: { title: "Scan", rights: "Public domain" },
         files: [
           { name: "scan.pdf", format: "Text PDF", size: String(data.length) },
         ],
@@ -69,7 +69,7 @@ test("reader file endpoint never fetches private or encrypted files and rejects 
   t.mock.method(globalThis, "fetch", async (url) =>
     String(url).includes("metadata")
       ? Response.json({
-          metadata: {},
+          metadata: { rights: "Public Domain" },
           files: [{ name: "scan.pdf", format: "Text PDF", size: "8" }],
         })
       : new Response("full download", { status: 200 }),
@@ -84,7 +84,7 @@ test("a dropped download body retries the complete byte range without publishing
   t.mock.method(globalThis, "fetch", async (url) => {
     if (String(url).includes("metadata"))
       return Response.json({
-        metadata: {},
+        metadata: { rights: "Public Domain" },
         files: [{ name: "scan.pdf", format: "Text PDF", size: "8" }],
       });
     downloads++;
@@ -132,12 +132,17 @@ test("licensed public text is readable; restricted, encrypted, private and dark 
     mock.mock.restore();
   }
 });
-test("publicly downloadable editions without a license label still open as book content, with source attribution", async (t) => {
+test("unknown rights yield a source record and block direct range requests", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({ ...item, metadata: { title: "Old scan" } }),
   );
   const result = await resolveArchive("old-scan", readLimited);
-  assert.equal(result.type, "text");
+  assert.equal(result.type, "source");
+  assert.equal(result.reason, "rights");
+  await assert.rejects(
+    getReaderFileChunk("old-scan", "scan.pdf", 0, 3),
+    /No publicly/,
+  );
   assert.match(result.attribution, /Internet Archive/);
   assert.equal(result.embedUrl, undefined);
 });
@@ -186,7 +191,7 @@ test("archive IDs and filenames cannot turn into traversal paths", () => {
 test("large public PDFs resolve to the book file while inaccessible editions never return an embed URL", async (t) => {
   t.mock.method(globalThis, "fetch", async () =>
     Response.json({
-      metadata: { title: "Public scan" },
+      metadata: { title: "Public scan", rights: "Public domain" },
       files: [{ name: "scan.pdf", format: "Text PDF", size: "120000000" }],
     }),
   );

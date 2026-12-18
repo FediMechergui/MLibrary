@@ -1,15 +1,8 @@
 import type { Language } from "../types";
 const en = {
-  annaSlowTitle: "Free slow download",
-  annaSlowDownload: "Download from slow server 1",
-  annaSlowAlternate: "Try slow server 3",
-  annaBookPage: "Book page & other slow servers",
-  annaSlowInstructions:
-    "Complete Anna’s browser verification, wait for the queue, then tap the download link. If a server is unavailable, try another slow server.",
-  annaSlowNative:
-    "Keep the download screen open. EPUB, PDF, MOBI, AZW3 and text files import automatically and open in your reader, with no fixed file-size cap.",
-  annaSlowWeb:
-    "Download the file in the new browser tab, then import it into My Library to read it here.",
+  archivedEdition: "Saved edition",
+  archivedSource:
+    "The original source is no longer connected. You can search for another edition or import your own copy. Your bookmarks and notes stay here.",
   downloadingBook: "Downloading your book…",
   savingBook: "Adding to My Library…",
   downloadAutoOpen:
@@ -118,16 +111,9 @@ const en = {
 };
 type Key = keyof typeof en;
 const fr: Record<Key, string> = {
-  annaSlowTitle: "Téléchargement lent gratuit",
-  annaSlowDownload: "Télécharger · serveur lent 1",
-  annaSlowAlternate: "Essayer le serveur lent 3",
-  annaBookPage: "Fiche du livre et autres serveurs lents",
-  annaSlowInstructions:
-    "Effectuez la vérification d’Anna, attendez la fin de la file, puis touchez le lien de téléchargement. Si un serveur est indisponible, essayez un autre serveur lent.",
-  annaSlowNative:
-    "Gardez l’écran de téléchargement ouvert. Les fichiers EPUB, PDF, MOBI, AZW3 et texte sont importés et ouverts automatiquement dans le lecteur, sans limite fixe de taille.",
-  annaSlowWeb:
-    "Téléchargez le fichier dans le nouvel onglet, puis importez-le dans Ma bibliothèque pour le lire ici.",
+  archivedEdition: "Édition enregistrée",
+  archivedSource:
+    "La source d’origine n’est plus connectée. Recherchez une autre édition ou importez votre exemplaire. Vos signets et vos notes sont conservés.",
   downloadingBook: "Téléchargement du livre…",
   savingBook: "Ajout à Ma bibliothèque…",
   downloadAutoOpen:
@@ -236,16 +222,9 @@ const fr: Record<Key, string> = {
   providerOpenError: "Le lecteur source n’a pas pu être ouvert.",
 };
 const ar: Record<Key, string> = {
-  annaSlowTitle: "تنزيل بطيء مجاني",
-  annaSlowDownload: "تنزيل من الخادم البطيء 1",
-  annaSlowAlternate: "تجربة الخادم البطيء 3",
-  annaBookPage: "صفحة الكتاب وخوادم بطيئة أخرى",
-  annaSlowInstructions:
-    "أكمل تحقق آنا وانتظر دورك، ثم اضغط على رابط التنزيل. إذا كان الخادم غير متاح، جرّب خادمًا بطيئًا آخر.",
-  annaSlowNative:
-    "أبقِ شاشة التنزيل مفتوحة. تُستورد ملفات EPUB وPDF وMOBI وAZW3 والنصوص وتُفتح في القارئ تلقائيًا دون حد ثابت لحجم الملف.",
-  annaSlowWeb:
-    "نزّل الملف في علامة التبويب الجديدة، ثم استورده إلى مكتبتي لقراءته هنا.",
+  archivedEdition: "طبعة محفوظة",
+  archivedSource:
+    "لم يعد المصدر الأصلي متصلًا. ابحث عن طبعة أخرى أو استورد نسختك. تبقى إشاراتك المرجعية وملاحظاتك محفوظة هنا.",
   downloadingBook: "جارٍ تنزيل كتابك…",
   savingBook: "جارٍ الإضافة إلى مكتبتي…",
   downloadAutoOpen:

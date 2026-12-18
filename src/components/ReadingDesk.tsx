@@ -5,7 +5,7 @@ import {
   SlidersHorizontal,
   GlobeHemisphereWest,
 } from "@phosphor-icons/react";
-import type { Book, Language, ShelfEntry } from "../types";
+import type { Book, Language, ShelfEntry, SourcePreference } from "../types";
 import { BookCover } from "./BookCover";
 import { experienceText } from "../lib/experience-i18n";
 import { readerText } from "../lib/reader-i18n";
@@ -14,6 +14,7 @@ export function ReadingDesk({
   language,
   entries,
   featured,
+  sources,
   minutes,
   onRead,
   onDetails,
@@ -26,6 +27,7 @@ export function ReadingDesk({
   language: Language;
   entries: ShelfEntry[];
   featured: Book[];
+  sources: Record<string, SourcePreference>;
   minutes: number;
   onRead: (book: Book) => void;
   onDetails: (book: Book) => void;
@@ -121,12 +123,14 @@ export function ReadingDesk({
           ["gallica", t.french],
           ["globalgrey", t.stories],
           ["doab", t.research],
-        ].map(([source, label]) => (
-          <button key={source} onClick={() => onSource(source)}>
-            {label}
-            <ArrowRight size={14} />
-          </button>
-        ))}
+        ]
+          .filter(([source]) => sources[source]?.enabled !== false)
+          .map(([source, label]) => (
+            <button key={source} onClick={() => onSource(source)}>
+              {label}
+              <ArrowRight size={14} />
+            </button>
+          ))}
         <button onClick={onQdl}>
           <GlobeHemisphereWest size={16} />
           {studioText(language)("qdl")}

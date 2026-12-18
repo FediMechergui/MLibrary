@@ -18,12 +18,6 @@ const copy = {
     pages: "Pages",
     covers: "Change cover",
     browse: "Browse catalogue",
-    annaPilot: "Anna’s Archive · metadata preview",
-    annaHint:
-      "A small verified metadata selection. Free downloads use the provider browser; files are checked before import.",
-    connect: "Free account / sign in",
-    account:
-      "Anna’s uses a secret key, not email. Sign in on the provider page; your session stays on this device. A free account does not include its member download API.",
   },
   fr: {
     zoom: "Zoom PDF",
@@ -44,12 +38,6 @@ const copy = {
     pages: "Pages",
     covers: "Changer la couverture",
     browse: "Parcourir le catalogue",
-    annaPilot: "Anna’s Archive · aperçu des métadonnées",
-    annaHint:
-      "Une petite sélection vérifiée. Les téléchargements gratuits passent par le navigateur du fournisseur ; les fichiers sont vérifiés avant importation.",
-    connect: "Compte gratuit / connexion",
-    account:
-      "Anna’s utilise une clé secrète, pas un e-mail. Connectez-vous sur son site ; la session reste sur cet appareil. Le compte gratuit n’inclut pas l’API de téléchargement des membres.",
   },
   ar: {
     zoom: "تكبير PDF",
@@ -69,12 +57,6 @@ const copy = {
     pages: "الصفحات",
     covers: "تغيير الغلاف",
     browse: "تصفح الفهرس",
-    annaPilot: "أرشيف آنا · معاينة البيانات",
-    annaHint:
-      "مجموعة صغيرة من البيانات المتحقق منها. التنزيلات المجانية عبر متصفح المصدر مع فحص الملفات قبل استيرادها.",
-    connect: "حساب مجاني / تسجيل الدخول",
-    account:
-      "يستخدم أرشيف آنا مفتاحًا سريًا وليس بريدًا إلكترونيًا. سجّل الدخول في موقعه؛ تبقى الجلسة على جهازك. الحساب المجاني لا يتضمن واجهة تنزيل الأعضاء.",
   },
 };
 export const readingViewsText = (language: Language) => copy[language];

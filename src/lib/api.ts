@@ -1,11 +1,20 @@
+import { groupBooks } from "../../shared/catalog-books.mjs";
 import type {
   Book,
   BookContent,
+  Language,
   SearchResult,
   Source,
   ReaderFormat,
 } from "../types";
 import { offlineBook, saveOffline } from "./state";
+import {
+  canSearch,
+  catalogueBooks,
+  isOfflineOnly,
+  sourceNames,
+} from "./catalogue-sources";
+import { trustedSourceUrl } from "./source-view";
 import { cachedRequest } from "./request-cache";
 import { remainingRanges } from "./range-download";
 export const API = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -22,8 +31,6 @@ type DownloadOptions = {
       | "hindawi"
       | "unglue"
       | "fadedpage"
-      | "memory"
-      | "libgen"
       | "globalgrey";
     id: string;
     format: "pdf" | "epub";
@@ -57,11 +64,28 @@ export const searchBooks = async (
   signal?: AbortSignal,
   onPartial?: (result: SearchResult) => void,
 ): Promise<SearchResult> => {
+  // Never include the query string or fragment of a pasted link in a request.
+  const q = /^https?:\/\//i.test(filters.q.trim())
+    ? filters.q.trim().split(/[?#]/, 1)[0]
+    : filters.q;
   const fetchLane = (lane?: string) => {
-    const path = `/search?${new URLSearchParams(Object.entries({ ...filters, ...(lane ? { lane } : {}) }).map(([k, v]) => [k, String(v)]))}`;
+    const path = `/search?${new URLSearchParams(Object.entries({ ...filters, q, ...(lane ? { lane } : {}) }).map(([k, v]) => [k, String(v)]))}`;
     return cachedRequest(
       path,
-      (shared) => request<SearchResult>(path, shared),
+      async (shared) => {
+        const result = await request<SearchResult>(path, shared);
+        const excluded = new Set(filters.exclude?.split(","));
+        return {
+          ...result,
+          books: groupBooks(catalogueBooks(result.books, excluded)),
+          sources: result.sources.filter(
+            (s) => canSearch(s.source) && !excluded.has(s.source),
+          ),
+          errors: result.errors.filter(
+            (s) => canSearch(s.source) && !excluded.has(s.source),
+          ),
+        };
+      },
       signal,
     );
   };
@@ -69,11 +93,7 @@ export const searchBooks = async (
   const arrived: SearchResult[] = [];
   const merge = (): SearchResult => ({
     ...arrived[0],
-    books: [
-      ...new Map(
-        arrived.flatMap((r) => r.books).map((b) => [b.id, b]),
-      ).values(),
-    ],
+    books: groupBooks(arrived.flatMap((r) => r.books)),
     sources: arrived.flatMap((r) => r.sources),
     errors: arrived.flatMap((r) => r.errors),
     page: filters.page,
@@ -104,14 +124,30 @@ export const searchBooks = async (
 export const getSources = () =>
   cachedRequest(
     "sources",
-    (signal) => request<{ sources: Source[] }>("/sources", signal),
+    async (signal) => {
+      const { sources } = await request<{ sources: Source[] }>(
+        "/sources",
+        signal,
+      );
+      return {
+        sources: sources.filter(
+          (s) =>
+            s.id !== "local" &&
+            Object.hasOwn(sourceNames, s.id) &&
+            trustedSourceUrl(s.url),
+        ),
+      };
+    },
     undefined,
     300000,
   );
-export const getDiscoveryPreview = <T>(signal?: AbortSignal) =>
+export const getDiscoveryPreview = <T>(
+  language: Language,
+  signal?: AbortSignal,
+) =>
   cachedRequest(
-    "discovery-preview",
-    (shared) => request<T>("/discovery-preview", shared),
+    "discovery-preview:" + language,
+    (shared) => request<T>("/discovery-preview?language=" + language, shared),
     signal,
     300000,
   );
@@ -143,10 +179,13 @@ export async function loadBook(
   chapter?: string,
   options: DownloadOptions = {},
 ): Promise<{ content: BookContent; offline: boolean }> {
-  const local = options.bypassOffline ? undefined : await offlineBook(book.id);
+  const archived = isOfflineOnly(book);
+  const local =
+    options.bypassOffline && !archived ? undefined : await offlineBook(book.id);
   options.signal?.throwIfAborted();
   if (
     local &&
+    (!archived || (local.type !== "source" && local.type !== "pdf-url")) &&
     (!chapter ||
       (local.type === "text" &&
         (local.chapter === chapter ||
@@ -158,6 +197,17 @@ export async function loadBook(
           ? { ...local, text: local.sections[chapter], chapter }
           : local,
       offline: true,
+    };
+  if (archived)
+    return {
+      content: {
+        type: "source",
+        available: false,
+        url: "",
+        message: "",
+        attribution: book.rights,
+      },
+      offline: false,
     };
   if (["gutenberg:1342", "gutenberg:11"].includes(book.id)) {
     const response = await fetch(`/data/${book.id.replace(":", "-")}.json`, {
@@ -191,17 +241,34 @@ export async function loadBook(
     !data.chapters.length;
   if (data.type !== "remote" && !downloadedText)
     return { content: data, offline: false };
-  const content: BookContent =
-    data.type === "remote"
-      ? {
-          ...(await downloadReaderFile(data.url, data.format, {
-            ...options,
-            file: data.file,
-          })),
-          attribution: data.attribution,
-          sourceUrl: data.sourceUrl,
-        }
-      : data;
+  let content: BookContent;
+  try {
+    content =
+      data.type === "remote"
+        ? {
+            ...(await downloadReaderFile(data.url, data.format, {
+              ...options,
+              file: data.file,
+            })),
+            attribution: data.attribution,
+            sourceUrl: data.sourceUrl,
+          }
+        : data;
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    if (!(error instanceof SourceAccessError)) throw error;
+    return {
+      offline: false,
+      content: {
+        type: "source",
+        reason: "restricted",
+        available: false,
+        url: trustedSourceUrl(book.sourceUrl) || "",
+        message: error.message,
+        attribution: book.rights,
+      },
+    };
+  }
   options.signal?.throwIfAborted();
   options.onProgress?.({ received: 1, total: 1, phase: "saving" });
   try {
@@ -317,19 +384,13 @@ export async function readerFileChunk(
             "unglue",
             "fadedpage",
             "globalgrey",
-            "memory",
-            "libgen",
           ].includes(file.source) ||
           !(
-            file.source === "libgen"
-              ? /^[a-f0-9]{32}$/
-              : file.source === "memory"
-                ? /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
-                : file.source === "globalgrey"
-                  ? /^[a-z0-9][a-z0-9-]{0,220}$/
-                  : file.source === "fadedpage"
-                    ? /^\d{6}[A-Z0-9]{2}$/
-                    : /^\d{1,10}$/
+            file.source === "globalgrey"
+              ? /^[a-z0-9][a-z0-9-]{0,220}$/
+              : file.source === "fadedpage"
+                ? /^\d{6}[A-Z0-9]{2}$/
+                : /^\d{1,10}$/
           ).test(file.id) ||
           !["epub", "pdf"].includes(file.format)
         )
@@ -361,6 +422,7 @@ export async function readerFileChunk(
   }
   throw new Error("The book download could not be completed.");
 }
+class SourceAccessError extends Error {}
 class TemporaryDownloadError extends Error {}
 async function fetchReaderFileChunk(
   value: string,
@@ -414,6 +476,8 @@ async function fetchFileRange(
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     const message = error.error || "The book file could not be loaded.";
+    if ([401, 403].includes(response.status))
+      throw new SourceAccessError(message);
     throw [502, 503, 504].includes(response.status)
       ? new TemporaryDownloadError(message)
       : new Error(message);
@@ -429,8 +493,13 @@ async function fetchFileRange(
   return { bytes, size };
 }
 
-export const importCommunityBook = (url: string, signal?: AbortSignal) =>
-  request<{ book: Book }>(
-    `/import-community?${new URLSearchParams({ url })}`,
+export async function importCommunityBook(url: string, signal?: AbortSignal) {
+  const safe = trustedSourceUrl(url);
+  if (!safe) throw new Error("Unsupported publisher link");
+  const result = await request<{ book: Book }>(
+    `/import-community?${new URLSearchParams({ url: safe })}`,
     signal,
   );
+  if (isOfflineOnly(result.book)) throw new Error("Unsupported publisher link");
+  return result;
+}

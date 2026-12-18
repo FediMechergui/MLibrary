@@ -51,6 +51,8 @@ final class IncomingBookStore {
         for (File manifest : files) {
             try {
                 JSONObject record = new JSONObject(new String(Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8));
+                // An upgrade may leave an already downloaded file with a retired publisher URL.
+                record.put("sourceUrl", BookDownloadRules.sourcePage(record.optString("sourceUrl")));
                 if (new File(directory(context), record.getString("id") + ".book").isFile()) list.put(record);
             } catch (org.json.JSONException invalid) { manifest.delete(); }
         }

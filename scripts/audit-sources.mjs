@@ -1,8 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { sourceDirectory, searchCatalog } from "../server/catalog.mjs";
 import { getContent } from "../server/content.mjs";
+import { standardFileChunk } from "../server/standardebooks.mjs";
 import { getReaderFileChunk } from "../server/reading.mjs";
-import { communityFileChunk, sourceMonitor } from "../server/community.mjs";
+import { communityFileChunk } from "../server/community.mjs";
 import { upstreamDiagnostics } from "../server/upstream.mjs";
 
 // A bounded, repeatable live audit; no crawling or authentication bypass.
@@ -67,19 +68,6 @@ for (let i = 0; i < sourceDirectory.length; i += 2) {
 }
 const endpoints = [
   ["hindawi", "original publisher redirect", "https://www.hindawi.org/books/"],
-  ["standardebooks", "anonymous OPDS", "https://standardebooks.org/feeds/opds"],
-  [
-    "standardebooks",
-    "EPUB link returns landing HTML",
-    "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub",
-    "504b",
-  ],
-  [
-    "standardebooks",
-    "individual EPUB via publisher download action",
-    "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub?source=download",
-    "504b",
-  ],
   [
     "gallica",
     "document metadata",
@@ -111,6 +99,7 @@ for (let i = 0; i < endpoints.length; i += 2)
       ),
   );
 const queries = {
+  standardebooks: ["Pride and Prejudice", null, null],
   fadedpage: ["Flatland", "Le Feu", null],
   globalgrey: ["On Liberty", null, null],
   unglue: ["Mapping", "temps loups", null],
@@ -167,8 +156,8 @@ await check("archive", "restricted edition remains unavailable", async () => {
 });
 await check("archive", "actual scanned PDF bytes", async () => {
   const result = await getReaderFileChunk(
-    "abroadcranethoma00craniala",
-    "abroadcranethoma00craniala.pdf",
+    "JaneAusten-PrideandPrejudice-1sted-1813-vol1",
+    "Jane Austen, Pride and Prejudice (1st ed, 1813, vol 1).pdf",
     0,
     65535,
   );
@@ -185,6 +174,13 @@ await check("hindawi", "advertised Arabic PDF reader import", async () => {
   };
 });
 await check("standardebooks", "individual EPUB reader import", async () => {
+  const chunk = await standardFileChunk(
+    "jane-austen/pride-and-prejudice",
+    0,
+    1023,
+  );
+  if (chunk.bytes.subarray(0, 2).toString() !== "PK")
+    throw Error("Missing EPUB signature");
   const data = await getContent(
     "standardebooks:jane-austen/pride-and-prejudice",
   );
@@ -206,12 +202,8 @@ for (const [source, id] of [
       throw new Error("EPUB signature missing");
     return { bytes: result.bytes.length, total: result.size };
   });
-await check("open-slum", "provider status", async () => {
-  const data = await sourceMonitor();
-  return { status: data.stale ? "unavailable" : "pass", ...data };
-});
 await writeFile(
-  "artifacts/source-audit-1.7.json",
+  "artifacts/source-audit-play.json",
   JSON.stringify(
     {
       checkedAt: new Date().toISOString(),

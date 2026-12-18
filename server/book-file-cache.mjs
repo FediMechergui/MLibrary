@@ -58,7 +58,7 @@ async function storeResponse(response, { format, size: expected, md5 } = {}) {
       throw new Error("Incomplete publisher download");
     if (digest && digest.digest("hex") !== md5)
       throw new Error(
-        "LibGen download is incomplete or does not match this edition",
+        "Publisher download is incomplete or does not match this edition",
       );
     if (
       format === "pdf"

@@ -292,7 +292,7 @@ test("OCR passages from two pages retain separate scan regions in one quote", as
   ).toBe(true);
 });
 
-test("Anna preview is searchable locally and cover choices are discoverable", async ({
+test("Gutenberg preview is searchable locally and cover choices are discoverable", async ({
   page,
 }) => {
   const requests: string[] = [];
@@ -300,12 +300,12 @@ test("Anna preview is searchable locally and cover choices are discoverable", as
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const shelf = page.getByRole("region", {
-    name: "Anna’s Archive · metadata preview",
+    name: "Project Gutenberg",
     exact: true,
   });
   await expect(shelf.locator(".book-card").first()).toBeVisible();
   await page.screenshot({
-    path: "artifacts/v1-8-discovery-mobile.png",
+    path: "artifacts/discovery-mobile.png",
     fullPage: true,
   });
   await shelf.getByRole("button", { name: /Browse catalogue/ }).click();
@@ -315,7 +315,9 @@ test("Anna preview is searchable locally and cover choices are discoverable", as
   await expect(
     page.getByRole("button", { name: "Find alternate covers", exact: true }),
   ).toBeVisible();
-  expect(requests.some((url) => url.includes("fast_download"))).toBe(false);
+  expect(
+    requests.some((url) => url.includes("/api/discovery-preview?language=en")),
+  ).toBe(true);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

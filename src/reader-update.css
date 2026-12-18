@@ -28,17 +28,6 @@
   scroll-snap-align: start;
   min-width: 0;
 }
-.anna-connect {
-  margin-top: 12px;
-}
-.anna-connect summary {
-  cursor: pointer;
-  padding: 12px 0;
-}
-.anna-search-panel {
-  max-width: 840px;
-  margin-block: 20px;
-}
 @media (max-width: 600px) {
   .discovery-rail {
     grid-auto-columns: 142px;

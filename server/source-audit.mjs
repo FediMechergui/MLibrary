@@ -7,9 +7,9 @@ const findings = {
     "Search in Arabic or transliterated author/title. Open Contents for large works. Download fetches every section before marking the complete work offline. Large works need sufficient device storage and memory. Preserve OpenITI attribution and the CC BY-NC-SA license.",
   ],
   gutenberg: [
-    "limited",
-    "The catalogue snapshot remains searchable, but live metadata and English/French text downloads returned HTTP 503 maintenance responses on 30 November. PGLAF reports rebuilding the website. The documented mirror also timed out from this server.",
-    "Previously saved editions and the two complete starter books remain readable. Try Wikisource, another edition, or local import while the provider recovers. Refresh failures preserve the last good catalogue.",
+    "working",
+    "English and French texts opened in the reader. The indexed collection has limited Arabic coverage.",
+    "Search by title or author. The reader verifies the public-domain declaration before fetching a text.",
   ],
   wikisource: [
     "working",
@@ -18,18 +18,18 @@ const findings = {
   ],
   openlibrary: [
     "limited",
-    "Search passed in all three languages. The French Madame Bovary record now opens after checking older linked editions. The sampled English and Arabic first results still have no public download.",
+    "Search returned results in all three languages. Some works only have borrowing options or lack a confirmed open edition.",
     "The reader checks public editions in the requested language. Choose another format, search your fallback library, or import a copy you already have.",
   ],
   archive: [
     "limited",
-    "All three language searches and sampled full texts passed, along with actual PDF bytes. Restricted editions correctly stay unavailable.",
+    "Search is limited to scans with a recognized open license or public-domain statement. Restricted files remain unavailable.",
     "Automatic tries text, then EPUB/PDF when text fails. Choose PDF for scans or EPUB for reflowable text. Downloads retry interrupted chunks and save only complete files.",
   ],
   hindawi: [
     "limited",
     "The website and tested EPUB are challenged, but the publisher's advertised PDF server returned a complete 366-page Arabic book with its title and author. Search is not connected.",
-    "Paste a Safahat or Hindawi book link below. Available public PDFs up to 32 MB download into the reader and remain offline. Copyright notices stay in the file. Unavailable PDFs stop with an explanation; EPUB challenges are not bypassed.",
+    "Paste a Safahat or Hindawi book link below. Available public PDFs download into the reader and remain offline. Copyright notices stay in the file. Unavailable PDFs stop with an explanation; EPUB challenges are not bypassed.",
   ],
   gallica: [
     "limited",
@@ -38,8 +38,8 @@ const findings = {
   ],
   standardebooks: [
     "limited",
-    "The catalogue opens, but anonymous OPDS returns HTTP 401. The EPUB URL first returns HTML; the publisher's download action was verified to return actual EPUB bytes.",
-    "Paste an individual Standard Ebooks book page below. MLibrary follows its public download action, saves the EPUB and opens it automatically. The authenticated OPDS feed remains separate; use Gutenberg as your searchable fallback.",
+    "Public edition metadata is indexed from the publisher’s GitHub organization. Book availability is checked when opening an edition.",
+    "Search by title or author, or paste an individual Standard Ebooks page. The app imports the publisher’s public EPUB.",
   ],
   doab: [
     "limited",
@@ -59,16 +59,6 @@ const findings = {
 };
 export function sourceAudit(id) {
   const added = {
-    libgen: [
-      "limited",
-      "Live search and current metadata requests worked on 30 November 2026. An English EPUB and French PDF were downloaded completely and matched their catalogue hashes. Arabic metadata search also worked; not every file was tested.",
-      "Search by title or author, then open an EPUB/PDF. Downloads are checked against the exact file hash, without a fixed book-size cap. Unavailable editions keep their source-page option. Anna records also try this exact-file route.",
-    ],
-    memory: [
-      "limited",
-      "Public catalogue search works. A complete 932,712-byte EPUB was downloaded and its container verified on 30 November. The home shelf is a metadata sample; file availability varies by edition.",
-      "Search by title or author, then open a supported EPUB/PDF to import it automatically. Language filtering applies to each upstream result page. If a file is unavailable, use the source page or another edition.",
-    ],
     unglue: [
       "limited",
       "A bounded, growing OPDS snapshot is searchable; it is not the entire advertised catalogue.",
@@ -84,21 +74,19 @@ export function sourceAudit(id) {
       "Category metadata is searchable and public publisher EPUB/PDF links are resolved on demand.",
       "Choose a book to download it into the reader. Original credits and branding remain in the file; personal-use publisher terms apply.",
     ],
-    annas: [
-      "limited",
-      "A public recent-books feed and local metadata preview are searchable. The feed supplies titles and identifiers only; missing authors and languages stay unknown. A new free account signed in successfully, but search still reached DDoS-Guard. The official download API is members-only.",
-      "Opening an Anna record always offers free slow servers in the device browser. Complete verification and any queue; supported EPUB/PDF downloads import automatically on Android. A second HTTPS slow server is offered. No LibGen fallback or paid API is used for Anna records.",
-    ],
   };
   const [status, finding, solution] = added[id] || findings[id];
   return {
     status,
     finding,
     solution,
-    checkedAt: ["libgen", "annas"].includes(id)
-      ? "2026-11-30T13:00:00.000Z"
-      : id === "memory"
-        ? "2026-11-30T12:04:21.222Z"
-        : "2026-11-30T09:55:51.744Z",
+    checkedAt: [
+      "gutenberg",
+      "standardebooks",
+      "archive",
+      "openlibrary",
+    ].includes(id)
+      ? "2026-12-18T12:58:00.000Z"
+      : "2026-11-30T09:55:51.744Z",
   };
 }
