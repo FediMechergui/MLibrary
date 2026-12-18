@@ -2,6 +2,7 @@ import { useState, useCallback, useRef } from "react";
 import { get, set, del } from "idb-keyval";
 import type { AppState, Book, BookContent } from "../types";
 import { embeddedMetadata, imagePdf } from "./book-metadata";
+import { importLanguage } from "./reading-direction";
 import { hashBookFile } from "./file-hash";
 import { stampChanges } from "./library-sync";
 import { sourceTags } from "./book-tags";
@@ -182,16 +183,21 @@ export async function importBook(
     extension === "pdf" ? file : buffer,
     format,
     signal,
+    language,
   );
-  const bookLanguage = metadata.language || language;
+  signal?.throwIfAborted();
+  const text = format === "txt" ? new TextDecoder().decode(buffer) : "";
+  const title =
+    origin?.title ||
+    metadata.title ||
+    file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ");
+  const bookLanguage = importLanguage(metadata.language, language, text, title);
   const book: Book = {
     id: `local:${hash}`,
-    title:
-      origin?.title ||
-      metadata.title ||
-      file.name.replace(/\.[^.]+$/, "").replace(/_/g, " "),
+    title,
     authors: metadata.authors || [],
     language: bookLanguage,
+    languageMode: "auto",
     languages: [bookLanguage],
     source: "local",
     sourceUrl: origin?.sourceUrl || "",
@@ -206,7 +212,7 @@ export async function importBook(
     format === "txt"
       ? {
           type: "text",
-          text: new TextDecoder().decode(buffer),
+          text,
           chapters: [],
           sourceUrl: "",
           attribution: "",

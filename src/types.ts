@@ -5,6 +5,7 @@ export type Book = {
   title: string;
   authors: string[];
   language: string;
+  languageMode?: "auto" | "custom";
   languages: string[];
   source: string;
   sourceUrl: string;
@@ -140,6 +141,7 @@ export type ReaderChapter = {
 };
 export type ShelfEntry = {
   book: Book;
+  pageDirection?: "rtl" | "ltr";
   addedAt: number;
   status: "want" | "reading" | "finished";
   progress?: Progress;

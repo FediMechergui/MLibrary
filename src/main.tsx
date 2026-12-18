@@ -19,6 +19,7 @@ import "./experience.css";
 import "./palettes.css";
 import "./reading-comfort.css";
 import "./catalogue.css";
+import "./reader-controls.css";
 import { restoreReadingCheckpoints } from "./lib/reading-checkpoints";
 void restoreReadingCheckpoints().then(() => {
   ReactDOM.createRoot(document.getElementById("root")!).render(

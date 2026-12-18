@@ -23,6 +23,7 @@ export function BookDetailsEditor({
   const [cover, setCover] = useState(book.cover);
   const [coverSource, setCoverSource] = useState(book.coverSource);
   const [coverEdited, setCoverEdited] = useState(false);
+  const [languageEdited, setLanguageEdited] = useState(false);
   const [tagValue, setTagValue] = useState(
     (tags ?? sourceTags(book)).join(", "),
   );
@@ -60,6 +61,7 @@ export function BookDetailsEditor({
               .filter(Boolean)
               .slice(0, 20),
             language: lang,
+            languageMode: languageEdited ? "custom" : book.languageMode,
             languages: [lang],
             description: String(data.get("description") || "").trim(),
             publisher: String(data.get("publisher") || "").trim() || undefined,
@@ -95,7 +97,11 @@ export function BookDetailsEditor({
       <div className="book-fields-row">
         <label>
           {t("language")}
-          <select name="language" defaultValue={book.language || "en"}>
+          <select
+            name="language"
+            defaultValue={book.language || "en"}
+            onChange={() => setLanguageEdited(true)}
+          >
             <option value="en">English</option>
             <option value="fr">Français</option>
             <option value="ar">العربية</option>

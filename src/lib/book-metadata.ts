@@ -1,4 +1,5 @@
 import type { AppState, Book } from "../types";
+import { chapterLanguage, normalizeBookLanguage } from "./reading-direction";
 import { meaningfulTags } from "../../shared/book-taxonomy.mjs";
 export function updateBookDetails(
   state: AppState,
@@ -44,6 +45,7 @@ export async function embeddedMetadata(
   data: ArrayBuffer | Blob,
   format: string,
   signal?: AbortSignal,
+  fallbackLanguage = "en",
 ): Promise<Partial<Book>> {
   try {
     if (format === "pdf") {
@@ -51,12 +53,19 @@ export async function embeddedMetadata(
         const { pdfFileMetadata } = await import("./pdf-file-metadata");
         return await pdfFileMetadata(data, signal);
       }
-      const { PDFDocument } = await import("pdf-lib");
+      const { PDFDocument, PDFName, PDFString, PDFHexString } = await import(
+        "pdf-lib"
+      );
       const pdf = await PDFDocument.load(data, {
         ignoreEncryption: true,
         updateMetadata: false,
       });
+      const locale = pdf.catalog.lookup(PDFName.of("Lang"));
       return {
+        language:
+          locale instanceof PDFString || locale instanceof PDFHexString
+            ? normalizeBookLanguage(locale.decodeText())
+            : undefined,
         title: pdf.getTitle()?.trim().slice(0, 500),
         authors: (pdf.getAuthor() || "")
           .split(/;|؛/)
@@ -74,19 +83,18 @@ export async function embeddedMetadata(
     if (format === "epub" && data instanceof ArrayBuffer) {
       const { default: JSZip } = await import("jszip");
       const zip = await JSZip.loadAsync(data);
-      const xml = async (name: string) => {
+      const xml = async (name: string, limit = 2 * 1024 * 1024) => {
+        signal?.throwIfAborted();
         const entry = zip.file(name);
         if (
           !entry ||
           name.split("/").includes("..") ||
           ((entry as unknown as { _data?: { uncompressedSize?: number } })._data
-            ?.uncompressedSize || 0) >
-            2 * 1024 * 1024
+            ?.uncompressedSize || 0) > limit
         )
           throw new Error("Metadata too large");
         const text = await entry.async("string");
-        if (text.length > 2 * 1024 * 1024)
-          throw new Error("Metadata too large");
+        if (text.length > limit) throw new Error("Metadata too large");
         return new DOMParser().parseFromString(text, "application/xml");
       };
       const container = await xml("META-INF/container.xml"),
@@ -104,10 +112,45 @@ export async function embeddedMetadata(
           ]
             .map((el) => el.textContent?.trim().slice(0, 500) || "")
             .filter(Boolean);
+      const title = values("title")[0];
+      let language =
+        values("language").map(normalizeBookLanguage).find(Boolean) ||
+        normalizeBookLanguage(doc.documentElement.getAttribute("xml:lang"));
+      if (!language) {
+        // Missing package language. Only inspect small local XHTML files
+        // in spine order; skip optional cover pages and external references.
+        const chapters: Document[] = [];
+        const directory = path.slice(0, path.lastIndexOf("/") + 1);
+        const spine = doc.getElementsByTagNameNS("*", "itemref");
+        for (let i = 0; i < Math.min(3, spine.length); i++) {
+          signal?.throwIfAborted();
+          const id = spine[i].getAttribute("idref");
+          const item = id && doc.getElementById(id);
+          if (
+            !item ||
+            item.getAttribute("media-type") !== "application/xhtml+xml"
+          )
+            continue;
+          const href = item.getAttribute("href");
+          if (!href || /[:\\]/.test(href) || href.startsWith("/")) continue;
+          try {
+            chapters.push(
+              await xml(
+                directory + decodeURIComponent(href.split("#")[0]),
+                256 * 1024,
+              ),
+            );
+          } catch {
+            // A large or unavailable chapter must not discard valid metadata.
+          }
+        }
+        if (chapters.length)
+          language = chapterLanguage(chapters, fallbackLanguage, title);
+      }
       return {
-        title: values("title")[0],
+        title,
         authors: values("creator").slice(0, 20),
-        language: values("language")[0]?.split("-")[0],
+        language,
         description: values("description")[0],
         subjects: values("subject").slice(0, 30),
       };

@@ -1951,9 +1951,6 @@ button:active:not(:disabled) {
 [dir="rtl"] .hero-art-caption {
   letter-spacing: 0;
 }
-[dir="rtl"] .reader-progress-line {
-  transform: scaleX(-1);
-}
 @media (min-width: 1600px) {
   .hero {
     min-height: 420px;

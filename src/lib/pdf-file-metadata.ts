@@ -5,6 +5,7 @@ import {
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import type { Book } from "../types";
+import { normalizeBookLanguage } from "./reading-direction";
 
 /** Read PDF metadata through the same local byte ranges used by the reader. */
 export async function pdfFileMetadata(
@@ -53,13 +54,19 @@ export async function pdfFileMetadata(
   signal?.addEventListener("abort", abort, { once: true });
   try {
     const document = await task.promise;
-    const { info } = await document.getMetadata();
+    const { info, metadata } = await document.getMetadata();
     signal?.throwIfAborted();
     const value = info as Record<string, unknown>;
     const field = (name: string) =>
       typeof value[name] === "string" ? (value[name] as string) : "";
+    const xmp = metadata?.get("dc:language");
     return {
       title: field("Title").trim().slice(0, 500) || undefined,
+      language:
+        normalizeBookLanguage(field("Language")) ||
+        (Array.isArray(xmp) ? xmp : [xmp])
+          .map(normalizeBookLanguage)
+          .find(Boolean),
       authors: field("Author")
         .split(/;|؛/)
         .map((v) => v.trim())

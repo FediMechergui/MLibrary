@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Scan, Plus, Minus, ArrowsInSimple } from "@phosphor-icons/react";
 import type {
@@ -28,6 +35,7 @@ import { readingViewsText } from "../lib/reading-views-i18n";
 import { renderPdfPage, releasePdfCache } from "../lib/pdf-render-cache";
 import { experienceText } from "../lib/experience-i18n";
 import { observePdfPage } from "../lib/pdf-visibility";
+import { installReaderSwipe } from "../lib/reader-swipe";
 
 type Props = {
   pdf: PDFDocumentProxy;
@@ -79,11 +87,19 @@ function PageSurface({
     text = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(fit),
     [ready, setReady] = useState(false);
-  const [size, setSize] = useState({
-    width,
-    height: Math.min(fit ? height : Infinity, width * 1.414),
-    scale: 1,
-  });
+  // Off-screen sheets retain their actual aspect ratio. Recalculate even the
+  // placeholders on resize/zoom so a distant bookmark stays in the same place.
+  const [base, setBase] = useState<{ width: number; height: number }>();
+  const scale = base
+    ? zoom *
+      Math.min(2, width / base.width, fit ? height / base.height : Infinity)
+    : 1;
+  const size = base
+    ? { width: base.width * scale, height: base.height * scale }
+    : {
+        width: width * zoom,
+        height: Math.min(fit ? height : Infinity, width * Math.SQRT2) * zoom,
+      };
   const latest = useRef({ onReady, onError });
   latest.current = { onReady, onError };
   useEffect(() => {
@@ -98,27 +114,20 @@ function PageSurface({
     let active = true,
       layer: { cancel: () => void } | undefined;
     const controller = new AbortController();
+    const bitmap = canvas.current;
     setReady(false);
     void (async () => {
       try {
         // Set dimensions in the overscan region before rasterization finishes.
         const source = await pdf.getPage(page + 1),
-          base = source.getViewport({ scale: 1 });
+          geometry = source.getViewport({ scale: 1 });
         if (!active) return;
-        const geometry = source.getViewport({
-          scale:
-            zoom *
-            Math.min(
-              2,
-              width / base.width,
-              fit ? height / base.height : Infinity,
-            ),
-        });
-        setSize({
-          width: geometry.width,
-          height: geometry.height,
-          scale: geometry.scale,
-        });
+        setBase((previous) =>
+          previous?.width === geometry.width &&
+          previous.height === geometry.height
+            ? previous
+            : { width: geometry.width, height: geometry.height },
+        );
         const rendered = await renderPdfPage(
           pdf,
           page,
@@ -130,11 +139,6 @@ function PageSurface({
         );
         const { viewport, ratio } = rendered;
         if (!active || !canvas.current || !text.current) return;
-        setSize({
-          width: viewport.width,
-          height: viewport.height,
-          scale: viewport.scale,
-        });
         const image = canvas.current;
         image.width = Math.ceil(viewport.width * ratio);
         image.height = Math.ceil(viewport.height * ratio);
@@ -176,24 +180,23 @@ function PageSurface({
       active = false;
       controller.abort();
       layer?.cancel();
+      if (bitmap && !bitmap.isConnected) bitmap.width = bitmap.height = 0;
     };
   }, [pdf, page, width, height, fit, visible, zoom]);
   useEffect(() => {
-    if (ready && text.current)
-      paintTextMarks(
-        text.current,
-        marks.filter(
-          (m) =>
-            m.anchor.type === "pdf" && m.anchor.page === page && !m.anchor.ocr,
-        ),
-      );
+    if (!ready || !text.current) return;
+    const highlights = marks.filter(
+      (m) => m.anchor.type === "pdf" && m.anchor.page === page && !m.anchor.ocr,
+    );
+    if (highlights.length || text.current.querySelector("mark[data-mark]"))
+      paintTextMarks(text.current, highlights);
   }, [marks, ready, page]);
   return (
     <section
       className="pdf-sheet"
       data-pdf-page={page}
       ref={box}
-      style={{ minHeight: size.height }}
+      style={{ minHeight: size.height, overflowAnchor: fit ? "none" : "auto" }}
     >
       <div
         className="pdf-page"
@@ -201,7 +204,7 @@ function PageSurface({
           {
             width: size.width,
             height: size.height,
-            "--total-scale-factor": size.scale,
+            "--total-scale-factor": scale,
           } as React.CSSProperties
         }
       >
@@ -290,21 +293,13 @@ export function PdfPages(props: Props) {
     const bounds = viewport.getBoundingClientRect();
     const clientX = point?.x ?? bounds.x + bounds.width / 2;
     const clientY = point?.y ?? bounds.y + bounds.height / 2;
-    const sheets = [
-      ...viewport.querySelectorAll<HTMLElement>("[data-pdf-page]"),
-    ];
+    const hit = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>("[data-pdf-page]");
     const sheet =
-      sheets.find((el) => {
-        const b = el.getBoundingClientRect();
-        return (
-          clientY >= b.top &&
-          clientY <= b.bottom &&
-          clientX >= b.left &&
-          clientX <= b.right
-        );
-      }) ||
+      (hit && viewport.contains(hit) ? hit : null) ||
       viewport.querySelector<HTMLElement>(`[data-pdf-page="${index}"]`) ||
-      sheets[0];
+      viewport.querySelector<HTMLElement>("[data-pdf-page]");
     if (sheet) {
       const b = sheet.getBoundingClientRect();
       zoomAnchor.current = {
@@ -324,23 +319,26 @@ export function PdfPages(props: Props) {
   };
   const zoomAction = useRef(changeZoom);
   zoomAction.current = changeZoom;
-  const pageReady = (page: number) => {
-    rendered.current.add(page);
+  const pageReady = useCallback(
+    (page: number) => {
+      if (settings.mode === "flip") rendered.current.add(page);
+    },
+    [settings.mode],
+  );
+  useLayoutEffect(() => {
     const anchor = zoomAnchor.current,
       viewport = root.current;
-    if (!anchor || anchor.page !== page || !viewport) return;
+    if (!anchor || !viewport) return;
     zoomAnchor.current = null;
-    requestAnimationFrame(() => {
-      const sheet = viewport.querySelector<HTMLElement>(
-        `[data-pdf-page="${page}"]`,
-      );
-      if (!sheet) return;
-      const b = sheet.getBoundingClientRect(),
-        r = viewport.getBoundingClientRect();
-      viewport.scrollLeft += b.x + anchor.x * b.width - r.x - anchor.clientX;
-      viewport.scrollTop += b.y + anchor.y * b.height - r.y - anchor.clientY;
-    });
-  };
+    const sheet = viewport.querySelector<HTMLElement>(
+      `[data-pdf-page="${anchor.page}"]`,
+    );
+    if (!sheet) return;
+    const b = sheet.getBoundingClientRect(),
+      r = viewport.getBoundingClientRect();
+    viewport.scrollLeft += b.x + anchor.x * b.width - r.x - anchor.clientX;
+    viewport.scrollTop += b.y + anchor.y * b.height - r.y - anchor.clientY;
+  }, [zoom]);
   useEffect(() => {
     const viewport = root.current;
     if (!viewport) return;
@@ -356,8 +354,15 @@ export function PdfPages(props: Props) {
         touches[0].clientY - touches[1].clientY,
       );
     const start = (event: TouchEvent) => {
-      if (event.touches.length !== 2) return;
+      if (
+        event.touches.length !== 2 ||
+        !readerCanInteract() ||
+        document.querySelector("[data-reader-overlay]")
+      )
+        return;
       event.preventDefault();
+      // Single-finger scrolling needs no blocking touchmove handler.
+      viewport.addEventListener("touchmove", move, { passive: false });
       const point = {
         x: (event.touches[0].clientX + event.touches[1].clientX) / 2,
         y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
@@ -392,6 +397,7 @@ export function PdfPages(props: Props) {
     };
     const finish = (event: TouchEvent) => {
       if (!gesture || event.touches.length >= 2) return;
+      viewport.removeEventListener("touchmove", move);
       if (contentRoot.current) contentRoot.current.style.transform = "";
       const value = gesture;
       gesture = null;
@@ -409,7 +415,6 @@ export function PdfPages(props: Props) {
       });
     };
     viewport.addEventListener("touchstart", start, { passive: false });
-    viewport.addEventListener("touchmove", move, { passive: false });
     viewport.addEventListener("touchend", finish);
     viewport.addEventListener("touchcancel", finish);
     viewport.addEventListener("wheel", wheel, { passive: false });
@@ -462,10 +467,12 @@ export function PdfPages(props: Props) {
         });
     });
   }, []);
+  const chapterOrder = useMemo(
+    () => [...chapters].sort((a, b) => (b.page || 0) - (a.page || 0)),
+    [chapters],
+  );
   useEffect(() => {
-    const chapter = [...chapters]
-      .filter((c) => (c.page || 0) <= current)
-      .sort((a, b) => (b.page || 0) - (a.page || 0))[0];
+    const chapter = chapterOrder.find((c) => (c.page || 0) <= current);
     onProgress({
       position: current,
       total: pdf.numPages,
@@ -477,19 +484,28 @@ export function PdfPages(props: Props) {
       chapterTitle: chapter?.title,
       updatedAt: Date.now(),
     });
-  }, [current, step, pdf, onProgress, chapters]);
+  }, [current, step, pdf, onProgress, chapterOrder]);
+  const pinnedScroll = useRef<number | null>(null);
+  const scrollToSheet = (page: number) => {
+    const viewport = root.current;
+    const sheet = contentRoot.current?.children.item(page);
+    if (!viewport || !sheet) return;
+    // Move only this viewport. scrollIntoView can also move the reader shell
+    // or reset the zoomed horizontal pan, particularly for RTL documents.
+    viewport.scrollTop +=
+      sheet.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    pinnedScroll.current = viewport.scrollTop;
+  };
   const commit = async (target: number) => {
     const next =
       Math.floor(Math.max(0, Math.min(pdf.numPages - 1, target)) / step) * step;
     setIndex(next);
-    if (scrolling)
-      root.current
-        ?.querySelector(`[data-pdf-page="${next}"]`)
-        ?.scrollIntoView({ block: "start" });
-    else {
+    if (scrolling) scrollToSheet(next);
+    else if (next !== current) {
       rendered.current.clear();
       root.current?.scrollTo(0, 0);
-      await waitForPage(() => rendered.current.has(next), root.current);
+      if (settings.mode === "flip" && zoom <= 1)
+        await waitForPage(() => rendered.current.has(next), root.current);
     }
   };
   const preview = async (dir: "next" | "prev", signal?: AbortSignal) => {
@@ -544,10 +560,11 @@ export function PdfPages(props: Props) {
           ),
     [current, step, settings, scan, size, pdf, direction, zoom, pinching],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const go = (dir: "next" | "prev") => {
       if (
         scan ||
+        pinching ||
         (dir === "next" ? current + step >= pdf.numPages : current === 0)
       )
         return;
@@ -561,37 +578,72 @@ export function PdfPages(props: Props) {
       );
     };
     navigation.current = { next: () => go("next"), prev: () => go("prev") };
-  }, [current, step, settings, size, scan, direction, navigation, zoom]);
+  }, [
+    current,
+    step,
+    settings,
+    size,
+    scan,
+    pinching,
+    direction,
+    navigation,
+    zoom,
+  ]);
+  useEffect(() => {
+    const viewport = root.current;
+    if (!viewport || settings.mode === "flip" || scan || pinching || zoom > 1)
+      return;
+    return installReaderSwipe(
+      viewport,
+      direction,
+      (dir) => navigation.current?.[dir](),
+      () =>
+        zoomRef.current <= 1 &&
+        Date.now() >= suppressSelection.current &&
+        Math.abs(viewport.scrollLeft) <= 1 &&
+        viewport.scrollWidth <= viewport.clientWidth + 1,
+    );
+  }, [direction, settings.mode, navigation, scan, pinching, zoom]);
+  useLayoutEffect(() => {
+    if (scrolling) scrollToSheet(current);
+    else root.current?.scrollTo(0, 0);
+  }, [scrolling, pdf, width]);
   useEffect(() => {
     if (jump) void commit(jump.position);
   }, [jump]);
   useEffect(() => {
     if (!scrolling || !root.current) return;
-    root.current
-      .querySelector(`[data-pdf-page="${current}"]`)
-      ?.scrollIntoView({ block: "start" });
-    const visiblePages = new Set<HTMLElement>();
+    const viewport = root.current;
+    const visiblePages = new Set<number>();
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!readerCanInteract()) return;
         for (const entry of entries) {
-          const sheet = entry.target as HTMLElement;
-          if (entry.isIntersecting) visiblePages.add(sheet);
-          else visiblePages.delete(sheet);
+          const n = Number((entry.target as HTMLElement).dataset.pdfPage);
+          if (entry.isIntersecting) visiblePages.add(n);
+          else visiblePages.delete(n);
         }
-        const visible = [...visiblePages].sort(
-          (a, b) =>
-            a.getBoundingClientRect().top - b.getBoundingClientRect().top,
-        );
-        if (visible.length) setIndex(Number(visible[0].dataset.pdfPage));
+        if (!readerCanInteract() || !visiblePages.size) return;
+        // An explicit jump to a short final page can leave the preceding
+        // page in view. Keep the exact target until the reader scrolls.
+        if (
+          pinnedScroll.current !== null &&
+          Math.abs(viewport.scrollTop - pinnedScroll.current) < 1
+        )
+          return;
+        pinnedScroll.current = null;
+        setIndex(Math.min(...visiblePages));
       },
-      { root: root.current, rootMargin: "0px 0px -65% 0px", threshold: 0 },
+      {
+        root: viewport,
+        rootMargin: `0px 0px -${Math.floor(viewport.clientHeight * 0.65)}px 0px`,
+        threshold: 0,
+      },
     );
     root.current
       .querySelectorAll("[data-pdf-page]")
       .forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [scrolling, pdf]);
+  }, [scrolling, pdf, size.height]);
   const capture = () => {
     const selection = document.getSelection();
     if (
@@ -689,12 +741,45 @@ export function PdfPages(props: Props) {
       signal.removeEventListener("abort", cancel);
     }
   };
-  const pages = scrolling
-    ? Array.from({ length: pdf.numPages }, (_, n) => n)
-    : Array.from(
-        { length: Math.min(step, pdf.numPages - current) },
-        (_, n) => current + n,
-      );
+  // In continuous mode a progress tick or page-number edit must not rebuild
+  // hundreds of mounted page slots. Each sheet tracks its own visibility.
+  const first = scrolling ? 0 : current;
+  const count = scrolling ? pdf.numPages : Math.min(step, pdf.numPages - first);
+  const pages = useMemo(
+    () =>
+      Array.from({ length: count }, (_, offset) => (
+        <PageSurface
+          key={first + offset}
+          pdf={pdf}
+          page={first + offset}
+          width={width}
+          height={size.height}
+          fit={!scrolling}
+          zoom={zoom}
+          scrollRoot={root}
+          marks={marks}
+          language={language}
+          onEdit={onEdit}
+          onReady={pageReady}
+          onScan={(page, canvas) => setScan({ page, canvas })}
+          onError={onError}
+        />
+      )),
+    [
+      first,
+      count,
+      pdf,
+      width,
+      size.height,
+      scrolling,
+      zoom,
+      marks,
+      language,
+      onEdit,
+      pageReady,
+      onError,
+    ],
+  );
   return (
     <div className="pdf-reader-shell">
       <div className="pdf-zoom-toolbar" role="group" aria-label={zoomCopy.zoom}>
@@ -755,30 +840,15 @@ export function PdfPages(props: Props) {
       <div
         className={`pdf-reader mode-${settings.mode}${zoom > 1 ? " is-zoomed" : ""}`}
         ref={root}
+        dir={direction}
+        style={{ touchAction: zoom > 1 ? "pan-x pan-y" : "pan-y" }}
       >
         <div
           ref={contentRoot}
           className={spread ? "pdf-spread" : "pdf-single"}
           dir={direction}
         >
-          {pages.map((page) => (
-            <PageSurface
-              key={page}
-              pdf={pdf}
-              page={page}
-              width={width}
-              height={size.height}
-              fit={!scrolling}
-              zoom={zoom}
-              scrollRoot={root}
-              marks={marks}
-              language={language}
-              onEdit={onEdit}
-              onReady={pageReady}
-              onScan={(page, canvas) => setScan({ page, canvas })}
-              onError={onError}
-            />
-          ))}
+          {pages}
         </div>
         {scan && (
           <ScanQuote

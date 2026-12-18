@@ -1,5 +1,10 @@
 import JSZip from "jszip";
 import { prepareMobi } from "./mobi-worker-client";
+import {
+  chapterLanguage,
+  languageDirection,
+  normalizeBookLanguage,
+} from "./reading-direction";
 
 const xml = (s: string) =>
   s.replace(
@@ -28,10 +33,6 @@ export async function mobiToEpub(
       throw new Error("Invalid MOBI chapters");
     const metadata = book.metadata;
     const title = metadata.title || name.replace(/\.[^.]+$/, "");
-    const lang =
-      metadata.language && metadata.language !== "unknown"
-        ? metadata.language
-        : language;
     const zip = new JSZip();
     zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
     zip.file(
@@ -106,6 +107,14 @@ export async function mobiToEpub(
       });
       if (index % 4 === 0) await new Promise((done) => setTimeout(done, 0));
     }
+    const lang =
+      normalizeBookLanguage(metadata.language) ||
+      chapterLanguage(
+        chapters.slice(0, 3).map((chapter) => chapter.doc),
+        language,
+        title,
+      );
+    const rtl = languageDirection(lang) === "rtl";
     const links = new Set(
       chapters.flatMap((c) =>
         [...c.doc.querySelectorAll("[href]")].map(
@@ -191,7 +200,7 @@ export async function mobiToEpub(
       }
       doc.documentElement.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
       doc.documentElement.setAttribute("lang", lang);
-      if (lang.startsWith("ar")) doc.documentElement.setAttribute("dir", "rtl");
+      if (rtl) doc.documentElement.setAttribute("dir", "rtl");
       doc.title = title;
       manifest.push(
         `<item id="chapter-${chapters.indexOf(chapter)}" href="${chapter.path}" media-type="application/xhtml+xml"/>`,
@@ -229,7 +238,7 @@ export async function mobiToEpub(
     );
     zip.file(
       "book.opf",
-      `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">${xml(metadata.identifier || name)}</dc:identifier><dc:title>${xml(title)}</dc:title><dc:language>${xml(lang)}</dc:language>${metadata.author.map((author) => `<dc:creator>${xml(author)}</dc:creator>`).join("")}${metadata.subject.map((subject) => `<dc:subject>${xml(subject)}</dc:subject>`).join("")}<dc:description>${xml(metadata.description || "")}</dc:description><dc:rights>${xml(metadata.rights || "")}</dc:rights><meta property="dcterms:modified">2000-01-01T00:00:00Z</meta></metadata><manifest>${manifest.join("")}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine${lang.startsWith("ar") ? ' page-progression-direction="rtl"' : ""}>${chapters.map((_, index) => `<itemref idref="chapter-${index}"/>`).join("")}</spine></package>`,
+      `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">${xml(metadata.identifier || name)}</dc:identifier><dc:title>${xml(title)}</dc:title><dc:language>${xml(lang)}</dc:language>${metadata.author.map((author) => `<dc:creator>${xml(author)}</dc:creator>`).join("")}${metadata.subject.map((subject) => `<dc:subject>${xml(subject)}</dc:subject>`).join("")}<dc:description>${xml(metadata.description || "")}</dc:description><dc:rights>${xml(metadata.rights || "")}</dc:rights><meta property="dcterms:modified">2000-01-01T00:00:00Z</meta></metadata><manifest>${manifest.join("")}<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest><spine${rtl ? ' page-progression-direction="rtl"' : ""}>${chapters.map((_, index) => `<itemref idref="chapter-${index}"/>`).join("")}</spine></package>`,
     );
     let coverData: string | null = null;
     if (cover && zip.file(cover)) {
