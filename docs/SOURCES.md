@@ -1,6 +1,6 @@
 # Source research and integration status
 
-**1.12.0 Play candidate** · See [the current catalogue](PLAY-CATALOG.md) for the active providers, edition grouping, legacy lookup and limitations. The current app has no live Anna’s Archive, Library Genesis, Memory of the World or Open SLUM connection.
+**1.12.0** · See [the current catalogue](PLAY-CATALOG.md) for the active providers, edition grouping, legacy lookup and limitations. The current app has no live Anna’s Archive, Library Genesis, Memory of the World or Open SLUM connection.
 
 ## Historical findings by release
 

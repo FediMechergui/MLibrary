@@ -1,6 +1,6 @@
-# MLibrary 1.12.0 · Play catalogue candidate
+# MLibrary 1.12.0 · Catalogue and editions
 
-This branch changes which providers MLibrary contacts. Test the web client and Android build against the matching preview API. Existing installations continue using the production API until promotion.
+The [web app](https://mlibrary-fedimechergui.netlify.app) and [GitHub Android release](RELEASE-1.12.0.md) use the production catalogue. Install the GitHub release to switch from the Android preview to production.
 
 ## Finding a book
 
@@ -17,7 +17,7 @@ An exact source ID, a shared DOAB/OAPEN handle, a valid normalized ISBN, or matc
 
 ## Existing references
 
-[Anna's Archive's operator notice](https://annas-archive.gl/) says the team lost access to its servers and data. There is no verified live database connection in this build. The Play candidate drops live Anna's Archive, Library Genesis, Memory of the World and Open SLUM routes. Existing offline copies and shelf records are retained. No credential, proxy or mirror is required.
+The [operator notice from Anna's Archive](https://annas-archive.gl/) says the team lost access to its servers and data. Version 1.12.0 retires live connections to Anna's Archive, Library Genesis, Memory of the World and Open SLUM. Existing offline copies and shelf records are retained. No credential, proxy or mirror is required.
 
 The search box accepts a known old MD5 or record link. The backend maps 101 historical IDs to bibliographic titles, then looks for those titles in the active catalogues. Unknown references prompt a title/author search. The app strips URL query strings and fragments before sending pasted links to MLibrary. Never paste a token or account link.
 
@@ -29,4 +29,4 @@ Run `npm test`, `npm run build`, and `npm run test:e2e`. Run `node scripts/audit
 
 On 18 December 2026 the 77 sample checks across 14 sources yielded 61 passes, seven unavailable files and nine failed requests. The failures affected Gallica, QDL, Hindawi and OAPEN. Cached Gallica text and a Hindawi PDF still worked. The OAPEN rate-limit case subsequently received a tested source fallback. Separate checks retrieved PDF bytes from three licensed DOAB publisher links and a complete Standard Ebooks EPUB. Coverage varies by book and network.
 
-Before promoting the matching API, review provider terms, attribution, artwork and distribution territories, and test existing clients. Rebuild the store bundle against the stable production API after promotion. Follow [store readiness](STORE-READINESS.md) for upload signing, account and listing requirements.
+Before Google Play submission, review provider terms, attribution, artwork and distribution territories. Rebuild the store bundle against the production API. Follow [store readiness](STORE-READINESS.md) for upload signing, account and listing requirements.

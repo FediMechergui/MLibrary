@@ -5,7 +5,7 @@ The owner does not yet have a Google Play Console account. No Play listing or su
 ## Build and signing
 
 - The application ID is `app.mlibrary.reader`. Version 1.12.0 uses code 25, supports Android 8+ and targets SDK 36.
-- The [Play catalogue candidate](PLAY-CATALOG.md) uses the preview API for testing. Rebuild with the stable API before submission. Review licences and territory restrictions for books and cover art against the [Play intellectual property policy](https://support.google.com/googleplay/android-developer/answer/9888072?hl=en).
+- The [catalogue](PLAY-CATALOG.md) is live in production. The earlier store test bundle uses the preview API. Rebuild with the production API before submission. Review licences and territory restrictions for books and cover art against the [Play intellectual property policy](https://support.google.com/googleplay/android-developer/answer/9888072?hl=en).
 - `scripts/setup-signing.ps1` creates a permanent RSA-4096 upload key under ignored `.private/`. The password is protected with Windows DPAPI for the signing account. The directory ACL permits that account and SYSTEM.
 - Run `npm run android:store` to build the non-debuggable signed AAB and a release APK. Signing variables exist only for the build process; neither password nor private key is committed or uploaded.
 - The generated public certificate is `artifacts/MLibrary-upload-certificate.pem`. Register this as the upload certificate when enrolling in Play App Signing; let Play generate the distribution signing key.

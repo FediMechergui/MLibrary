@@ -1,6 +1,8 @@
 # MLibrary
 
-**1.12.0 Play candidate** · [Catalogue coverage, edition grouping and verification](docs/PLAY-CATALOG.md) · [Store preparation](docs/STORE-READINESS.md). Search includes the Standard Ebooks publisher index and refreshed DOAB/OAPEN records. Matching results share one card with separate edition choices. Old archive references can resolve to titles, and previously saved files remain on the device.
+**[MLibrary 1.12.0 for Android](https://github.com/FediMechergui/MLibrary/releases/tag/v1.12.0)** · [Release notes](docs/RELEASE-1.12.0.md) · [Catalogue coverage](docs/PLAY-CATALOG.md) · [Store preparation](docs/STORE-READINESS.md)
+
+Search includes the Standard Ebooks publisher index and refreshed DOAB/OAPEN records. Matching results share one card with separate edition choices. Old archive references can resolve to titles, and previously saved files remain on the device.
 
 ## Earlier releases
 
