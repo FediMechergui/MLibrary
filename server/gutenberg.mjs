@@ -48,7 +48,13 @@ export function fromTuple(row) {
     issued: row[5],
   };
 }
+let pending;
 export async function loadIndex() {
+  return (pending ??= readIndex().finally(() => {
+    pending = undefined;
+  }));
+}
+async function readIndex() {
   if (memo && Date.now() - memoAt < 3600000) return memo;
   let bytes;
   if (
@@ -74,18 +80,21 @@ const normalize = (value) =>
     .normalize("NFKD")
     .replace(/[\u0300-\u036f\u064B-\u065F]/g, "")
     .toLocaleLowerCase();
+const searchKeys = new WeakMap();
 export async function searchGutenberg({ q, language, page }) {
   const index = await loadIndex();
   const terms = normalize(q).split(/\s+/).filter(Boolean);
+  let keys = searchKeys.get(index);
+  if (terms.length && !keys) {
+    keys = index.rows.map((row) =>
+      normalize([row[1], ...row[3], ...row[4]].join(" ")),
+    );
+    searchKeys.set(index, keys);
+  }
   const rows = index.rows.filter(
-    (r) =>
-      (language === "all" || r[2].includes(language)) &&
-      (!terms.length ||
-        terms.every((term) =>
-          normalize(`${r[1]} ${r[3].join(" ")} ${r[4].join(" ")}`).includes(
-            term,
-          ),
-        )),
+    (row, i) =>
+      (language === "all" || row[2].includes(language)) &&
+      terms.every((term) => keys[i].includes(term)),
   );
   if (!q)
     rows.sort((a, b) => {

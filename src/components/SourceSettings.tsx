@@ -14,28 +14,13 @@ import type {
 import { sourceText } from "../lib/source-i18n";
 import { translator } from "../lib/i18n";
 import { QdlImport } from "./QdlImport";
-import { AnnaLibrary, CommunityImport } from "./CommunitySources";
+import { CommunityImport } from "./CommunitySources";
+import { canSearch, searchableSources } from "../lib/catalogue-sources";
 import {
   importStandardBook,
   importOpenAccessBook,
   importCollectionBook,
 } from "../lib/api";
-const names: Record<string, string> = {
-  annas: "Anna’s Archive",
-  memory: "Memory of the World",
-  libgen: "Library Genesis",
-  openiti: "OpenITI · KITAB",
-  unglue: "Unglue.it",
-  fadedpage: "Faded Page",
-  globalgrey: "Global Grey",
-  gutenberg: "Project Gutenberg",
-  wikisource: "Wikisource",
-  openlibrary: "Open Library",
-  archive: "Internet Archive",
-  oapen: "OAPEN Library",
-  doab: "Directory of Open Access Books",
-  gallica: "Gallica · BnF",
-};
 export function FormatChoice({
   language,
   value,
@@ -90,13 +75,14 @@ export function SourceSettings({
     <div className="source-list">
       {sources.map((source, i) => {
         const config = state.sources[source.id] || {};
-        const connected = !!names[source.id];
+        const connected = canSearch(source.id);
         const fallback =
-          config.fallback ||
-          (source.languages[0] === "ar" ||
-          ["gallica", "gutenberg"].includes(source.id)
-            ? "wikisource"
-            : "gutenberg");
+          config.fallback && canSearch(config.fallback)
+            ? config.fallback
+            : source.languages[0] === "ar" ||
+                ["gallica", "gutenberg"].includes(source.id)
+              ? "wikisource"
+              : "gutenberg";
         const language =
           config.language ||
           (source.languages.length === 1 ? source.languages[0] : "all");
@@ -127,18 +113,9 @@ export function SourceSettings({
               <h3>{source.name}</h3>
               <p>{source.description}</p>
               {source.id === "qdl" && <QdlImport language={state.language} />}
-              {source.id === "annas" && (
-                <AnnaLibrary language={state.language} />
-              )}
               <details className="source-settings">
                 <summary>{t("settings")}</summary>
-                {[
-                  "unglue",
-                  "fadedpage",
-                  "globalgrey",
-                  "memory",
-                  "libgen",
-                ].includes(source.id) && (
+                {["unglue", "fadedpage", "globalgrey"].includes(source.id) && (
                   <CommunityImport
                     source={source.id}
                     language={state.language}
@@ -217,7 +194,7 @@ export function SourceSettings({
                         patch(source.id, { fallback: e.target.value })
                       }
                     >
-                      {Object.entries(names)
+                      {Object.entries(searchableSources)
                         .filter(([id]) => id !== source.id)
                         .map(([id, name]) => (
                           <option key={id} value={id}>

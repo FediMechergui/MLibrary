@@ -124,7 +124,7 @@ test("archive ranges accept multi-gigabyte files without downloading the full bo
   t.mock.method(globalThis, "fetch", async (url, options) => {
     if (String(url).includes("/metadata/"))
       return Response.json({
-        metadata: { title: "Large original scan" },
+        metadata: { title: "Large original scan", rights: "Public Domain" },
         files: [{ name: "scan.pdf", format: "Text PDF", size: String(size) }],
       });
     assert.equal(options.headers.Range, `bytes=${size - 10}-${size - 1}`);

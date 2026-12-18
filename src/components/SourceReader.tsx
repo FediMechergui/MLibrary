@@ -2,12 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { BookOpen, ArrowLeft, UploadSimple } from "@phosphor-icons/react";
 import type { BookContent, Language, Progress } from "../types";
-import {
-  annaSlowLinks,
-  openNativeSource,
-  trustedSourceUrl,
-} from "../lib/source-view";
-import { AnnaDownload } from "./AnnaDownload";
+import { openNativeSource, trustedSourceUrl } from "../lib/source-view";
 import { readerText } from "../lib/reader-i18n";
 import { QdlImport } from "./QdlImport";
 import { qdlUrl } from "../lib/book-import";
@@ -59,8 +54,8 @@ export function SourceReader({
     window.addEventListener("message", listener);
     return () => window.removeEventListener("message", listener);
   }, [onProgress]);
-  if (annaSlowLinks(content.url))
-    return <AnnaDownload url={content.url} language={language} />;
+  if (!url || !trustedSourceUrl(content.url))
+    return <p role="alert">{r("providerOpenError")}</p>;
   return (
     <div
       className={`source-reader ${content.available ? "has-edition" : "needs-edition"}`}

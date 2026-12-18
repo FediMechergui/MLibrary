@@ -6,6 +6,7 @@
   NODE_VERSION = "22"
 [functions]
   node_bundler = "esbuild"
+[functions.api]
   included_files = ["server/data/*.gz"]
 [functions.catalog-sync]
   schedule = "17 * * * *"

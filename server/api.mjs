@@ -2,10 +2,10 @@ import {
   communityEdition,
   communityFileChunk,
   communityStatus,
-  sourceMonitor,
 } from "./community.mjs";
 import { communityLink, communitySources } from "./community-parsers.mjs";
 import {
+  discoveryPreview,
   sourceDirectory,
   searchCatalog,
   validateSearch,
@@ -29,7 +29,6 @@ import { coverOptions, coverOptionsInput } from "./covers.mjs";
 import { coverBackfillRequest } from "./cover-backfill.mjs";
 import { passageRequest } from "./passage-assist.mjs";
 import { bookTags, tagsInput } from "./book-tags.mjs";
-import { discoveryPreview } from "./annas.mjs";
 import {
   standardBook,
   standardFileChunk,
@@ -84,9 +83,12 @@ export default async function handler(request) {
       });
     }
     if (path === "/discovery-preview")
-      return Response.json(discoveryPreview(), {
-        headers: { ...headers, "Cache-Control": "public, max-age=900" },
-      });
+      return Response.json(
+        await discoveryPreview(url.searchParams.get("language")),
+        {
+          headers: { ...headers, "Cache-Control": "public, max-age=900" },
+        },
+      );
     if (path === "/covers") {
       const data = await coverOptions(coverOptionsInput(url.searchParams));
       return Response.json(data, {
@@ -103,13 +105,11 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.11.3", time: new Date().toISOString() },
+        { status: "ok", version: "1.12.0", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
       return Response.json(communityStatus(), { headers });
-    if (path === "/source-monitor")
-      return Response.json(await sourceMonitor(), { headers });
     if (path === "/import-community") {
       const { source, id } = communityLink(url.searchParams.get("url") || "");
       return Response.json(
@@ -183,7 +183,7 @@ export default async function handler(request) {
           { status: 400, headers },
         );
       return Response.json(data, {
-        status: data.sources.length ? 200 : 503,
+        status: data.sources.length || !data.errors.length ? 200 : 503,
         headers: {
           ...headers,
           "Cache-Control":
@@ -213,7 +213,23 @@ export default async function handler(request) {
       });
     }
     if (path === "/file") {
-      const data = communitySources.includes(url.searchParams.get("source"))
+      const source = url.searchParams.get("source");
+      if (
+        source &&
+        ![
+          ...communitySources,
+          "archive",
+          "oapen",
+          "doab",
+          "standardebooks",
+          "hindawi",
+        ].includes(source)
+      )
+        return Response.json(
+          { error: "Unsupported file source" },
+          { status: 400, headers },
+        );
+      const data = communitySources.includes(source)
         ? await communityFileChunk(
             url.searchParams.get("source"),
             url.searchParams.get("id") || "",

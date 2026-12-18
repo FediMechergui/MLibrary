@@ -140,7 +140,7 @@ test("indexed search never waits for live providers and keeps source selection v
   assert.ok(
     result.sources.every(
       (s) =>
-        !["archive", "openlibrary", "wikisource", "libgen"].includes(s.source),
+        !["archive", "openlibrary", "wikisource"].includes(s.source),
     ),
   );
   assert.throws(

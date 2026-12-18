@@ -199,13 +199,12 @@ test("rate limiting stops requests rather than retrying or switching identities"
       headers: { "Retry-After": "60" },
     });
   });
-  await assert.rejects(
-    openAccessContent("oapen", "900003"),
-    (error) => error.status === 429,
-  );
-  await assert.rejects(
-    openAccessContent("oapen", "900004"),
-    (error) => error.status === 429,
-  );
+  for (const id of ["900003", "900004"]) {
+    const content = await openAccessContent("oapen", id);
+    assert.equal(content.type, "source");
+    assert.equal(content.reason, "rate-limited");
+    assert.ok(content.url.endsWith("/" + id));
+    assert.equal(content.file, undefined);
+  }
   assert.equal(requests, 1);
 });

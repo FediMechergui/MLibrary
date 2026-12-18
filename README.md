@@ -1,5 +1,9 @@
 # MLibrary
 
+**1.12.0 Play candidate** · [Catalogue coverage, edition grouping and verification](docs/PLAY-CATALOG.md) · [Store preparation](docs/STORE-READINESS.md). Search includes the Standard Ebooks publisher index and refreshed DOAB/OAPEN records. Matching results share one card with separate edition choices. Old archive references can resolve to titles, and previously saved files remain on the device.
+
+## Earlier releases
+
 **Version 1.11.0:** [Understand your reading](https://github.com/FediMechergui/MLibrary/releases/tag/v1.11.0). Patient highlighting, passage translation and explanation in English, French and Arabic, and meaningful editable genres and themes. [Release details](docs/RELEASE-1.11.0.md).
 
 Passage translation and explanation are active through Gemini's free tier, with English, French and Arabic answers. The provider key stays in the Netlify backend. Tags, highlighting and quote saving also work without AI. [Configuration and privacy](docs/PASSAGE-ASSISTANCE.md).
@@ -16,7 +20,7 @@ A multilingual book-discovery and reading app for the web and Android. React 19,
 
 **Repository:** https://github.com/FediMechergui/MLibrary
 
-**Version 1.7.0:** [Android update](https://github.com/FediMechergui/MLibrary/releases/tag/v1.7.0). Immersive fullscreen, finger-controlled page folds, searchable chapters and chapter bookmarks, alternate edition covers, and more resilient source requests/refreshes. [Release details](docs/RELEASE-1.7.md) · [Current 15-source audit](docs/SOURCE-AUDIT-1.7.md).
+**Version 1.7.0:** [Android update](https://github.com/FediMechergui/MLibrary/releases/tag/v1.7.0). Immersive fullscreen, finger-controlled page folds, searchable chapters and chapter bookmarks, alternate edition covers, and more resilient source requests/refreshes. [Release details](docs/RELEASE-1.7.md) · [1.7 source audit](docs/SOURCE-AUDIT-1.7.md).
 
 **Version 1.6.0:** [Android release](https://github.com/FediMechergui/MLibrary/releases/tag/v1.6.0). Faded Page, Global Grey and Unglue.it add **11,157 source editions** with automatic download into the offline reader. Anna’s Archive has browser-assisted search/import; Open SLUM supplies provider status. [Coverage, verification and limitations](docs/CANDIDATES-1.6.md).
 

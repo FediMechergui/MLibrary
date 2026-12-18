@@ -82,6 +82,23 @@ async function offlineFlag(page: Page) {
   );
 }
 
+test("denied binary access offers a different edition without saving partial content", async ({
+  page,
+}) => {
+  await page.route("**/api/file?**", (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: "Publisher approval needed" },
+    }),
+  );
+  await catalogue(page);
+  await expect(page.locator(".unavailable-edition")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Find another edition" }),
+  ).toBeVisible();
+  expect((await savedFile(page)).present).toBe(false);
+});
+
 test("EPUB downloads open automatically, keep attribution, and reopen offline", async ({
   page,
 }) => {

@@ -24,32 +24,40 @@ const bundled = await build({
     },
   ],
 });
-const { annaSlowLinks } = await import(
+const { trustedSourceUrl } = await import(
   `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString("base64")}`
 );
-const id = "8336332bf5877e3adbfb60ac70720cd5";
-
-test("Anna book and existing slow links use only HTTPS free servers and retain the book identifier", () => {
-  for (const path of [`/md5/${id}`, `/slow_download/${id}/1/8/`]) {
-    const links = annaSlowLinks(
-      `https://fr.annas-archive.gl${path}?token=private`,
+test("retired publisher links in old shelves cannot open a browser or downloader", () => {
+  for (const host of [
+    "annas-archive.gl",
+    "fr.annas-archive.gd",
+    "annas-archive.pk",
+    "libgen.la",
+    "libgen.gl",
+    "library.memoryoftheworld.org",
+    "open-slum.org",
+  ]) {
+    assert.equal(
+      trustedSourceUrl(`https://${host}/slow_download/example/0/0`),
+      null,
     );
-    assert.deepEqual(links, {
-      primary: `https://fr.annas-archive.gl/slow_download/${id}/0/0`,
-      alternate: `https://fr.annas-archive.gl/slow_download/${id}/0/2`,
-      book: `https://fr.annas-archive.gl/md5/${id}`,
-    });
   }
 });
-test("Anna actions reject unrelated hosts, credentials, malformed IDs and fast APIs", () => {
+test("source browsing permits publisher HTTPS links and the OpenITI attribution path only", () => {
   for (const url of [
-    `https://annas-archive.gd.evil.test/md5/${id}`,
-    `http://annas-archive.gd/md5/${id}`,
-    `https://user:password@annas-archive.gd/md5/${id}`,
-    `https://annas-archive.gd:8443/md5/${id}`,
-    "https://annas-archive.gd/md5/../../private",
-    "https://annas-archive.gd/dyn/api/fast_download.json",
-    "https://annas-archive.gd/search?q=book",
+    "https://www.qdl.qa/en",
+    "https://www.safahat.org/books/123/",
+    "https://github.com/OpenITI/RELEASE/blob/abc/test",
+    "https://openiti.org/",
+    "https://standardebooks.org/ebooks",
   ])
-    assert.equal(annaSlowLinks(url), null, url);
+    assert.equal(trustedSourceUrl(url), url);
+  for (const url of [
+    "https://github.com/someone-else/RELEASE/blob/abc/test",
+    "https://www.qdl.qa.evil.test/en",
+    "http://openlibrary.org/works/OL123W",
+    "https://name:pass@openlibrary.org/works/OL123W",
+    "https://openlibrary.org:8443/",
+  ])
+    assert.equal(trustedSourceUrl(url), null);
 });

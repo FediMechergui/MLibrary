@@ -17,12 +17,8 @@ public final class BookDownloadRules {
             if (host.equals("unglue.it") || host.equals("files.unglue.it")) return "unglue";
             if (host.equals("www.fadedpage.com")) return "fadedpage";
             if (host.equals("www.globalgreyebooks.com")) return "globalgrey";
-            if (host.equals("library.memoryoftheworld.org")) return "memory";
-            if (host.equals("libgen.la") || host.equals("libgen.gl")) return "libgen";
             // DOAB records can lead to an OAPEN-hosted public edition.
             if (host.equals("library.oapen.org") || host.equals("directory.doabooks.org")) return "openaccess";
-            for (String domain : new String[]{"annas-archive.gd", "annas-archive.gl", "annas-archive.pk"})
-                if (host.equals(domain) || host.endsWith("." + domain)) return "annas";
             return "";
         } catch (Exception error) { return ""; }
     }
@@ -31,29 +27,10 @@ public final class BookDownloadRules {
     }
     public static boolean publisherDownload(String value, String source) {
         if ("qdl".equals(source)) return qdlPdf(value);
-        if (publisherPage(value, source)) return true;
-        if ("libgen".equals(source)) try {
-            URI uri = new URI(value);
-            return value.length() <= 4096 && "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
-                && "cdn3.booksdl.lc".equals(uri.getHost()) && "/get.php".equals(uri.getRawPath());
-        } catch (Exception ignored) { }
-        // HTTPS hosts in the provider's public get_slow_download_domains and
-        // get_slowest_download_domains (2026-11-30). Never derive hosts from page content.
-        if ("annas".equals(source)) try {
-            URI uri = new URI(value);
-            return value.length() <= 4096 && "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
-                && ("wbsg8v.xyz".equals(uri.getHost()) || "momot.rs".equals(uri.getHost())
-                    || "b4mcx2ml.net".equals(uri.getHost()) || "asuycdg6.org".equals(uri.getHost()));
-        } catch (Exception ignored) { }
-        return false;
+        return publisherPage(value, source);
     }
     public static boolean qdlPage(String value) {
-        try {
-            URI uri = new URI(value);
-            return value.length() <= 4096 && "https".equals(uri.getScheme())
-                && ("www.qdl.qa".equals(uri.getHost()) || "qdl.qa".equals(uri.getHost()))
-                && uri.getUserInfo() == null && uri.getPort() == -1;
-        } catch (Exception error) { return false; }
+        return publisherPage(value, "qdl");
     }
     public static boolean qdlPdf(String value) {
         if (!qdlPage(value)) return false;
@@ -62,21 +39,13 @@ public final class BookDownloadRules {
             && !uri.getRawPath().contains("..");
     }
     public static String sourcePage(String value) {
-        if (publisher(value).isEmpty()) return "";
+        String source = publisher(value);
+        if (source.isEmpty()) return "";
         URI uri = URI.create(value);
-        if (qdlPage(value)) return "https://www.qdl.qa" + uri.getRawPath();
-        if ("annas".equals(publisher(value))) {
-            java.util.regex.Matcher md5 = java.util.regex.Pattern.compile("^/(?:md5/|slow_download/)([a-f0-9]{32})(?:/|$)").matcher(uri.getRawPath());
-            if (md5.find()) return "https://" + uri.getHost() + "/md5/" + md5.group(1);
-        }
+        if ("qdl".equals(source)) return "https://www.qdl.qa" + uri.getRawPath();
         // Preserve the public Faded Page identifier, never account/download query tokens.
-        String query = "fadedpage".equals(publisher(value)) && uri.getRawQuery() != null && uri.getRawQuery().matches("pid=[0-9A-Z]{8}") ? "?" + uri.getRawQuery() : "";
-        if ("libgen".equals(publisher(value)) && uri.getRawQuery() != null) {
-            java.util.regex.Matcher md5 = java.util.regex.Pattern.compile("(?:^|&)md5=([a-f0-9]{32})(?:&|$)").matcher(uri.getRawQuery());
-            if (md5.find()) return "https://" + uri.getHost() + "/file.php?md5=" + md5.group(1);
-        }
-        String fragment = "memory".equals(publisher(value)) && uri.getRawFragment() != null && uri.getRawFragment().matches("/book/[a-f0-9-]{36}") ? "#" + uri.getRawFragment() : "";
-        return "https://" + uri.getHost() + uri.getRawPath() + query + fragment;
+        String query = "fadedpage".equals(source) && uri.getRawQuery() != null && uri.getRawQuery().matches("pid=[0-9A-Z]{8}") ? "?" + uri.getRawQuery() : "";
+        return "https://" + uri.getHost() + uri.getRawPath() + query;
     }
     public static String name(String value, String mime) throws IOException {
         String clean = (value == null ? "" : value).replace('\\', '/');

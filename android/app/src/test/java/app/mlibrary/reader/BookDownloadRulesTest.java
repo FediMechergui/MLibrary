@@ -18,25 +18,30 @@ public class BookDownloadRulesTest {
         rejected("invalid", "<html>Verification required</html>".getBytes(StandardCharsets.UTF_8), "book.mobi", -1);
         rejected("invalid", new byte[100], "book.azw3", -1);
     }
-    @Test public void annaSlowServersAllowProviderHostsAndKeepOnlyPublicBookAttribution() {
-        String hash = "8336332bf5877e3adbfb60ac70720cd5";
-        for (String host : new String[]{"wbsg8v.xyz", "momot.rs", "b4mcx2ml.net", "asuycdg6.org"}) {
-            assertTrue(BookDownloadRules.publisherDownload("https://" + host + "/download/book.pdf", "annas"));
-            assertFalse(BookDownloadRules.publisherDownload("https://" + host + ".evil.test/download/book.pdf", "annas"));
-            assertFalse(BookDownloadRules.publisherDownload("http://" + host + "/download/book.pdf", "annas"));
-            assertFalse(BookDownloadRules.publisherDownload("https://user:private@" + host + "/book.pdf", "annas"));
-            assertFalse(BookDownloadRules.publisherDownload("https://" + host + "/book.pdf", "libgen"));
+    @Test public void retiredPublishersCannotOpenDownloadOrPersistLinks() {
+        for (String url : new String[]{
+            "https://annas-archive.gd/search?q=history",
+            "https://fr.annas-archive.gl/slow_download/8336332bf5877e3adbfb60ac70720cd5/0/2",
+            "https://annas-archive.pk/md5/8336332bf5877e3adbfb60ac70720cd5",
+            "https://libgen.la/file.php?md5=a422afa97f6e6728f67a2fc566c5e600",
+            "https://libgen.gl/get.php?md5=a422afa97f6e6728f67a2fc566c5e600",
+            "https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152",
+            "https://open-slum.org/", "https://www.open-slum.org/"
+        }) {
+            assertEquals(url, "", BookDownloadRules.publisher(url));
+            assertEquals(url, "", BookDownloadRules.sourcePage(url));
+            for (String source : new String[]{"annas", "libgen", "memory", "openslum", "qdl", "openaccess", "", null}) {
+                assertFalse(url, BookDownloadRules.publisherPage(url, source));
+                assertFalse(url, BookDownloadRules.publisherDownload(url, source));
+            }
         }
-        assertEquals("https://fr.annas-archive.gl/md5/" + hash, BookDownloadRules.sourcePage("https://fr.annas-archive.gl/slow_download/" + hash + "/0/2?token=temporary"));
-        assertFalse(BookDownloadRules.publisherDownload("https://127.0.0.1/book.pdf", "annas"));
     }
-    @Test public void libgenUsesObservedMirrorsAndRetainsOnlyThePublicHash() {
-        String hash = "a422afa97f6e6728f67a2fc566c5e600";
-        assertEquals("libgen", BookDownloadRules.publisher("https://libgen.la/file.php?md5=" + hash));
-        assertTrue(BookDownloadRules.publisherDownload("https://cdn3.booksdl.lc/get.php?md5=" + hash + "&key=PUBLICLINK", "libgen"));
-        assertFalse(BookDownloadRules.publisherDownload("https://cdn3.booksdl.lc.evil.test/get.php", "libgen"));
-        assertFalse(BookDownloadRules.publisherDownload("https://cdn3.booksdl.lc/account", "libgen"));
-        assertEquals("https://libgen.gl/file.php?md5=" + hash, BookDownloadRules.sourcePage("https://libgen.gl/get.php?md5=" + hash + "&key=temporary"));
+    @Test public void downloadRedirectsCannotUseRetiredMirrors() {
+        for (String host : new String[]{"wbsg8v.xyz", "momot.rs", "b4mcx2ml.net", "asuycdg6.org", "cdn3.booksdl.lc"}) {
+            String url = "https://" + host + "/get.php?md5=a422afa97f6e6728f67a2fc566c5e600";
+            for (String source : new String[]{"annas", "libgen", "unglue", "openaccess", "fadedpage", "globalgrey", "qdl"})
+                assertFalse(host, BookDownloadRules.publisherDownload(url, source));
+        }
     }
     @Test public void openAccessBrowserCanImportOapenButNeverUnlistedPublishers() {
         assertEquals("openaccess", BookDownloadRules.publisher("https://directory.doabooks.org/handle/20.500.12854/184783"));
@@ -46,16 +51,18 @@ public class BookDownloadRulesTest {
         assertEquals("https://library.oapen.org/handle/20.500.12657/100945", BookDownloadRules.sourcePage("https://library.oapen.org/handle/20.500.12657/100945?session=private"));
     }
     @Test public void publisherBrowserUsesFixedHostsAndStripsPrivateQueryParameters() {
-        assertEquals("annas", BookDownloadRules.publisher("https://annas-archive.gd/search?q=history"));
+        assertEquals("unglue", BookDownloadRules.publisher("https://unglue.it/"));
         assertTrue(BookDownloadRules.publisherDownload("https://files.unglue.it/ebf/abcd.epub", "unglue"));
-        assertFalse(BookDownloadRules.publisherDownload("https://www.fadedpage.com/link.php?file=20140519.epub", "annas"));
-        for (String url : new String[]{"https://annas-archive.gd.evil.test/book", "https://user:secret@annas-archive.gd/book", "http://annas-archive.gd/book", "https://127.0.0.1/book.epub", "file:///private/book"}) assertEquals("", BookDownloadRules.publisher(url));
-        assertEquals("https://annas-archive.gd/md5/abc", BookDownloadRules.sourcePage("https://annas-archive.gd/md5/abc?key=secret"));
+        assertFalse(BookDownloadRules.publisherDownload("https://www.fadedpage.com/link.php?file=20140519.epub", "unglue"));
+        for (String url : new String[]{"https://unglue.it.evil.test/book", "https://user:secret@unglue.it/book", "http://unglue.it/book", "https://127.0.0.1/book.epub", "file:///private/book"}) assertEquals("", BookDownloadRules.publisher(url));
+        assertEquals("https://unglue.it/book", BookDownloadRules.sourcePage("https://unglue.it/book?key=secret"));
         assertEquals("https://www.fadedpage.com/showbook.php?pid=201410E7", BookDownloadRules.sourcePage("https://www.fadedpage.com/showbook.php?pid=201410E7"));
     }
     @Test public void browserAndDownloadsStayOnPublisher() {
         assertTrue(BookDownloadRules.qdlPage("https://www.qdl.qa/en/archive/81055/vdc_100023807156.0x000001"));
         assertTrue(BookDownloadRules.qdlPdf("https://www.qdl.qa/download/pdf/81055_vdc_100023807156.0x000001_en.pdf"));
+        assertTrue(BookDownloadRules.publisherDownload("https://qdl.qa/download/pdf/81055_vdc_100023807156.0x000001_ar.pdf", "qdl"));
+        assertFalse(BookDownloadRules.publisherDownload("https://www.qdl.qa/en/archive/book", "qdl"));
         for (String url : new String[]{"http://www.qdl.qa/en", "https://www.qdl.qa.evil.test/a", "https://evil.test@www.qdl.qa/en", "https://www.qdl.qa:8443/en", "javascript:alert(1)", "file:///data/private", "intent://qdl.qa", "https://www.qdl.qa\\@evil.test/a"}) assertFalse(url, BookDownloadRules.qdlPage(url));
         for (String url : new String[]{"https://www.qdl.qa/en", "https://www.qdl.qa/download/pdf/81055_../secret_en.pdf", "https://www.qdl.qa/download/pdf/81055_%2e%2e_en.pdf", "https://iiif.qdl.qa/download/pdf/81055_test_en.pdf"}) assertFalse(url, BookDownloadRules.qdlPdf(url));
     }
@@ -108,9 +115,6 @@ public class BookDownloadRulesTest {
         catch (IOException error) { assertEquals("unsupported", error.getMessage()); }
     }
     @Test public void attributionNeverPersistsSessionParameters() {
-        assertEquals("memory", BookDownloadRules.publisher("https://library.memoryoftheworld.org/"));
-        assertEquals("", BookDownloadRules.publisher("https://library.memoryoftheworld.org.evil.test/"));
-        assertEquals("https://library.memoryoftheworld.org/#/book/976737d4-071b-5469-8323-f63e02102152", BookDownloadRules.sourcePage("https://library.memoryoftheworld.org/?token=private#/book/976737d4-071b-5469-8323-f63e02102152"));
         assertEquals("https://www.qdl.qa/en/archive/book", BookDownloadRules.sourcePage("https://qdl.qa/en/archive/book?token=private#fragment"));
         assertEquals("", BookDownloadRules.sourcePage("https://other.test/book"));
     }

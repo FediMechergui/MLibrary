@@ -55,7 +55,8 @@ import { readerText } from "../lib/reader-i18n";
 import { MarkEditor } from "./ReadingNotes";
 import { PaletteSetting } from "./PaletteToggle";
 import { SourcePanel } from "./SourceReader";
-import { AnnaDownload } from "./AnnaDownload";
+import { trustedSourceUrl } from "../lib/source-view";
+import { isOfflineOnly } from "../lib/catalogue-sources";
 import { FormatChoice } from "./SourceSettings";
 import { sourceText } from "../lib/source-i18n";
 import { selectedOffsets } from "../lib/selection";
@@ -723,7 +724,7 @@ export default function Reader({
             <button className="text-button" onClick={onFindEdition}>
               {r("findEdition")}
             </button>
-            {book.sourceUrl && (
+            {!isOfflineOnly(book) && trustedSourceUrl(book.sourceUrl) && (
               <button
                 className="button secondary"
                 onClick={() => setSourceView(book.sourceUrl)}
@@ -784,14 +785,16 @@ export default function Reader({
                 jump={jump}
                 onError={setError}
               />
-            ) : book.source === "annas" ? (
-              <AnnaDownload url={content.url} language={state.language} />
             ) : (
               <div className="reader-message unavailable-edition">
                 <BookOpen size={40} weight="thin" />
                 <h2>{r("unreadable")}</h2>
-                <p>{r("unavailableCopy")}</p>
-                {content.url && (
+                <p>
+                  {r(
+                    isOfflineOnly(book) ? "archivedSource" : "unavailableCopy",
+                  )}
+                </p>
+                {trustedSourceUrl(content.url) && (
                   <button
                     className="button secondary"
                     onClick={() => setSourceView(content.url)}
@@ -802,15 +805,17 @@ export default function Reader({
                 {content.reason && (
                   <p className="edition-reason">
                     {st(
-                      content.reason === "restricted"
-                        ? "restricted"
-                        : content.reason === "format"
-                          ? "unavailable"
-                          : content.reason === "missing"
-                            ? "missing"
-                            : content.reason === "no-edition"
-                              ? "noEdition"
-                              : "noFile",
+                      content.reason === "rights"
+                        ? "unverifiedRights"
+                        : content.reason === "restricted"
+                          ? "restricted"
+                          : content.reason === "format"
+                            ? "unavailable"
+                            : content.reason === "missing"
+                              ? "missing"
+                              : content.reason === "no-edition"
+                                ? "noEdition"
+                                : "noFile",
                     )}
                   </p>
                 )}
@@ -1159,7 +1164,7 @@ export default function Reader({
                       ? content.attribution
                       : book.rights}
                   </p>
-                  {book.sourceUrl && (
+                  {!isOfflineOnly(book) && trustedSourceUrl(book.sourceUrl) && (
                     <button
                       className="text-button"
                       onClick={() => setSourceView(book.sourceUrl)}

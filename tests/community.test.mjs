@@ -12,7 +12,6 @@ import {
   searchCommunity,
   communityFileChunk,
   communityContent,
-  parseSourceMonitor,
 } from "../server/community.mjs";
 import { parseBookId } from "../server/content.mjs";
 
@@ -119,14 +118,6 @@ test("publisher session is used for download; HTML is never accepted as an EPUB"
     communityFileChunk("fadedpage", "20990101", "epub", -1, 1023),
     /range/,
   );
-});
-test("availability monitor never adds arbitrary domains or interprets PROTECTED as readable", () => {
-  const r = parseSourceMonitor(
-    '<li><a class="domain-link" href="https://annas-archive.gd">Archive</a><span>PROTECTED</span></li><li><a class="domain-link" href="https://evil.test">UP</a></li>',
-  );
-  assert.equal(r.length, 3);
-  assert.equal(r[0].status, "PROTECTED");
-  assert.equal(r[1].status, "UNKNOWN");
 });
 
 test("unindexed Unglue works resolve the public format-selection page after a MOBI-only feed", async t => {

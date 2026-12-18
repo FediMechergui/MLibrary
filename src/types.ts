@@ -17,6 +17,8 @@ export type Book = {
   year?: number;
   downloads?: number;
   isbn?: string[];
+  editionKey?: string;
+  alternatives?: Book[];
   coverSource?: string;
   originalCover?: string | null;
   coverMode?: "auto" | "custom";

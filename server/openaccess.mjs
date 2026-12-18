@@ -16,11 +16,14 @@ const repositories = {
   },
 };
 const editions = new Map(),
+  pending = new Map(),
+  pendingText = new Map(),
   queues = new Map(),
+  nextStarts = new Map(),
   cooldowns = new Map();
 const files = createBookFileCache({ ttl: 600000 });
 export function openAccessId(source, id) {
-  if (!repositories[source] || !/^\d{1,10}$/.test(id))
+  if (!Object.hasOwn(repositories, source) || !/^\d{1,10}$/.test(id))
     throw new Error("Invalid open-access edition");
   return id;
 }
@@ -52,6 +55,7 @@ export function openAccessLink(value) {
 export function approvedFile(value) {
   let url;
   try {
+    if (/(?:^|\/)\.{1,2}(?:\/|$)|\\|%(?:2e|2f|5c)/i.test(value)) return null;
     url = new URL(value);
   } catch {
     return null;
@@ -72,12 +76,37 @@ export function approvedFile(value) {
     /^\/bitstream\/(?:handle\/)?20\.500\.12657\/\d{1,10}\//.test(url.pathname)
   )
     return url;
+  if (url.search) return null;
+  // Only the public book paths supplied by the publisher in DOAB metadata.
+  if (
+    url.hostname === "mts.intechopen.com" &&
+    /^\/storage\/books\/\d{1,10}\/authors_book\/authors_book\.pdf$/.test(
+      url.pathname,
+    )
+  )
+    return url;
+  if (
+    url.hostname === "intech-files.s3.amazonaws.com" &&
+    /^\/[A-Za-z0-9]{18}\/\d{1,10}_Authors_Book%20(?:\(|%28)\d{4}-\d{2}-\d{2}%20\d{2}(?::|%3A)\d{2}(?::|%3A)\d{2}(?:\)|%29)\.pdf$/i.test(
+      url.pathname,
+    )
+  )
+    return url;
+  if (
+    url.hostname === "www.logos-verlag.de" &&
+    /^\/ebooks\/OA\/97[89](?:-?\d){10}\.pdf$/i.test(url.pathname)
+  )
+    return url;
+  if (
+    url.hostname === "www.openbookpublishers.com" &&
+    /^\/10\.11647\/OBP\.\d{4,6}\.(?:pdf|epub)$/i.test(url.pathname)
+  )
+    return url;
   if (
     url.hostname === "www.ledizioni.it" &&
     /^\/(?:stag\/)?wp-content\/uploads\/\d{4}\/\d{2}\/[^/]+\.(?:pdf|epub)$/i.test(
       url.pathname,
-    ) &&
-    !url.search
+    )
   )
     return url;
   return null;
@@ -89,13 +118,17 @@ async function pacedFetch(url, options = {}) {
   const turn = previous
     .catch(() => {})
     .then(async () => {
+      const wait = (nextStarts.get(host) || 0) - Date.now();
+      if (wait > 0 && !(cooldowns.get(host) > Date.now()))
+        await new Promise((resolve) => setTimeout(resolve, wait));
       if ((cooldowns.get(host) || 0) > Date.now())
         throw Object.assign(
           new Error("The source is limiting requests. Please try again later."),
           { status: 429 },
         );
-      await new Promise((resolve) =>
-        setTimeout(resolve, host === "library.oapen.org" ? 5000 : 1200),
+      nextStarts.set(
+        host,
+        Date.now() + (host === "library.oapen.org" ? 5000 : 1200),
       );
     });
   queues.set(host, turn);
@@ -162,7 +195,13 @@ async function downloadResponse(value, headers = {}) {
       const location = response.headers.get("location");
       await response.body?.cancel();
       const next = location && approvedFile(new URL(location, url).href);
-      if (!next || next.hostname !== url.hostname)
+      if (
+        !next ||
+        next.hostname !== url.hostname ||
+        (oapenId(url.href)
+          ? oapenId(next.href) !== oapenId(url.href)
+          : next.pathname !== url.pathname)
+      )
         throw new Error("Unsupported publisher redirect");
       url = next;
       continue;
@@ -193,6 +232,18 @@ function fields(root, path) {
     )
     .filter(Boolean);
 }
+const isPublicLicense = (value) =>
+  /^(?:CC[ -]BY(?:[ -]NC)?(?:[ -](?:ND|SA))?(?: \d\.\d)?|CC0|https?:\/\/creativecommons\.org\/(?:licenses\/by(?:-nc)?(?:-nd|-sa)?|publicdomain\/(?:zero|mark))\/\d\.\d(?:\/(?:legalcode|deed(?:\.[a-z-]+)?))?\/?)$/i.test(
+    value,
+  );
+const isOpen = (value) =>
+  /^(?:info:eu-repo\/semantics\/openAccess|open access)$/i.test(value) ||
+  isPublicLicense(value);
+const denied = (value) =>
+  /(?:all rights reserved|closed access|restricted access|not open access|\/(?:closed|restricted)Access)$/i.test(
+    value,
+  );
+
 export function parseOpenAccessRecord(source, id, xml) {
   openAccessId(source, id);
   if (/<!DOCTYPE|<!ENTITY/i.test(xml))
@@ -251,11 +302,8 @@ export function parseOpenAccessRecord(source, id, xml) {
               )
               .map((f) => f.textContent.trim()),
           );
-  const open = [...rights, ...licenses].some((r) =>
-    /^(?:info:eu-repo\/semantics\/openAccess|open access|CC[ -]BY(?:[- ][A-Z]+)*|https?:\/\/creativecommons\.org\/(?:licenses|publicdomain)\/[^\s]+)$/i.test(
-      r,
-    ),
-  );
+  const declarations = [...rights, ...licenses];
+  const open = declarations.some(isOpen) && !declarations.some(denied);
   if (!title) throw new Error("Repository metadata has no title");
   const languages = get("dc:language", "dc.language").map(
     (l) => ({ eng: "en", fra: "fr", fre: "fr", ara: "ar" })[l] || l,
@@ -293,9 +341,12 @@ export function parseOpenAccessRecord(source, id, xml) {
       }[data.format];
       const url = approvedFile(data.url);
       const size = Number(data.size);
+      const fileRights = [data.rightsuri, data.rights].filter(Boolean);
       if (
         format &&
         url &&
+        (!fileRights.length ||
+          (fileRights.some(isOpen) && !fileRights.some(denied))) &&
         oapenId(url.href) === id &&
         Number.isSafeInteger(size) &&
         size > 0
@@ -303,9 +354,24 @@ export function parseOpenAccessRecord(source, id, xml) {
         downloads.push({ format, url: url.href, size });
     }
   } else if (open) {
+    const doi = values(record, "oapen:identifierdoi")[0]
+      ?.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+      .toLowerCase();
+    const seen = new Set();
     for (const value of values(record, "dc:identifier")) {
       const url = approvedFile(value);
-      if (url && /\.(pdf|epub)$/i.test(url.pathname))
+      if (!url || seen.has(url.href)) continue;
+      seen.add(url.href);
+      if (!oapenId(url.href) && !declarations.some(isPublicLicense)) continue;
+      if (
+        url.hostname === "www.openbookpublishers.com" &&
+        url.pathname
+          .slice(1)
+          .replace(/\.(?:pdf|epub)$/i, "")
+          .toLowerCase() !== doi
+      )
+        continue;
+      if (/\.(pdf|epub)$/i.test(url.pathname))
         downloads.push({
           format: /\.epub$/i.test(url.pathname) ? "epub" : "pdf",
           url: url.href,
@@ -322,6 +388,13 @@ export async function openAccessEdition(source, id) {
   const key = `${source}:${id}`,
     cached = editions.get(key);
   if (cached?.until > Date.now()) return cached.value;
+  if (pending.has(key)) return pending.get(key);
+  const job = loadEdition(source, id).finally(() => pending.delete(key));
+  pending.set(key, job);
+  return job;
+}
+async function loadEdition(source, id) {
+  const key = `${source}:${id}`;
   const repo = repositories[source];
   const url = new URL(`https://${repo.host}/oai/request`);
   url.search = new URLSearchParams({
@@ -329,47 +402,122 @@ export async function openAccessEdition(source, id) {
     metadataPrefix: source === "oapen" ? "xoai" : "oai_dc",
     identifier: `oai:${repo.host}:${repo.prefix}/${id}`,
   });
-  const xml = (
-    await readBytes(
-      await checkedResponse(await pacedFetch(url)),
-      2 * 1024 * 1024,
+  const response = await checkedResponse(await pacedFetch(url));
+  if (
+    /^(?:text\/html|application\/xhtml\+xml)\b/i.test(
+      response.headers.get("content-type") || "",
     )
-  ).toString("utf8");
+  ) {
+    await response.body?.cancel();
+    throw Object.assign(
+      new Error("Repository returned an access page instead of metadata"),
+      { status: 403 },
+    );
+  }
+  const xml = (await readBytes(response, 2 * 1024 * 1024)).toString("utf8");
   const edition = parseOpenAccessRecord(source, id, xml);
   if (source === "doab" && edition.open) {
+    const publisher = edition.downloads.filter((file) => !oapenId(file.url));
     const linkedId = edition.downloads
       .map((file) => oapenId(file.url))
       .find(Boolean);
-    if (linkedId) {
-      const linked = await openAccessEdition("oapen", linkedId);
+    if (publisher.length) {
+      // Prefer an independently licensed direct file from this publisher.
+      edition.downloads = publisher;
+    } else if (linkedId) {
+      // A linked repository must verify availability for its own edition.
+      // Do not use DOAB's raw bitstream URL after a denial or mismatch.
+      edition.downloads = [];
+      edition.book.formats = [];
+      let linked;
+      try {
+        linked = await openAccessEdition("oapen", linkedId);
+      } catch (error) {
+        if (![401, 403, 404, 410, 429].includes(error.status)) throw error;
+        // Keep the public DOAB entry usable, without caching a transient denial.
+        return { ...edition, unavailable: error.status };
+      }
       if (
         linked.open &&
-        linked.book.languages.some((l) => edition.book.languages.includes(l))
+        linked.book.languages.some(
+          (l) => l !== "und" && edition.book.languages.includes(l),
+        )
       ) {
         edition.downloads = linked.downloads;
-        edition.book.formats = linked.book.formats;
       }
     }
+    edition.book.formats = [
+      ...new Set(edition.downloads.map((file) => file.format.toUpperCase())),
+    ];
   }
+  if (!edition.downloads.length) return edition;
   if (editions.size >= 128) editions.delete(editions.keys().next().value);
   editions.set(key, { value: edition, until: Date.now() + 600000 });
   return edition;
 }
+function sourceResult(
+  source,
+  id,
+  status,
+  attribution = repositories[source].name,
+) {
+  const repo = repositories[source];
+  return {
+    type: "source",
+    available: false,
+    reason:
+      status === 429
+        ? "rate-limited"
+        : [401, 403].includes(status)
+          ? "restricted"
+          : "missing",
+    url: `https://${repo.host}/handle/${repo.prefix}/${id}`,
+    attribution,
+    message:
+      status === 429
+        ? "The repository is limiting requests. Try again later, choose another edition, or import your copy."
+        : "This edition is unavailable for direct reading. Check the repository, choose another edition, or import your copy.",
+  };
+}
+function downloadText(url) {
+  if (pendingText.has(url)) return pendingText.get(url);
+  const job = downloadResponse(url)
+    .then(async (response) => {
+      const bytes = await readBytes(response, 4 * 1024 * 1024);
+      const body = bytes.toString("utf8");
+      if (!body.trim() || /^\s*<(?:!doctype|html|\?xml)/i.test(body))
+        return null;
+      return body;
+    })
+    .finally(() => pendingText.delete(url));
+  pendingText.set(url, job);
+  return job;
+}
 export async function openAccessContent(source, id, format = "auto") {
-  const edition = await openAccessEdition(source, id);
+  openAccessId(source, id);
+  let edition;
+  try {
+    edition = await openAccessEdition(source, id);
+  } catch (error) {
+    if (![401, 403, 404, 410, 429].includes(error.status)) throw error;
+    return sourceResult(source, id, error.status);
+  }
   const { book, downloads } = edition;
   const attribution = `${repositories[source].name} · ${book.rights}`;
+  if (edition.unavailable)
+    return sourceResult(source, id, edition.unavailable, attribution);
   const text = downloads.find(
     (file) => file.format === "text" && file.size <= 4 * 1024 * 1024,
   );
   if ((format === "auto" || format === "text") && text) {
-    const bytes = await readBytes(
-      await downloadResponse(text.url),
-      4 * 1024 * 1024,
-    );
-    const body = bytes.toString("utf8");
-    if (!body.trim() || /^\s*<(?:!doctype|html)/i.test(body))
-      throw new Error("The repository did not return book text");
+    let body;
+    try {
+      body = await downloadText(text.url);
+    } catch (error) {
+      if (![401, 403, 404, 410, 429].includes(error.status)) throw error;
+      return sourceResult(source, id, error.status, attribution);
+    }
+    if (!body) return sourceResult(source, id, null, attribution);
     return {
       type: "text",
       text: body,

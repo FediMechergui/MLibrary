@@ -1,9 +1,11 @@
+import { groupBooks } from "../shared/catalog-books.mjs";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
   useLayoutEffect,
+  useMemo,
   lazy,
   Suspense,
 } from "react";
@@ -68,11 +70,16 @@ import { lockModalScroll } from "./lib/modal-scroll";
 import { importErrorMessage } from "./lib/import-error";
 import { useAutoTags } from "./lib/use-auto-tags";
 import { studioText } from "./lib/studio-i18n";
-import { openNativeSource } from "./lib/source-view";
+import { openNativeSource, trustedSourceUrl } from "./lib/source-view";
 import { useLibrarySync } from "./lib/use-library-sync";
 import { LibraryBackup } from "./components/LibraryBackup";
 import { DiscoveryPreview } from "./components/DiscoveryPreview";
-import { AnnaLibrary } from "./components/CommunitySources";
+import {
+  canSearch,
+  isOfflineOnly,
+  searchableSources,
+  sourceNames,
+} from "./lib/catalogue-sources";
 import { readingViewsText } from "./lib/reading-views-i18n";
 import { ReadingDesk } from "./components/ReadingDesk";
 import { experienceText } from "./lib/experience-i18n";
@@ -84,25 +91,6 @@ import { useAutoCovers } from "./lib/use-auto-covers";
 import { comfortText } from "./lib/comfort-i18n";
 const Reader = lazy(() => import("./components/Reader"));
 type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
-const sourceNames: Record<string, string> = {
-  annas: "Anna’s Archive",
-  memory: "Memory of the World",
-  libgen: "Library Genesis",
-  openiti: "OpenITI · KITAB",
-  unglue: "Unglue.it",
-  fadedpage: "Faded Page",
-  globalgrey: "Global Grey",
-  gutenberg: "Project Gutenberg",
-  wikisource: "Wikisource",
-  openlibrary: "Open Library",
-  archive: "Internet Archive",
-  standardebooks: "Standard Ebooks",
-  hindawi: "Hindawi / Safahat",
-  oapen: "OAPEN Library",
-  gallica: "Gallica · BnF",
-  doab: "Directory of Open Access Books",
-  local: "MLibrary",
-};
 const genreKeys: MessageKey[] = [
   "allBooks",
   "fiction",
@@ -132,7 +120,7 @@ export default function App() {
   const experience = experienceText(state.language);
   const st = sourceText(state.language);
   const excludedSources = Object.entries(state.sources)
-    .filter(([, p]) => p.enabled === false)
+    .filter(([id, p]) => canSearch(id) && p.enabled === false)
     .map(([id]) => id)
     .sort()
     .join(",");
@@ -141,9 +129,22 @@ export default function App() {
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [shelfTag, setShelfTag] = useState("");
   const [tab, setTab] = useState<Tab>("discover");
-  const [featured, setFeatured] = useState<Book[]>([]);
+  const [starters, setStarters] = useState<Book[]>([]);
+  const featured = useMemo(
+    () =>
+      groupBooks(
+        starters.filter(
+          (book) => state.sources[book.source]?.enabled !== false,
+        ),
+      ),
+    [starters, state.sources],
+  );
+  const [editions, setEditions] = useState<Book[]>([]);
   const [detail, setDetail] = useState<Book | null>(null);
   const [editingDetails, setEditingDetails] = useState<string | null>(null);
+  useEffect(() => {
+    if (editingDetails && editingDetails !== detail?.id) setEditingDetails(null);
+  }, [editingDetails, detail?.id]);
   const [reading, setReading] = useState<Book | null>(null);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -154,6 +155,13 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  useEffect(() => {
+    if (source === "all") {
+      setPage(1);
+      setResult(null);
+    }
+  }, [source, excludedSources]);
   const [refresh, setRefresh] = useState(0);
   const [toast, setToast] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
@@ -242,7 +250,7 @@ export default function App() {
       .then((data) => {
         if (!Array.isArray(data.books))
           throw new Error("Invalid starter collection");
-        setFeatured(data.books);
+        setStarters(data.books);
       })
       .catch(() =>
         setError(
@@ -278,6 +286,17 @@ export default function App() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    const receive = (data: SearchResult) => {
+      if (controller.signal.aborted) return;
+      setResult((previous) =>
+        page === 1
+          ? data
+          : {
+              ...data,
+              books: groupBooks([...(previous?.books || []), ...data.books]),
+            },
+      );
+    };
     const timer = setTimeout(
       () =>
         searchBooks(
@@ -291,43 +310,9 @@ export default function App() {
               : {}),
           },
           controller.signal,
-          (data) => {
-            if (controller.signal.aborted) return;
-            setResult((previous) =>
-              page > 1
-                ? {
-                    ...data,
-                    books: [
-                      ...new Map(
-                        [...(previous?.books || []), ...data.books].map((b) => [
-                          b.id,
-                          b,
-                        ]),
-                      ).values(),
-                    ],
-                  }
-                : data,
-            );
-          },
+          receive,
         )
-          .then((data) => {
-            if (controller.signal.aborted) return;
-            setResult((previous) =>
-              page > 1
-                ? {
-                    ...data,
-                    books: [
-                      ...new Map(
-                        [...(previous?.books || []), ...data.books].map((b) => [
-                          b.id,
-                          b,
-                        ]),
-                      ).values(),
-                    ],
-                  }
-                : data,
-            );
-          })
+          .then(receive)
           .catch((e) => {
             if (!controller.signal.aborted) setError(e.message);
           })
@@ -347,6 +332,7 @@ export default function App() {
     genre,
     page,
     refresh,
+    searchAttempt,
     isBrowse,
     excludedSources,
   ]);
@@ -415,8 +401,38 @@ export default function App() {
   };
   const changeFilter = (fn: () => void) => {
     fn();
+    setSearchAttempt((attempt) => attempt + 1);
     setPage(1);
     setResult(null);
+  };
+  const browseSource = (provider: string) => {
+    const language = state.sources[provider]?.language || "all";
+    changeFilter(() => {
+      setSource(provider);
+      setBookLanguage(language);
+    });
+  };
+  const findEdition = (book: Book) => {
+    const fallback = state.sources[book.source]?.fallback;
+    const title = book.title.trim().slice(0, 160);
+    setReading(null);
+    setDetail(null);
+    setQuery(title);
+    changeFilter(() => {
+      setSearch(title);
+      setBookLanguage(
+        ["en", "fr", "ar"].includes(book.language) ? book.language : "all",
+      );
+      setSource(
+        fallback &&
+          canSearch(fallback) &&
+          state.sources[fallback]?.enabled !== false
+          ? fallback
+          : "all",
+      );
+      setGenre("allBooks");
+    });
+    goTab("discover");
   };
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -451,6 +467,7 @@ export default function App() {
       const imported = state.shelf[book.id]?.book || book;
       if (read) openBook(imported);
       else {
+        setEditions([]);
         setDetail(imported);
         setEditingDetails(imported.id);
       }
@@ -534,12 +551,22 @@ export default function App() {
       ),
     );
   const renderCard = (candidate: Book) => {
-    const book = state.shelf[candidate.id]?.book || candidate;
+    const choices = [candidate, ...(candidate.alternatives || [])].map(
+      ({ alternatives, ...record }) => state.shelf[record.id]?.book || record,
+    );
+    const book =
+      choices.find((item) => state.shelf[item.id]?.offline) ||
+      choices.find((item) => state.shelf[item.id]) ||
+      choices[0];
+    const showBook = () => {
+      setEditions(choices);
+      setDetail(book);
+    };
     return (
       <article className="book-card" key={book.id}>
         <button
           className="book-open"
-          onClick={() => setDetail(book)}
+          onClick={showBook}
           aria-label={book.title}
         >
           <BookCover book={book} />
@@ -548,11 +575,7 @@ export default function App() {
           </span>
         </button>
         <div className="book-card-info">
-          <button
-            className="title-button"
-            onClick={() => setDetail(book)}
-            dir="auto"
-          >
+          <button className="title-button" onClick={showBook} dir="auto">
             <h3>{book.title}</h3>
           </button>
           <p dir="auto">
@@ -561,7 +584,9 @@ export default function App() {
           </p>
           <div className="book-meta">
             <span>
-              {book.access === "read" ? (
+              {isOfflineOnly(book) ? (
+                r("archivedEdition")
+              ) : book.access === "read" ? (
                 <>
                   <span className="status-dot" />
                   {t("readable")}
@@ -569,14 +594,14 @@ export default function App() {
               ) : book.formats.includes("SCAN") ? (
                 t("scan")
               ) : (
-                sourceNames[book.source]
+                sourceNames[book.source] || r("archivedEdition")
               )}
             </span>
             <button
               className={`icon-button save-button ${state.shelf[book.id] ? "is-saved" : ""}`}
               aria-label={state.shelf[book.id] ? t("saved") : t("save")}
               onClick={() =>
-                state.shelf[book.id] ? setDetail(book) : saveBook(book)
+                state.shelf[book.id] ? showBook() : saveBook(book)
               }
             >
               <BookmarkSimple
@@ -613,17 +638,7 @@ export default function App() {
             book={reading}
             initialMark={initialMark}
             onImport={(file) => void handleImport(file, true)}
-            onFindEdition={() => {
-              setReading(null);
-              setQuery(reading.title);
-              changeFilter(() => {
-                setSearch(reading.title);
-                setBookLanguage(reading.language || "all");
-                setSource(state.sources[reading.source]?.fallback || "all");
-                setGenre("allBooks");
-              });
-              goTab("discover");
-            }}
+            onFindEdition={() => findEdition(reading)}
             state={state}
             update={update}
             onClose={() => setReading(null)}
@@ -837,9 +852,13 @@ export default function App() {
                   language={state.language}
                   entries={entries}
                   featured={featured}
+                  sources={state.sources}
                   minutes={todayMinutes}
                   onRead={openBook}
-                  onDetails={setDetail}
+                  onDetails={({ alternatives, ...book }) => {
+                    setEditions([book, ...(alternatives || [])]);
+                    setDetail(book);
+                  }}
                   onImport={() => input.current?.click()}
                   onExplore={() =>
                     document.getElementById("catalogue")?.scrollIntoView({
@@ -849,9 +868,7 @@ export default function App() {
                         : "smooth",
                     })
                   }
-                  onSource={(provider) =>
-                    changeFilter(() => setSource(provider))
-                  }
+                  onSource={browseSource}
                   onPreferences={() => setPreferencesOpen(true)}
                   onQdl={() => {
                     const url = `https://www.qdl.qa/${state.language === "ar" ? "ar" : "en"}`;
@@ -868,23 +885,12 @@ export default function App() {
                   language={state.language}
                   sources={state.sources}
                   renderCard={renderCard}
-                  onBrowse={(provider) =>
-                    changeFilter(() => setSource(provider))
-                  }
+                  onBrowse={browseSource}
+                  featured={featured}
                 />
               )}
               {isBrowse && (
                 <HabitSummary state={state} onOpen={() => goTab("journey")} />
-              )}
-              {source === "annas" && !isBrowse && (
-                <section className="anna-search-panel">
-                  <p>{readingViewsText(state.language).annaHint}</p>
-                  <AnnaLibrary
-                    language={state.language}
-                    initialQuery={query}
-                    key={search}
-                  />
-                </section>
               )}
               <section id="catalogue" className="catalogue-section">
                 <div className="section-heading">
@@ -934,18 +940,13 @@ export default function App() {
                         }
                       >
                         <option value="all">{t("allSources")}</option>
-                        {Object.entries(sourceNames)
-                          .filter(
-                            ([key]) =>
-                              !["local", "standardebooks", "hindawi"].includes(
-                                key,
-                              ),
-                          )
-                          .map(([key, name]) => (
+                        {Object.entries(searchableSources).map(
+                          ([key, name]) => (
                             <option key={key} value={key}>
                               {name}
                             </option>
-                          ))}
+                          ),
+                        )}
                       </select>
                     </label>
                   </div>
@@ -1067,86 +1068,62 @@ export default function App() {
             </>
           )}
           {tab === "discover" && isBrowse && (
-            <>
-              {isBrowse && (
-                <>
+            <section className="qdl-discovery">
+              <div>
+                <span className="eyebrow">Qatar Digital Library</span>
+                <p>{studioText(state.language)("qdlHint")}</p>
+                <button
+                  className="button secondary"
+                  onClick={() => {
+                    const url = `https://www.qdl.qa/${state.language === "ar" ? "ar" : "en"}`;
+                    if (window.Capacitor?.isNativePlatform())
+                      void openNativeSource(url, state.language).catch(() =>
+                        setSourceView(url),
+                      );
+                    else setSourceView(url);
+                  }}
+                >
+                  <GlobeHemisphereWest size={20} />
+                  {studioText(state.language)("qdl")}
+                </button>
+              </div>
+              <div className="qdl-selections">
+                {[
+                  {
+                    id: "vdc_100023697729.0x000001",
+                    title: "كتاب في سنة الشمس بالإرصاد",
+                    author: "Thābit ibn Qurrah · ثابت بن قرّة",
+                  },
+                  {
+                    id: "vdc_100157836372.0x00000c",
+                    title: "كتاب العمل بالكرة الفلكية",
+                    author: "Qusṭā ibn Lūqā · قسطا بن لوقا",
+                  },
+                  {
+                    id: "vdc_100025475046.0x000001",
+                    title:
+                      "Three treatises on astrology, astronomy and time-keeping",
+                    author: "British Library · Or 7716",
+                  },
+                ].map((item) => (
                   <button
-                    className="text-button home-qdl-link"
+                    key={item.id}
                     onClick={() => {
-                      const url = `https://annas-archive.gd/search?lang=${state.language}`;
+                      const url = `https://www.qdl.qa/en/archive/81055/${item.id}`;
                       if (window.Capacitor?.isNativePlatform())
                         void openNativeSource(url, state.language).catch(() =>
                           setSourceView(url),
                         );
-                      else window.open(url, "_blank", "noopener,noreferrer");
+                      else setSourceView(url);
                     }}
                   >
-                    <GlobeHemisphereWest size={17} />
-                    {state.language === "ar"
-                      ? "البحث في Anna’s Archive"
-                      : state.language === "fr"
-                        ? "Rechercher sur Anna’s Archive"
-                        : "Search Anna’s Archive"}
+                    <span dir="auto">{item.title}</span>
+                    <small dir="auto">{item.author}</small>
+                    <ArrowUpRight size={18} />
                   </button>
-                  <section className="qdl-discovery">
-                    <div>
-                      <span className="eyebrow">Qatar Digital Library</span>
-                      <p>{studioText(state.language)("qdlHint")}</p>
-                      <button
-                        className="button secondary"
-                        onClick={() => {
-                          const url = `https://www.qdl.qa/${state.language === "ar" ? "ar" : "en"}`;
-                          if (window.Capacitor?.isNativePlatform())
-                            void openNativeSource(url, state.language).catch(
-                              () => setSourceView(url),
-                            );
-                          else setSourceView(url);
-                        }}
-                      >
-                        <GlobeHemisphereWest size={20} />
-                        {studioText(state.language)("qdl")}
-                      </button>
-                    </div>
-                    <div className="qdl-selections">
-                      {[
-                        {
-                          id: "vdc_100023697729.0x000001",
-                          title: "كتاب في سنة الشمس بالإرصاد",
-                          author: "Thābit ibn Qurrah · ثابت بن قرّة",
-                        },
-                        {
-                          id: "vdc_100157836372.0x00000c",
-                          title: "كتاب العمل بالكرة الفلكية",
-                          author: "Qusṭā ibn Lūqā · قسطا بن لوقا",
-                        },
-                        {
-                          id: "vdc_100025475046.0x000001",
-                          title:
-                            "Three treatises on astrology, astronomy and time-keeping",
-                          author: "British Library · Or 7716",
-                        },
-                      ].map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => {
-                            const url = `https://www.qdl.qa/en/archive/81055/${item.id}`;
-                            if (window.Capacitor?.isNativePlatform())
-                              void openNativeSource(url, state.language).catch(
-                                () => setSourceView(url),
-                              );
-                            else setSourceView(url);
-                          }}
-                        >
-                          <span dir="auto">{item.title}</span>
-                          <small dir="auto">{item.author}</small>
-                          <ArrowUpRight size={18} />
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                </>
-              )}
-            </>
+                ))}
+              </div>
+            </section>
           )}
           {tab === "library" && (
             <>
@@ -1382,7 +1359,9 @@ export default function App() {
             <div className="detail-cover">
               <BookCover book={detail} large />
               <span className="detail-source">
-                {sourceNames[detail.source]}
+                {isOfflineOnly(detail)
+                  ? r("archivedEdition")
+                  : sourceNames[detail.source]}
               </span>
             </div>
             <div className="detail-body">
@@ -1391,6 +1370,45 @@ export default function App() {
               <p className="detail-author" dir="auto">
                 {detail.authors.join(" · ") || t("unknownAuthor")}
               </p>
+              {editions.length > 1 &&
+                editions.some((edition) => edition.id === detail.id) &&
+                !editingDetails && (
+                  <label className="edition-choice">
+                    {
+                      {
+                        en: "Available editions",
+                        fr: "Éditions disponibles",
+                        ar: "الطبعات المتاحة",
+                      }[state.language]
+                    }{" "}
+                    · {editions.length}
+                    <select
+                      value={detail.id}
+                      onChange={(event) => {
+                        const selected = editions.find(
+                          (edition) => edition.id === event.target.value,
+                        );
+                        if (selected)
+                          setDetail(state.shelf[selected.id]?.book || selected);
+                      }}
+                    >
+                      {editions.map((edition, index) => (
+                        <option key={edition.id} value={edition.id}>
+                          {[
+                            sourceNames[edition.source],
+                            edition.year,
+                            edition.formats.join(" / "),
+                            state.shelf[edition.id]?.offline && t("offline"),
+                            editions.filter((e) => e.source === edition.source)
+                              .length > 1 && "#" + (index + 1),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               <div className="detail-tags">
                 <span>{languageNames[detail.language] || detail.language}</span>
                 {detail.formats.map((f) => (
@@ -1522,16 +1540,30 @@ export default function App() {
               </form>
               <div className="rights-note">
                 <strong>{t("rights")}</strong>
-                <p>{detail.rights}</p>
-                {detail.sourceUrl && (
-                  <button
-                    className="text-button"
-                    onClick={() => setSourceView(detail.sourceUrl)}
-                  >
-                    {t("original")}
-                    <ArrowUpRight size={15} />
-                  </button>
+                {isOfflineOnly(detail) ? (
+                  <>
+                    <p>{r("archivedSource")}</p>
+                    <button
+                      className="text-button"
+                      onClick={() => findEdition(detail)}
+                    >
+                      {r("findEdition")}
+                      <MagnifyingGlass size={15} />
+                    </button>
+                  </>
+                ) : (
+                  <p>{detail.rights}</p>
                 )}
+                {!isOfflineOnly(detail) &&
+                  trustedSourceUrl(detail.sourceUrl) && (
+                    <button
+                      className="text-button"
+                      onClick={() => setSourceView(detail.sourceUrl)}
+                    >
+                      {t("original")}
+                      <ArrowUpRight size={15} />
+                    </button>
+                  )}
               </div>
             </div>
           </div>

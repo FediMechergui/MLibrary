@@ -16,7 +16,8 @@ test("rejects invalid page, source, and language filters", () => {
   for (const query of [
     "page=0",
     "page=1.5",
-    "page=101",
+    "page=101&source=wikisource",
+    "page=10001",
     "source=evil",
     "language=xx",
   ])
@@ -25,6 +26,19 @@ test("rejects invalid page, source, and language filters", () => {
     validateSearch(new URLSearchParams("q=%20bonjour%20&language=fr")),
     { q: "bonjour", language: "fr", source: "all", page: 1 },
   );
+});
+test("deep paging of local snapshots makes no additional live requests", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    throw new Error("Unexpected live request");
+  });
+  const result = await searchCatalog(
+    validateSearch(new URLSearchParams("page=101&language=en")),
+  );
+  assert.equal(calls, 0);
+  assert.ok(result.books.length);
+  assert.equal(result.hasMore, true);
 });
 test("identifiers cannot turn the reader into an arbitrary URL proxy", () => {
   for (const id of [
@@ -89,8 +103,6 @@ test("one failed source does not discard working sources", async (t) => {
   assert.ok(result.sources.some((s) => s.source === "gutenberg"));
   assert.deepEqual(result.errors.map((e) => e.source).sort(), [
     "archive",
-    "libgen",
-    "memory",
     "openlibrary",
     "wikisource",
   ]);

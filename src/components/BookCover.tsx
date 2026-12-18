@@ -1,4 +1,5 @@
 import type { Book } from "../types";
+import { visibleCover } from "../lib/catalogue-sources";
 import { useEffect, useState } from "react";
 export function BookCover({
   book,
@@ -10,15 +11,15 @@ export function BookCover({
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [book.cover]);
   const hash = [...book.id].reduce((a, c) => a + c.charCodeAt(0), 0);
-  const useImage = book.cover && !failed;
+  const image = !failed && visibleCover(book, book.cover);
   return (
     <div
       className={`book-cover palette-${hash % 7} ${large ? "large" : ""}`}
       dir={book.language === "ar" ? "rtl" : "ltr"}
     >
-      {useImage ? (
+      {image ? (
         <img
-          src={book.cover!}
+          src={image}
           alt={book.title}
           loading="lazy"
           onError={() => setFailed(true)}

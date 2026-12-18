@@ -1,7 +1,7 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.11.3",
+  "version": "1.12.0",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-page-flip.mjs",
@@ -23,9 +23,8 @@
     "deploy": "netlify deploy --build --prod",
     "catalog:openaccess": "node scripts/seed-openaccess.mjs",
     "catalog:community": "node scripts/seed-community.mjs",
-    "catalog:discovery": "node scripts/seed-discovery.mjs",
-    "catalog:anna": "node scripts/import-anna-metadata.mjs",
-    "catalog:libgen": "node scripts/seed-libgen.mjs"
+    "catalog:standard": "node scripts/seed-standard.mjs",
+    "catalog:anna": "node scripts/import-anna-metadata.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

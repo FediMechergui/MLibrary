@@ -1,5 +1,7 @@
 import { searchCommunity } from "./community.mjs";
-import { searchAnna } from "./annas.mjs";
+import { resolveLegacyQuery } from "./annas.mjs";
+import { groupBooks, normalizeIsbn } from "../shared/catalog-books.mjs";
+import { searchStandard } from "./standard-catalog.mjs";
 import {
   communitySources,
   rights as communityRights,
@@ -9,12 +11,13 @@ import { searchGutenberg } from "./gutenberg.mjs";
 import { searchOpenAccess } from "./openaccess-catalog.mjs";
 import { searchGallica } from "./gallica.mjs";
 import { searchOpenITI } from "./openiti.mjs";
+import { hasOpenLicense } from "./reading.mjs";
 import { diagnose } from "./source-policy.mjs";
 import { upstreamFetch, withUpstreamDeadline } from "./upstream.mjs";
 export const LANGUAGES = ["en", "fr", "ar"];
 export const SOURCES = [
   ...communitySources,
-  "annas",
+  "standardebooks",
   "openiti",
   "gutenberg",
   "wikisource",
@@ -32,17 +35,11 @@ export const sourceDirectory = [
       unglue: "Unglue.it",
       fadedpage: "Faded Page",
       globalgrey: "Global Grey",
-      memory: "Memory of the World",
-      libgen: "Library Genesis",
     }[id],
     languages:
       id === "globalgrey"
         ? ["en"]
-        : [
-            "en",
-            "fr",
-            ...(["unglue", "memory", "libgen"].includes(id) ? ["ar"] : []),
-          ],
+        : ["en", "fr", ...(id === "unglue" ? ["ar"] : [])],
     url: origins[id],
     kind: "integrated",
     description: {
@@ -52,24 +49,9 @@ export const sourceDirectory = [
         "Canadian public-domain editions in English and French, downloaded directly into your reader.",
       globalgrey:
         "Curated classic editions for personal reading, with the original publisher credits.",
-      memory:
-        "Search public catalogue metadata and import advertised EPUB/PDF editions. Availability varies by file.",
-      libgen:
-        "Live title and author search, with EPUB/PDF downloads imported into the reader. The home shelf is a small sample; availability varies by edition.",
     }[id],
     rights: communityRights[id],
   })),
-  {
-    id: "annas",
-    name: "Anna’s Archive",
-    languages: ["en", "fr", "ar"],
-    url: "https://annas-archive.gd",
-    kind: "discovery",
-    description:
-      "A small local metadata preview, with full-catalogue search and free downloads in the on-device browser. No paid API is used.",
-    rights:
-      "Availability and permissions vary by edition. Provider verification and account requirements apply.",
-  },
 
   {
     id: "openiti",
@@ -119,7 +101,7 @@ export const sourceDirectory = [
     url: "https://archive.org/details/texts",
     kind: "discovery",
     description:
-      "Scanned books and digitized collections. Publicly downloadable editions open in MLibrary's own reader.",
+      "Scanned books and digitized collections. Editions with an open license or a public-domain statement can open in MLibrary.",
     rights:
       "Availability, borrowing, and item rights are checked at the source.",
   },
@@ -149,8 +131,9 @@ export const sourceDirectory = [
     name: "Standard Ebooks",
     languages: ["en"],
     url: "https://standardebooks.org/ebooks",
-    kind: "directory",
-    description: "Carefully typeset public-domain EPUB editions.",
+    kind: "integrated",
+    description:
+      "Search Standard Ebooks editions and open the publisher’s public EPUB in your reader.",
     rights: "Public-domain status is based on US law; see each edition.",
   },
   {
@@ -187,7 +170,7 @@ export async function fetchUpstream(url, options = {}) {
   const response = await fetchWithRetry(url, {
     ...options,
     headers: {
-      "User-Agent": `MLibrary/1.7 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
+      "User-Agent": `MLibrary/1.12 (${process.env.CATALOG_CONTACT || "https://github.com/FediMechergui/MLibrary"})`,
       Accept: "application/json",
       ...options.headers,
     },
@@ -228,19 +211,29 @@ export function normalizeGutenberg(b) {
     downloads: b.download_count || 0,
   };
 }
+const liveSources = new Set(["wikisource", "openlibrary", "archive"]);
+const maxPage = (source) => (liveSources.has(source) ? 100 : 10000);
 export function validateSearch(params) {
-  const q = (params.get("q") || "").trim().slice(0, 160);
+  const input = (params.get("q") || "").trim();
+  const resolved = resolveLegacyQuery(input);
+  if (resolved === null)
+    throw new Error(
+      "This archive reference is unavailable. Search by title or author instead.",
+    );
+  const q = resolved.slice(0, 160);
   const language = params.get("language") || "all";
   const source = params.get("source") || "all";
   const page = Number(params.get("page") || 1);
-  const excluded = (params.get("exclude") || "").split(",").filter(Boolean);
+  const excluded = (params.get("exclude") || "")
+    .split(",")
+    .filter((s) => s && !["annas", "memory", "libgen"].includes(s));
   const lane = params.get("lane") || "all";
   if (
     ![...LANGUAGES, "all"].includes(language) ||
     ![...SOURCES, "all"].includes(source) ||
     !Number.isInteger(page) ||
     page < 1 ||
-    page > 100 ||
+    page > maxPage(source) ||
     excluded.some((s) => !SOURCES.includes(s)) ||
     !["all", "indexed", "live"].includes(lane)
   )
@@ -261,15 +254,7 @@ export function normalizeTitle(value) {
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
-export function deduplicate(books) {
-  const seen = new Set();
-  return books.filter((b) => {
-    const key = `${b.source}:${b.id}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
+export const deduplicate = groupBooks;
 async function gutenberg({ q, language, page }) {
   return searchGutenberg({ q, language, page });
 }
@@ -362,7 +347,7 @@ export function archiveQuery(q, language) {
     language === "all"
       ? "(language:eng OR language:fre OR language:ara OR language:English OR language:French OR language:Arabic)"
       : `(${[codes[language], { en: "English", fr: "French", ar: "Arabic" }[language]].map((l) => `language:${l}`).join(" OR ")})`;
-  return `mediatype:texts AND ${lang}${
+  return `mediatype:texts AND (licenseurl:* OR rights:"Public Domain") AND ${lang}${
     escaped
       ? ` AND (${escaped
           .split(/\s+/)
@@ -379,7 +364,7 @@ async function archive({ q, language, page }) {
     rows: "24",
     page: String(page),
     "fl[]":
-      "identifier,title,creator,language,description,year,rights,licenseurl",
+      "identifier,title,creator,language,description,year,rights,licenseurl,isbn",
     "sort[]": q ? "downloads desc" : "publicdate desc",
   }).toString();
   const data = await json(u);
@@ -387,7 +372,7 @@ async function archive({ q, language, page }) {
     source: "archive",
     count: data.response.numFound,
     hasMore: page * 24 < data.response.numFound,
-    books: data.response.docs.map((b) => ({
+    books: data.response.docs.filter(hasOpenLicense).map((b) => ({
       id: `archive:${b.identifier}`,
       title: String(b.title || b.identifier),
       authors: Array.isArray(b.creator)
@@ -421,8 +406,57 @@ async function archive({ q, language, page }) {
       ).slice(0, 500),
       formats: ["SCAN"],
       year: b.year,
+      isbn: [...new Set([b.isbn].flat().map(normalizeIsbn).filter(Boolean))],
     })),
   };
+}
+// No live fan-out on app launch. Each rail can fail independently.
+export async function discoveryPreview(language) {
+  const lang = LANGUAGES.includes(language) ? language : "en";
+  const sections = {
+    en: ["standardebooks", "gutenberg", "unglue", "doab"],
+    fr: ["gallica", "gutenberg", "doab", "fadedpage"],
+    ar: ["openiti", "doab", "unglue", "gutenberg"],
+  }[lang];
+  const entries = await Promise.allSettled(
+    sections.map(async (source) => {
+      const result = await searchCatalog({
+        source,
+        q: "",
+        language: lang,
+        page: 1,
+        lane: "indexed",
+      });
+      const rail = result.sources[0];
+      if (!rail || !result.books.length) return null;
+      return [
+        source,
+        {
+          books: result.books.slice(0, 18),
+          count: rail.count,
+          updatedAt: rail.snapshot || rail.updatedAt || null,
+        },
+      ];
+    }),
+  );
+  return Object.fromEntries(
+    entries.flatMap((r) =>
+      r.status === "fulfilled" && r.value ? [r.value] : [],
+    ),
+  );
+}
+export function rankBooks(books, query) {
+  const title = normalizeTitle(query || "");
+  if (!title) return books;
+  const exact = [],
+    other = [];
+  for (const book of books) {
+    const match = [book, ...(book.alternatives || [])].some(
+      (edition) => normalizeTitle(edition.title || "") === title,
+    );
+    (match ? exact : other).push(book);
+  }
+  return exact.concat(other);
 }
 export async function searchCatalog(options) {
   const selected = (
@@ -438,9 +472,8 @@ export async function searchCatalog(options) {
   )
     .filter((s) => !options.excluded?.includes(s))
     .filter((s) => {
-      const live = ["wikisource", "openlibrary", "archive", "libgen"].includes(
-        s,
-      );
+      if (options.page > maxPage(s)) return false;
+      const live = liveSources.has(s);
       return (
         !options.lane ||
         options.lane === "all" ||
@@ -466,7 +499,7 @@ export async function searchCatalog(options) {
                       archive,
                       gallica: searchGallica,
                       openiti: searchOpenITI,
-                      annas: searchAnna,
+                      standardebooks: searchStandard,
                     }[source](options),
           },
         ],
@@ -488,12 +521,11 @@ export async function searchCatalog(options) {
         ...diagnose(r.reason),
       });
   });
-  // Keep source editions distinct: similar titles are not proof of the same work.
   return {
-    books: deduplicate(books),
+    books: rankBooks(deduplicate(books), options.q),
     sources,
     errors,
-    hasMore: sources.some((s) => s.hasMore),
+    hasMore: sources.some((s) => s.hasMore && options.page < maxPage(s.source)),
     page: options.page,
     updatedAt: new Date().toISOString(),
   };

@@ -2,7 +2,7 @@ import type { Language } from "../types";
 const en = {
   collectionLink: "Library book link",
   safahatHint:
-    "Paste a Safahat or Hindawi book page. Its public PDF downloads and opens here (up to 32 MB). Some files remain unavailable.",
+    "Paste a Safahat or Hindawi book page. Its public PDF downloads and opens here. Some files remain unavailable.",
   gallicaHint:
     "Paste a Gallica book link from the imported French collection, or use Search this library. Other Gallica editions are not yet available here.",
   repositoryLink: "Repository book link",
@@ -48,6 +48,8 @@ const en = {
     "No public download was found in this language. Try another edition or import your copy.",
   missing: "The source no longer provides this edition.",
   retry: "Retry download",
+  unverifiedRights:
+    "No open license was confirmed for this scan. Check borrowing options or choose another edition.",
   noFile: "No supported public book file was found.",
   searchHelp: "Source settings",
   selection: "Search selected libraries",
@@ -58,7 +60,7 @@ type Key = keyof typeof en;
 const fr: Record<Key, string> = {
   collectionLink: "Lien du livre",
   safahatHint:
-    "Collez la page d’un livre Safahat ou Hindawi. Son PDF public est téléchargé et ouvert ici (32 Mo maximum). Certains fichiers restent indisponibles.",
+    "Collez la page d’un livre Safahat ou Hindawi. Son PDF public est téléchargé et ouvert ici. Certains fichiers restent indisponibles.",
   gallicaHint:
     "Collez le lien d’un livre du corpus français importé ou cherchez dans cette bibliothèque. Les autres éditions Gallica ne sont pas encore disponibles ici.",
   repositoryLink: "Lien du livre du dépôt",
@@ -105,6 +107,8 @@ const fr: Record<Key, string> = {
     "Aucun téléchargement public trouvé dans cette langue. Essayez une autre édition ou importez votre copie.",
   missing: "La source ne propose plus cette édition.",
   retry: "Réessayer le téléchargement",
+  unverifiedRights:
+    "Aucune licence ouverte confirmée pour cette numérisation. Vérifiez les possibilités de prêt ou choisissez une autre édition.",
   noFile: "Aucun fichier public compatible n’a été trouvé.",
   searchHelp: "Réglages des sources",
   selection: "Rechercher dans les bibliothèques sélectionnées",
@@ -114,7 +118,7 @@ const fr: Record<Key, string> = {
 const ar: Record<Key, string> = {
   collectionLink: "رابط الكتاب",
   safahatHint:
-    "ألصق صفحة كتاب من صفحات أو هنداوي لتنزيل ملف PDF العام وفتحه هنا (حتى ٣٢ ميغابايت). بعض الملفات غير متاحة.",
+    "ألصق صفحة كتاب من صفحات أو هنداوي لتنزيل ملف PDF العام وفتحه هنا. بعض الملفات غير متاحة.",
   gallicaHint:
     "ألصق رابط كتاب من مجموعة غاليكا الفرنسية المستوردة أو ابحث في هذه المكتبة. الطبعات الأخرى غير متاحة هنا بعد.",
   repositoryLink: "رابط كتاب المستودع",
@@ -158,6 +162,8 @@ const ar: Record<Key, string> = {
     "لم يُعثر على تنزيل عام بهذه اللغة. جرّب طبعة أخرى أو استورد نسختك.",
   missing: "لم تعد هذه الطبعة متاحة لدى المصدر.",
   retry: "إعادة التنزيل",
+  unverifiedRights:
+    "لم يُؤكَّد وجود ترخيص مفتوح لهذه النسخة. تحقّق من خيارات الاستعارة أو اختر طبعة أخرى.",
   noFile: "لم يُعثر على ملف كتاب عام مدعوم.",
   searchHelp: "إعدادات المصادر",
   selection: "البحث في المكتبات المحددة",

@@ -35,6 +35,17 @@ public class IncomingBookStoreTest {
         IncomingBookStore.complete(context, book.getString("id"));
         assertEquals(0, IncomingBookStore.list(context).length());
     }
+    @Test public void upgradeRetainsQueuedBytesWithoutRetiredSourceLinks() throws Exception {
+        byte[] data = "%PDF-1.7\nfixture".getBytes(StandardCharsets.UTF_8);
+        JSONObject book = IncomingBookStore.stage(context, new ByteArrayInputStream(data), "book.pdf", "application/pdf", data.length, "", "Book", n -> {});
+        File manifest = new File(context.getFilesDir(), "incoming-books/" + book.getString("id") + ".json");
+        book.put("sourceUrl", "https://libgen.la/file.php?md5=a422afa97f6e6728f67a2fc566c5e600");
+        java.nio.file.Files.write(manifest.toPath(), book.toString().getBytes(StandardCharsets.UTF_8));
+        JSONObject pending = IncomingBookStore.list(context).getJSONObject(0);
+        assertEquals("", pending.getString("sourceUrl"));
+        assertEquals(book.getString("id"), pending.getString("id"));
+        assertArrayEquals(data, java.nio.file.Files.readAllBytes(new File(java.net.URI.create(pending.getString("path"))).toPath()));
+    }
     @Test public void failedDownloadDoesNotAppearInQueue() throws Exception {
         try { IncomingBookStore.stage(context, new ByteArrayInputStream("<html>challenge</html>".getBytes(StandardCharsets.UTF_8)), "book.pdf", "application/pdf", -1, "", "", n -> {}); fail("accepted HTML"); }
         catch (IOException expected) { assertEquals("invalid", expected.getMessage()); }

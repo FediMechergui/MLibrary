@@ -1408,6 +1408,25 @@ button:active:not(:disabled) {
   line-height: 1.7;
   color: #8e6f76;
 }
+.edition-choice {
+  display: grid;
+  gap: 6px;
+  margin-block: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.edition-choice select {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  padding: 8px 12px;
+  color: var(--ink);
+  min-height: 46px;
+  min-width: 0;
+  width: 100%;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
 .detail-tags {
   display: flex;
   gap: 7px;

@@ -4,14 +4,44 @@ export const archiveIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,179}$/;
 const isTrue = (value) =>
   value === true || value === "true" || value === "1" || value === 1;
 export function hasOpenLicense(metadata) {
-  const rights = `${metadata.rights || ""} ${metadata.licenseurl || ""}`;
-  return /public[ -]domain|creativecommons\.org\/(?:licenses|publicdomain)\//i.test(
-    rights,
-  );
+  const rights = String(metadata?.rights || "").trim();
+  if (
+    /\b(?:not (?:in (?:the )?)?(?:the )?public[ -]domain|all rights reserved)\b/i.test(
+      rights,
+    )
+  )
+    return false;
+  if (
+    /^(?:in (?:the )?)?public[ -]domain(?: (?:in (?:the )?)?(?:US|USA|United States))?[.!]?$/i.test(
+      rights,
+    )
+  )
+    return true;
+  // Accept only explicit Creative Commons license or public-domain URLs.
+  for (const value of [metadata?.licenseurl, rights].flat()) {
+    try {
+      const url = new URL(value);
+      if (
+        /^https?:$/.test(url.protocol) &&
+        !url.username &&
+        !url.password &&
+        !url.port &&
+        /^(?:www\.)?creativecommons\.org$/.test(url.hostname) &&
+        /^\/(?:licenses\/by(?:-nc)?(?:-sa|-nd)?|publicdomain\/(?:mark|zero))\/\d\.\d(?:\/[a-z]{2})?\/?$/i.test(
+          url.pathname,
+        )
+      )
+        return true;
+    } catch {
+      /* Free text is not a license URL. */
+    }
+  }
+  return false;
 }
 export function publicFiles(data) {
   if (
     !data?.metadata ||
+    !hasOpenLicense(data.metadata) ||
     data.is_dark ||
     isTrue(data.metadata["access-restricted-item"])
   )
@@ -200,8 +230,20 @@ export async function resolveArchive(
       };
   }
   const attribution = `Internet Archive · ${data.metadata.title || id}. ${data.metadata.rights || data.metadata.licenseurl || "Availability is managed by the source library."}`;
-  // Reading uses the files the provider offers publicly, retaining its rights
-  // statement. Public availability does not relabel a work as public domain.
+  if (
+    !isTrue(data.metadata["access-restricted-item"]) &&
+    !hasOpenLicense(data.metadata)
+  ) {
+    return {
+      type: "source",
+      reason: "rights",
+      available: false,
+      url,
+      attribution,
+      message:
+        "This scan has no confirmed open license. Check borrowing options or choose another edition.",
+    };
+  }
   if (files.length) {
     const text =
       ["auto", "text"].includes(format) &&
@@ -271,7 +313,7 @@ export async function resolveArchive(
     message: restricted
       ? "This edition requires borrowing or source authorization; a public reader file is not offered."
       : format !== "auto"
-        ? `This edition does not offer a public ${format.toUpperCase()} file within the download limit. Choose Automatic to try its other formats.`
+        ? `This edition does not offer a public ${format.toUpperCase()} file. Choose Automatic to try its other formats.`
         : "This edition has no publicly downloadable reader file. Import your own EPUB, PDF, or text copy to read it here.",
     attribution,
   };
