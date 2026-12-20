@@ -75,7 +75,17 @@ test("discover, save, read, bookmark, change theme, and reopen offline copy", as
     .getByRole("button", { name: "Continue reading", exact: true })
     .click();
   await expect(page.locator(".text-page")).toBeVisible();
-  await page.getByRole("button", { name: "Contents & bookmarks" }).click();
+  await page
+    .getByRole("button", { name: "Contents & bookmarks", exact: true })
+    .click();
+  await expect(page.locator(".bookmark-row")).toHaveCount(1);
+  await page
+    .locator(".reader-panel")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: /^Reading position, .*Contents & bookmarks$/ })
+    .click();
   await expect(page.locator(".bookmark-row")).toHaveCount(1);
   await page.context().setOffline(false);
 });
