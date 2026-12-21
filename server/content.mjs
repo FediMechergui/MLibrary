@@ -63,7 +63,13 @@ export function parseBookId(id) {
 }
 export async function getContent(
   bookId,
-  { language = "en", chapter, format = "auto", collectionOrigin } = {},
+  {
+    language = "en",
+    chapter,
+    format = "auto",
+    collectionOrigin,
+    excluded,
+  } = {},
 ) {
   if (!["auto", "text", "epub", "pdf"].includes(format))
     throw new Error("Invalid reader format");
@@ -81,7 +87,10 @@ export async function getContent(
   if (book.source === "archive")
     return resolveArchive(book.id, readLimited, format);
   if (book.source === "openlibrary")
-    return resolveOpenLibrary(book.id, language, readLimited, format);
+    return resolveOpenLibrary(book.id, language, readLimited, format, {
+      excluded,
+      readGutenberg: (id) => getContent(`gutenberg:${id}`),
+    });
   if (book.source === "gutenberg") {
     const metadata = await (
       await fetchUpstream(`https://www.gutenberg.org/ebooks/${book.id}.rdf`, {
@@ -100,9 +109,12 @@ export async function getContent(
       `https://www.gutenberg.org/cache/epub/${book.id}/pg${book.id}.txt`,
       { headers: { Accept: "text/plain" } },
     );
+    const text = await readLimited(response);
+    if (!text.trim() || /^\s*(?:<!doctype html|<html)/i.test(text))
+      throw new Error("Project Gutenberg did not return readable book text");
     return {
       type: "text",
-      text: await readLimited(response),
+      text,
       chapters: [],
       sourceUrl: `https://www.gutenberg.org/ebooks/${book.id}`,
       attribution:

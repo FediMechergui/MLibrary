@@ -885,6 +885,25 @@ textarea:focus-visible {
   min-height: 200px;
   background: #f5f2ea;
 }
+.archive-reader iframe {
+  min-height: 0;
+}
+.archive-reader-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  font-size: 12px;
+}
+.archive-reader-link .text-button {
+  min-height: 44px;
+  color: inherit;
+  font-size: 13px;
+}
+.reader-focused .archive-reader-link {
+  display: none;
+}
 .source-native-open {
   display: grid;
   justify-items: center;

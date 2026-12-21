@@ -1,4 +1,11 @@
 import { fetchUpstream, fetchWithRetry } from "./catalog.mjs";
+import {
+  indexedEdition,
+  workScans,
+  linkedGutenberg,
+  lookupWork,
+} from "./openlibrary.mjs";
+import { withUpstreamDeadline } from "./upstream.mjs";
 
 export const archiveIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,179}$/;
 const isTrue = (value) =>
@@ -182,6 +189,7 @@ export async function resolveArchive(
   readText,
   format = "auto",
   requiredLanguage,
+  { editionMatched = false, workId } = {},
 ) {
   if (!archiveIdentifier.test(id) || id.includes(".."))
     throw new Error("Unsupported book identifier");
@@ -191,7 +199,15 @@ export async function resolveArchive(
     )
   ).json();
   const url = `https://archive.org/details/${encodeURIComponent(id)}`;
-  if (!data.metadata || data.is_dark || data.error)
+  if (
+    !data.metadata ||
+    data.is_dark ||
+    data.error ||
+    (data.metadata.identifier && data.metadata.identifier !== id) ||
+    (workId &&
+      data.metadata.openlibrary_work &&
+      ![data.metadata.openlibrary_work].flat().includes(workId))
+  )
     return {
       type: "source",
       reason: "missing",
@@ -219,7 +235,10 @@ export async function resolveArchive(
           .split(/[;,|]/),
       )
       .map((l) => l.trim());
-    if (!languages.some((l) => aliases.includes(l)))
+    if (
+      (!editionMatched || languages.some(Boolean)) &&
+      !languages.some((l) => aliases.includes(l))
+    )
       return {
         type: "source",
         reason: "language",
@@ -323,94 +342,145 @@ export async function resolveOpenLibrary(
   language,
   readText,
   format = "auto",
+  { excluded = [], readGutenberg } = {},
 ) {
-  if (!/^OL[1-9]\d{0,12}W$/.test(id))
-    throw new Error("Unsupported book identifier");
-  const code = { en: "eng", fr: "fre", ar: "ara" }[language] || "eng";
-  const url = new URL("https://openlibrary.org/search.json");
-  url.search = new URLSearchParams({
-    q: `key:/works/${id} language:${code} ebook_access:public`,
-    lang: language || "en",
-    fields:
-      "key,title,ia,ebook_access,editions,editions.key,editions.language,editions.ia,editions.ebook_access,availability",
-    limit: "1",
-  }).toString();
-  const data = await (await fetchUpstream(url)).json();
-  const work = data.docs?.[0];
-  const editions = work?.editions?.docs || [];
-  const valid = (value) =>
-    typeof value === "string" &&
-    archiveIdentifier.test(value) &&
-    !value.includes("..");
-  const candidates = [
-    ...new Set(
-      editions
-        .filter((e) => e.ia && (!e.language || e.language.includes(code)))
-        .flatMap((e) => (Array.isArray(e.ia) ? e.ia : [e.ia]))
-        .filter(valid),
-    ),
-  ];
-  const examined = new Set();
-  async function tryEditions(ids, verifyLanguage = false) {
-    for (const candidate of ids) {
-      if (examined.size >= 4 || examined.has(candidate)) continue;
-      examined.add(candidate);
+  const work = await lookupWork(id, language);
+  // Keep the complete resolution inside the reader's request timeout, even
+  // for popular works with hundreds of scans and a slow upstream.
+  return withUpstreamDeadline(19500, async () => {
+    let failure;
+    let reason = "no-edition";
+    async function attempt(run) {
       try {
-        const content = await resolveArchive(
-          candidate,
-          readText,
-          format,
-          verifyLanguage ? language : undefined,
-        );
-        if (content.type !== "source") return content;
+        return await run();
       } catch (error) {
-        if (error.message !== "Source returned 404") throw error;
+        if (error.status !== 404 && error.message !== "Source returned 404")
+          failure ??= error;
       }
     }
-    return null;
-  }
-  const primary = await tryEditions(candidates);
-  if (primary) return primary;
-  // The search API returns only one edition. Its work-level Archive IDs can
-  // expose an older public scan, but must pass an item-level language check.
-  const linked = await tryEditions(
-    (work?.ia || []).filter(valid).slice(0, 6),
-    true,
-  );
-  if (linked) return linked;
-  // Search commonly returns just one edition. Inspect the work's edition list
-  // for other files in the requested language before reporting unavailable.
-  if (examined.size < 4) {
-    try {
-      const list = await (
-        await fetchUpstream(
-          `https://openlibrary.org/works/${id}/editions.json?limit=50`,
-        )
-      ).json();
-      const alternatives = [
-        ...new Set(
-          (list.entries || [])
-            .filter((e) =>
-              e.languages?.some((l) => l.key === `/languages/${code}`),
-            )
-            .map((e) => e.ocaid)
-            .filter(valid),
-        ),
-      ];
-      const alternate = await tryEditions(alternatives);
-      if (alternate) return alternate;
-    } catch (error) {
-      if (error.message !== "Source returned 404") throw error;
+
+    if (
+      readGutenberg &&
+      !excluded.includes("gutenberg") &&
+      ["auto", "text"].includes(format)
+    ) {
+      const linked = await attempt(() => linkedGutenberg(work));
+      if (linked) {
+        const content = await attempt(() => readGutenberg(linked));
+        if (content) return content;
+      }
     }
-  }
-  return {
-    type: "source",
-    reason: "no-edition",
-    url: `https://openlibrary.org/works/${id}`,
-    available: false,
-    message:
-      "This catalogue record does not provide a readable digital edition in the selected language. Import your EPUB, PDF, or text copy to read and highlight it here.",
-    attribution:
-      "Open Library · Edition availability is managed by the source library.",
-  };
+
+    let scan,
+      checkedAlternate = false;
+    const examined = new Set();
+    const valid = (value) =>
+      typeof value === "string" &&
+      archiveIdentifier.test(value) &&
+      !value.includes("..");
+    async function readScans(ids, editionMatched = false, limit = 2) {
+      for (const candidate of ids || []) {
+        if (examined.size >= 6 || !limit) break;
+        if (!valid(candidate) || examined.has(candidate)) continue;
+        examined.add(candidate);
+        limit--;
+        const result = await attempt(() =>
+          resolveArchive(candidate, readText, format, language, {
+            editionMatched,
+            workId: id,
+          }),
+        );
+        if (!result) continue;
+        if (result.type !== "source") return result;
+        let verified = candidate === work.publicScan;
+        if (
+          !verified &&
+          !checkedAlternate &&
+          !scan &&
+          format === "auto" &&
+          work.access === "public" &&
+          !work.primary.includes(candidate) &&
+          result.reason === "rights"
+        ) {
+          checkedAlternate = true;
+          const other = await attempt(() =>
+            lookupWork(id, language, candidate),
+          );
+          verified = other?.publicScan === candidate;
+        }
+        if (verified && result.reason === "rights") {
+          // A confirmed public BookReader session is distinct from a file
+          // license. Only render the hosted scan, never issue download URLs.
+          scan = {
+            type: "source",
+            available: true,
+            url: result.url,
+            embedUrl: "https://archive.org/embed/" + candidate,
+            attribution: result.attribution,
+            message: "Read online with Internet Archive.",
+          };
+          if (format === "auto") break;
+        }
+        if (
+          result.reason === "format" ||
+          (result.reason === "rights" && reason !== "format")
+        )
+          reason = result.reason;
+      }
+    }
+
+    const borrowing = ["borrowable", "printdisabled"].includes(work.access);
+    const archive = !excluded.includes("archive");
+    if (archive && !borrowing) {
+      const primary = await readScans(work.primary, true);
+      if (primary) return primary;
+      // The most popular editions often lack license metadata. Search by
+      // work ID for an explicitly licensed copy rather than exhausting the
+      // scan budget on the first few IDs. Check each item again on delivery.
+      if (
+        (!scan || format !== "auto") &&
+        work.access === "public" &&
+        work.linked.length > 2
+      ) {
+        const matching = await attempt(() =>
+          workScans(id, language, format === "auto"),
+        );
+        const file = await readScans(matching);
+        if (file) return file;
+      }
+    }
+
+    const alternative =
+      format === "auto" ? await indexedEdition(work.book, excluded) : null;
+    if (scan && !alternative && format === "auto") return scan;
+    if (archive && !alternative && !borrowing && work.access !== "no_ebook") {
+      const direct = await readScans(
+        work.linked,
+        false,
+        Math.min(2, 5 - examined.size),
+      );
+      if (direct) return direct;
+      if (scan && format === "auto") return scan;
+      // Reserve space for language-specific editions even after an Archive
+      // search, and never let one broken scan block the following candidates.
+      const editions = await attempt(work.otherEditions);
+      const other = await readScans(editions, true);
+      if (other) return other;
+    }
+
+    if (scan && !alternative && format === "auto") return scan;
+    if (failure && !alternative && !scan) throw failure;
+    return {
+      type: "source",
+      reason: borrowing ? "restricted" : reason,
+      url: scan?.url || work.sourceUrl,
+      available: false,
+      alternative,
+      message: borrowing
+        ? "Open Library manages borrowing for this edition. Open the source to check availability."
+        : "No open file was found in the selected language and format. Check the source reader or import your own copy.",
+      attribution:
+        "Open Library · Edition availability is managed by the source library.",
+    };
+  });
 }

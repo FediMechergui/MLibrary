@@ -833,11 +833,21 @@
   justify-content: space-between;
   align-items: center;
 }
+.book-detail .work-check {
+  margin: 0 0 8px;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 13px;
+}
 .work-access small {
+  flex-basis: 100%;
+  margin-block-start: 8px;
   color: var(--muted);
   font-size: 12px;
 }
 .work-access .text-button {
+  white-space: normal;
+  text-align: start;
   font-size: 13px;
   min-height: 44px;
   gap: 6px;

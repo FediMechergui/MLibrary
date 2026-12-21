@@ -32,6 +32,18 @@ export function trustedSourceUrl(value: string) {
     return null;
   }
 }
+export function openLibrarySource(
+  url: string,
+  language: string,
+  showPanel: (url: string) => void,
+) {
+  const safe = trustedSourceUrl(url);
+  if (!safe) return;
+  if (window.Capacitor?.isNativePlatform())
+    void openNativeSource(safe, language).catch(() => showPanel(safe));
+  else showPanel(safe);
+}
+
 export async function openNativeSource(url: string, language = "en") {
   const safe = trustedSourceUrl(url);
   if (!safe) throw new Error("Unsupported source address");

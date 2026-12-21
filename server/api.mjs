@@ -128,7 +128,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.14.0", time: new Date().toISOString() },
+        { status: "ok", version: "1.14.1", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
@@ -226,6 +226,9 @@ export default async function handler(request) {
         language: url.searchParams.get("language") || "en",
         chapter: url.searchParams.get("chapter") || undefined,
         format: url.searchParams.get("format") || "auto",
+        excluded: (url.searchParams.get("exclude") || "")
+          .split(",")
+          .filter((source) => SOURCES.includes(source)),
       });
       return Response.json(data, {
         headers: {

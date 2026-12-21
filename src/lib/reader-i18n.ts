@@ -91,6 +91,13 @@ const en = {
   close: "Close",
   unreadable: "A readable edition is needed",
   readerInside: "Open in reader",
+  checkPublicCopy:
+    "The reader checks for a public edition across your enabled libraries.",
+  openLibraryBorrow: "Borrowing options on Open Library",
+  openLibraryVisit: "View on Open Library",
+  openLibraryAccess:
+    "Open Library may offer online reading or borrowing. You may need to sign in there.",
+  openingEdition: "Opening a matching edition from",
   notesCount: "passages kept",
   showAll: "Show all",
   yourInterests: "Picked for your interests",
@@ -203,6 +210,13 @@ const fr: Record<Key, string> = {
   close: "Fermer",
   unreadable: "Une édition lisible est nécessaire",
   readerInside: "Ouvrir dans le lecteur",
+  checkPublicCopy:
+    "Le lecteur cherche une édition en accès libre dans les bibliothèques activées.",
+  openLibraryBorrow: "Options d’emprunt sur Open Library",
+  openLibraryVisit: "Voir sur Open Library",
+  openLibraryAccess:
+    "Open Library peut proposer la lecture en ligne ou le prêt. Une connexion à votre compte peut être nécessaire.",
+  openingEdition: "Ouverture d’une édition correspondante sur",
   notesCount: "passages conservés",
   showAll: "Tout afficher",
   yourInterests: "Selon vos goûts",
@@ -310,6 +324,13 @@ const ar: Record<Key, string> = {
   close: "إغلاق",
   unreadable: "تحتاج إلى نسخة متاحة للقراءة",
   readerInside: "فتح في القارئ",
+  checkPublicCopy:
+    "يبحث القارئ عن طبعة متاحة للقراءة مجانًا في المكتبات المفعّلة.",
+  openLibraryBorrow: "خيارات الاستعارة على Open Library",
+  openLibraryVisit: "عرض في Open Library",
+  openLibraryAccess:
+    "قد تتوفر القراءة عبر الإنترنت أو الاستعارة على Open Library. قد تحتاج إلى تسجيل الدخول هناك.",
+  openingEdition: "جارٍ فتح طبعة مطابقة من",
   notesCount: "مقاطع محفوظة",
   showAll: "عرض الكل",
   yourInterests: "مختارات لاهتماماتك",

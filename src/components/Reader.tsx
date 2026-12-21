@@ -48,6 +48,7 @@ import {
   downloadReaderFile,
   downloadTextSections,
   loadBook,
+  openLibraryAlternative,
   readerFileChunk,
 } from "../lib/api";
 import type { DownloadProgress } from "../lib/api";
@@ -59,8 +60,8 @@ import { highlightColors, intersectMarks } from "../lib/annotations";
 import { readerText } from "../lib/reader-i18n";
 import { MarkEditor } from "./ReadingNotes";
 import { PaletteSetting } from "./PaletteToggle";
-import { SourcePanel } from "./SourceReader";
-import { trustedSourceUrl } from "../lib/source-view";
+import { publicArchiveReader, SourcePanel, SourceReader } from "./SourceReader";
+import { openLibrarySource, trustedSourceUrl } from "../lib/source-view";
 import { isOfflineOnly } from "../lib/catalogue-sources";
 import { FormatChoice } from "./SourceSettings";
 import { sourceText } from "../lib/source-i18n";
@@ -110,6 +111,10 @@ import {
 } from "../lib/reader-fullscreen";
 type Props = {
   book: Book;
+  editions: Book[];
+  excludedSources: string;
+  originalSource?: string;
+  onOpenAlternative: (edition: Book, originalSource: string) => void;
   state: AppState;
   update: (fn: (s: AppState) => AppState) => void;
   onClose: () => void;
@@ -120,6 +125,10 @@ type Props = {
 };
 export default function Reader({
   book: suppliedBook,
+  editions,
+  excludedSources,
+  originalSource,
+  onOpenAlternative,
   state,
   update,
   onClose,
@@ -177,6 +186,10 @@ export default function Reader({
   }, [collected, book.id]);
   const [editing, setEditing] = useState<ReadingMark | undefined>();
   const [sourceView, setSourceView] = useState("");
+  const showSource = (url: string) =>
+    book.source === "openlibrary"
+      ? openLibrarySource(url, state.language, setSourceView)
+      : setSourceView(url);
   const marks = useMemo(
     () => Object.values(state.marks).filter((m) => m.book.id === book.id),
     [state.marks, book.id],
@@ -241,6 +254,19 @@ export default function Reader({
   );
   const frameKey = useRef<(event: KeyboardEvent) => void>(() => {});
   const entry = state.shelf[book.id];
+  const archiveReader = publicArchiveReader(book.source, content);
+  // Read the latest shelf state if sync finishes while resolving a work.
+  // Existing positions and annotations are specific to one edition.
+  const canSwitchEdition = useRef(false);
+  canSwitchEdition.current =
+    book.source === "openlibrary" &&
+    format === "auto" &&
+    !initialMark &&
+    !chapter &&
+    !entry?.offline &&
+    !entry?.progress &&
+    !entry?.bookmarks.length &&
+    !marks.length;
   const [epubDirection, setEpubDirection] = useState<"rtl" | "ltr">();
   const primaryDirection = useMemo(
     () =>
@@ -314,26 +340,52 @@ export default function Reader({
     loadBook(book, chapter, {
       signal: controller.signal,
       format,
+      exclude: excludedSources,
       bypassOffline: retry > 0,
       onProgress: (progress) => {
         if (active) setTransfer(progress);
       },
     })
-      .then(({ content: data, offline }) => {
+      .then(async ({ content: data, offline }) => {
         if (!active) return;
-        update((s) => {
-          const entry = s.shelf[book.id] || newEntry(book);
-          return {
-            ...s,
-            shelf: {
-              ...s.shelf,
-              [book.id]: {
-                ...entry,
-                offline: data.type === "source" ? entry.offline : offline,
+        if (
+          data.type === "source" &&
+          !data.available &&
+          canSwitchEdition.current
+        ) {
+          const edition = await openLibraryAlternative(
+            book,
+            editions,
+            data.alternative,
+            excludedSources,
+            controller.signal,
+          );
+          if (!active) return;
+          if (edition && canSwitchEdition.current) {
+            onOpenAlternative(
+              edition,
+              trustedSourceUrl(data.url) || book.sourceUrl,
+            );
+            return;
+          }
+        }
+        // Don't add an unavailable record to Reading, especially when the
+        // actual book opens under a different provider and ID.
+        if (data.type !== "source" || publicArchiveReader(book.source, data))
+          update((s) => {
+            const entry = s.shelf[book.id] || newEntry(book);
+            return {
+              ...s,
+              shelf: {
+                ...s.shelf,
+                [book.id]: {
+                  ...entry,
+                  offline: data.type !== "source" && offline,
+                  status: entry.status === "finished" ? "finished" : "reading",
+                },
               },
-            },
-          };
-        });
+            };
+          });
         setTransfer(null);
         loadedChapter.current = chapter;
         setContent(data);
@@ -343,7 +395,18 @@ export default function Reader({
       active = false;
       controller.abort();
     };
-  }, [book.id, book.language, book.source, retry, chapter, update, format]);
+  }, [
+    book.id,
+    book.language,
+    book.source,
+    retry,
+    chapter,
+    update,
+    format,
+    editions,
+    excludedSources,
+    onOpenAlternative,
+  ]);
   useEffect(() => {
     if (!ready || error || panel || selection || editingDetails) return;
     let lastTick = Date.now(),
@@ -574,6 +637,16 @@ export default function Reader({
       ),
     [marks, chapter, content],
   );
+  const recovery = originalSource && trustedSourceUrl(originalSource) && (
+    <button
+      className="button secondary"
+      onClick={() =>
+        openLibrarySource(originalSource, state.language, setSourceView)
+      }
+    >
+      {t("original")} <ArrowUpRight size={16} />
+    </button>
+  );
   return (
     <div
       className={`reader theme-${settings.theme} ${settings.focus ? "reader-focused" : ""}`}
@@ -599,44 +672,50 @@ export default function Reader({
           >
             <CornersOut size={20} />
           </button>
-          <nav
-            dir={direction}
-            className="fullscreen-navigation"
-            aria-label={rt.fullscreen}
-          >
-            <button
-              className="icon-button"
-              aria-label={t("settings")}
-              aria-expanded={panel === "settings"}
-              onClick={() => setPanel(panel === "settings" ? null : "settings")}
+          {!archiveReader && (
+            <nav
+              dir={direction}
+              className="fullscreen-navigation"
+              aria-label={rt.fullscreen}
             >
-              <TextAa size={20} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t("previous")}
-              disabled={!ready || isStart}
-              onClick={() => navigation.current?.prev()}
-            >
-              <PrevCaret size={20} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t("contents")}
-              aria-expanded={panel === "contents"}
-              onClick={() => setPanel(panel === "contents" ? null : "contents")}
-            >
-              <List size={20} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label={t("next")}
-              disabled={!ready || isEnd}
-              onClick={() => navigation.current?.next()}
-            >
-              <NextCaret size={20} />
-            </button>
-          </nav>
+              <button
+                className="icon-button"
+                aria-label={t("settings")}
+                aria-expanded={panel === "settings"}
+                onClick={() =>
+                  setPanel(panel === "settings" ? null : "settings")
+                }
+              >
+                <TextAa size={20} />
+              </button>
+              <button
+                className="icon-button"
+                aria-label={t("previous")}
+                disabled={!ready || isStart}
+                onClick={() => navigation.current?.prev()}
+              >
+                <PrevCaret size={20} />
+              </button>
+              <button
+                className="icon-button"
+                aria-label={t("contents")}
+                aria-expanded={panel === "contents"}
+                onClick={() =>
+                  setPanel(panel === "contents" ? null : "contents")
+                }
+              >
+                <List size={20} />
+              </button>
+              <button
+                className="icon-button"
+                aria-label={t("next")}
+                disabled={!ready || isEnd}
+                onClick={() => navigation.current?.next()}
+              >
+                <NextCaret size={20} />
+              </button>
+            </nav>
+          )}
         </>
       )}
       <header className="reader-topbar">
@@ -668,6 +747,7 @@ export default function Reader({
           <button
             className="icon-button"
             aria-label={studio("editDetails")}
+            disabled={!entry}
             onClick={() => setEditingDetails(true)}
           >
             <PencilSimple size={22} />
@@ -776,13 +856,14 @@ export default function Reader({
             >
               {t("retry")}
             </button>
+            {recovery}
             <button className="text-button" onClick={onFindEdition}>
               {r("findEdition")}
             </button>
             {!isOfflineOnly(book) && trustedSourceUrl(book.sourceUrl) && (
               <button
                 className="button secondary"
-                onClick={() => setSourceView(book.sourceUrl)}
+                onClick={() => showSource(book.sourceUrl)}
               >
                 {r("openSource")}
               </button>
@@ -849,23 +930,41 @@ export default function Reader({
                 jump={jump}
                 onError={setError}
               />
+            ) : archiveReader ? (
+              <SourceReader
+                bookSource={book.source}
+                content={content}
+                language={state.language}
+                initial={initial.current}
+                jump={jump}
+                onProgress={saveProgress}
+              />
             ) : (
               <div className="reader-message unavailable-edition">
                 <BookOpen size={40} weight="thin" />
                 <h2>{r("unreadable")}</h2>
                 <p>
                   {r(
-                    isOfflineOnly(book) ? "archivedSource" : "unavailableCopy",
+                    isOfflineOnly(book)
+                      ? "archivedSource"
+                      : book.source === "openlibrary"
+                        ? "openLibraryAccess"
+                        : "unavailableCopy",
                   )}
                 </p>
                 {trustedSourceUrl(content.url) && (
                   <button
-                    className="button secondary"
-                    onClick={() => setSourceView(content.url)}
+                    className={
+                      book.source === "openlibrary"
+                        ? "button primary"
+                        : "button secondary"
+                    }
+                    onClick={() => showSource(content.url)}
                   >
                     {r("openSource")}
                   </button>
                 )}
+                {recovery}
                 {content.reason && (
                   <p className="edition-reason">
                     {st(
@@ -890,7 +989,13 @@ export default function Reader({
                     onChange={chooseFormat}
                   />
                 )}
-                <label className="button primary">
+                <label
+                  className={
+                    book.source === "openlibrary"
+                      ? "button secondary"
+                      : "button primary"
+                  }
+                >
                   {r("importCopy")}
                   <input
                     className="sr-only"
@@ -1151,7 +1256,7 @@ export default function Reader({
                       </div>
                     </>
                   )}
-                  {content?.type !== "text" && (
+                  {!archiveReader && content?.type !== "text" && (
                     <p className="panel-note">
                       {t(content?.type === "epub" ? "epubHint" : "pdfHint")}
                     </p>
@@ -1256,7 +1361,7 @@ export default function Reader({
                   {!isOfflineOnly(book) && trustedSourceUrl(book.sourceUrl) && (
                     <button
                       className="text-button"
-                      onClick={() => setSourceView(book.sourceUrl)}
+                      onClick={() => showSource(book.sourceUrl)}
                     >
                       {t("original")}
                       <ArrowUpRight size={16} />
@@ -1268,52 +1373,56 @@ export default function Reader({
           </>
         )}
       </div>
-      <footer className="reader-footer" dir={direction}>
-        <button
-          className="icon-button"
-          aria-label={t("previous")}
-          disabled={!ready || isStart}
-          onClick={() => navigation.current?.prev()}
-        >
-          <PrevCaret size={24} />
-        </button>
-        <ReaderProgress
-          language={state.language}
-          direction={direction}
-          position={position}
-          canSeek={
-            ready && content?.type !== "epub" && content?.type !== "source"
-          }
-          unavailable={content?.type === "source" ? r("unreadable") : undefined}
-          openContents={() =>
-            setPanel(panel === "contents" ? null : "contents")
-          }
-          go={(index) =>
-            jumpTo({
-              id: "seek",
-              position: index,
-              chapter,
-              label: "",
-              createdAt: Date.now(),
-            })
-          }
-        />
-        {isEnd && entry?.status !== "finished" ? (
-          <button className="finish-button" onClick={finished}>
-            <Check size={17} />
-            {t("complete")}
-          </button>
-        ) : (
+      {!archiveReader && (
+        <footer className="reader-footer" dir={direction}>
           <button
             className="icon-button"
-            aria-label={t("next")}
-            disabled={!ready || isEnd}
-            onClick={() => navigation.current?.next()}
+            aria-label={t("previous")}
+            disabled={!ready || isStart}
+            onClick={() => navigation.current?.prev()}
           >
-            <NextCaret size={24} />
+            <PrevCaret size={24} />
           </button>
-        )}
-      </footer>
+          <ReaderProgress
+            language={state.language}
+            direction={direction}
+            position={position}
+            canSeek={
+              ready && content?.type !== "epub" && content?.type !== "source"
+            }
+            unavailable={
+              content?.type === "source" ? r("unreadable") : undefined
+            }
+            openContents={() =>
+              setPanel(panel === "contents" ? null : "contents")
+            }
+            go={(index) =>
+              jumpTo({
+                id: "seek",
+                position: index,
+                chapter,
+                label: "",
+                createdAt: Date.now(),
+              })
+            }
+          />
+          {isEnd && entry?.status !== "finished" ? (
+            <button className="finish-button" onClick={finished}>
+              <Check size={17} />
+              {t("complete")}
+            </button>
+          ) : (
+            <button
+              className="icon-button"
+              aria-label={t("next")}
+              disabled={!ready || isEnd}
+              onClick={() => navigation.current?.next()}
+            >
+              <NextCaret size={24} />
+            </button>
+          )}
+        </footer>
+      )}
       {collected && !selection && !panel && (
         <aside className="passage-tray" aria-label={views.collected}>
           <div>

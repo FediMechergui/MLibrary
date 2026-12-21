@@ -70,7 +70,11 @@ import { lockModalScroll } from "./lib/modal-scroll";
 import { importErrorMessage } from "./lib/import-error";
 import { useAutoTags } from "./lib/use-auto-tags";
 import { studioText } from "./lib/studio-i18n";
-import { openNativeSource, trustedSourceUrl } from "./lib/source-view";
+import {
+  openLibrarySource,
+  openNativeSource,
+  trustedSourceUrl,
+} from "./lib/source-view";
 import { useLibrarySync } from "./lib/use-library-sync";
 import { LibraryBackup } from "./components/LibraryBackup";
 import {
@@ -159,7 +163,10 @@ export default function App() {
     if (editingDetails && editingDetails !== detail?.id)
       setEditingDetails(null);
   }, [editingDetails, detail?.id]);
-  const [reading, setReading] = useState<Book | null>(null);
+  const [reading, setReading] = useState<{
+    book: Book;
+    originalSource?: string;
+  } | null>(null);
   const [filters, setFilters] = useState(initialFilters);
   const [compactResults, setCompactResults] = useState(true);
   const cat = catalogueText(state.language);
@@ -228,7 +235,7 @@ export default function App() {
         setSourceView("");
         setDetail(null);
         setInitialMark(undefined);
-        setReading(book);
+        setReading({ book });
       });
     },
     [update],
@@ -398,6 +405,11 @@ export default function App() {
     state.preferences.autoCovers !== false;
   const coverCredit =
     detail?.coverSource && trustedSourceUrl(detail.coverSource);
+  const checkPublicCopy =
+    detail?.source === "openlibrary" &&
+    detail.access !== "read" &&
+    !state.shelf[detail.id]?.offline &&
+    !state.shelf[detail.id]?.progress;
   const saveBook = (book: Book) => {
     if (autoCovers) book = resolvedBook(book);
     update((s) =>
@@ -410,21 +422,34 @@ export default function App() {
   const openBook = (book: Book, mark?: ReadingMark) => {
     if (autoCovers) book = resolvedBook(book);
     scrollPositions.current[tab] = window.scrollY;
-    update((s) => ({
-      ...s,
-      shelf: {
-        ...s.shelf,
-        [book.id]: {
-          ...(s.shelf[book.id] || newEntry(book)),
-          status:
-            s.shelf[book.id]?.status === "finished" ? "finished" : "reading",
+    // Open Library resolves works to editions. Wait for the reader to
+    // identify the actual copy before adding it to the user's shelf.
+    if (book.source !== "openlibrary")
+      update((s) => ({
+        ...s,
+        shelf: {
+          ...s.shelf,
+          [book.id]: {
+            ...(s.shelf[book.id] || newEntry(book)),
+            status:
+              s.shelf[book.id]?.status === "finished" ? "finished" : "reading",
+          },
         },
-      },
-    }));
+      }));
     setDetail(null);
     setInitialMark(mark);
-    setReading(book);
+    setReading({ book });
   };
+  const openAlternative = useCallback(
+    (edition: Book, originalSource: string) => {
+      setInitialMark(undefined);
+      setReading({ book: edition, originalSource });
+      notify(
+        `${readerText(state.language)("openingEdition")} ${sourceNames[edition.source]}`,
+      );
+    },
+    [notify, state.language],
+  );
   const changeFilter = (fn: () => void) => {
     fn();
     setFilters(initialFilters);
@@ -676,6 +701,12 @@ export default function App() {
                   <span className="status-dot" />
                   {t("readable")}
                 </>
+              ) : book.source === "openlibrary" ? (
+                book.access === "borrow" ? (
+                  t("borrow")
+                ) : (
+                  citationText(state.language).work
+                )
               ) : book.formats.includes("SCAN") ? (
                 t("scan")
               ) : (
@@ -719,11 +750,15 @@ export default function App() {
           }
         >
           <Reader
-            key={reading.id}
-            book={reading}
+            key={reading.book.id}
+            book={reading.book}
+            originalSource={reading.originalSource}
+            editions={editions}
+            excludedSources={excludedSources}
+            onOpenAlternative={openAlternative}
             initialMark={initialMark}
             onImport={(file) => void handleImport(file, true)}
-            onFindEdition={() => findEdition(reading)}
+            onFindEdition={() => findEdition(reading.book)}
             state={state}
             update={update}
             onClose={() => setReading(null)}
@@ -1534,9 +1569,15 @@ export default function App() {
                   <span key={f}>{f}</span>
                 ))}
               </div>
+              {checkPublicCopy && (
+                <p id="work-check" className="work-check">
+                  {r("checkPublicCopy")}
+                </p>
+              )}
               <div className="detail-buttons">
                 <button
                   className="button primary"
+                  aria-describedby={checkPublicCopy ? "work-check" : undefined}
                   onClick={() => openBook(detail)}
                 >
                   <BookOpen size={20} />
@@ -1572,6 +1613,25 @@ export default function App() {
                         cat.count
                       : ""}
                   </small>
+                  {trustedSourceUrl(detail.sourceUrl) && (
+                    <button
+                      className="text-button"
+                      onClick={() =>
+                        openLibrarySource(
+                          detail.sourceUrl,
+                          state.language,
+                          setSourceView,
+                        )
+                      }
+                    >
+                      {r(
+                        detail.access === "borrow"
+                          ? "openLibraryBorrow"
+                          : "openLibraryVisit",
+                      )}
+                      <ArrowUpRight size={16} />
+                    </button>
+                  )}
                   <button
                     className="text-button"
                     onClick={() => findEdition(detail)}
@@ -1742,6 +1802,7 @@ export default function App() {
                   </p>
                 )}
                 {!isOfflineOnly(detail) &&
+                  detail.source !== "openlibrary" &&
                   trustedSourceUrl(detail.sourceUrl) && (
                     <button
                       className="text-button"

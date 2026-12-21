@@ -52,6 +52,7 @@ export type BookContent =
   | {
       type: "source";
       reason?: string;
+      alternative?: Book | null;
       url: string;
       embedUrl?: string;
       available: boolean;

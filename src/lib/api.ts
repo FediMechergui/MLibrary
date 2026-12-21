@@ -37,6 +37,7 @@ type DownloadOptions = {
   };
   signal?: AbortSignal;
   format?: ReaderFormat;
+  exclude?: string;
   bypassOffline?: boolean;
   onProgress?: (progress: DownloadProgress) => void;
 };
@@ -60,6 +61,7 @@ export const searchBooks = async (
     source: string;
     page: number;
     exclude?: string;
+    lane?: "indexed";
   },
   signal?: AbortSignal,
   onPartial?: (result: SearchResult) => void,
@@ -89,7 +91,8 @@ export const searchBooks = async (
       signal,
     );
   };
-  if (filters.source !== "all" || !onPartial) return fetchLane();
+  if (filters.lane || filters.source !== "all" || !onPartial)
+    return fetchLane();
   const arrived: SearchResult[] = [];
   const merge = (): SearchResult => ({
     ...arrived[0],
@@ -121,6 +124,65 @@ export const searchBooks = async (
     });
   return result;
 };
+
+// A work can have many unrelated translations or similarly titled editions.
+// Match each pair independently so a third record cannot bridge two works.
+export async function openLibraryAlternative(
+  book: Book,
+  editions: Book[],
+  offered: Book | null | undefined,
+  exclude: string,
+  signal: AbortSignal,
+) {
+  if (
+    book.source !== "openlibrary" ||
+    !["en", "fr", "ar"].includes(book.language)
+  )
+    return;
+  const { alternatives, ...work } = book;
+  const disabled = new Set(exclude.split(","));
+  const match = (books: Book[]) =>
+    catalogueBooks(books, disabled)
+      .flatMap<Book>((card) => [card, ...(card.alternatives || [])])
+      .map(({ alternatives, ...edition }) => edition)
+      .find(
+        (edition) =>
+          edition.access === "read" &&
+          edition.source !== "openlibrary" &&
+          typeof edition.id === "string" &&
+          edition.id.startsWith(edition.source + ":") &&
+          edition.language === work.language &&
+          groupBooks([work, edition]).length === 1,
+      );
+  const grouped = editions.some((item) => item.id === work.id)
+    ? editions
+    : alternatives || [];
+  const existing = match(grouped);
+  if (existing || offered === null) return existing;
+  if (offered) return match([offered]);
+
+  // Older content responses omit "alternative". Only consult the indexed
+  // catalogue once, and skip directory-only sources with no direct files.
+  const q = work.title.trim().slice(0, 160);
+  if (!q || /^https?:\/\//i.test(q)) return;
+  try {
+    const result = await searchBooks(
+      {
+        q,
+        language: work.language,
+        source: "all",
+        page: 1,
+        lane: "indexed",
+        exclude: [exclude, "oapen", "doab"].filter(Boolean).join(","),
+      },
+      AbortSignal.any([signal, AbortSignal.timeout(3500)]),
+    );
+    return match(result.books);
+  } catch {
+    signal.throwIfAborted();
+    // The source link and import controls still work without this lookup.
+  }
+}
 export const getSources = () =>
   cachedRequest(
     "sources",
@@ -245,7 +307,7 @@ export async function loadBook(
         file?: DownloadOptions["file"];
       }
   >(
-    `/content?${new URLSearchParams({ id: book.id, language: book.language, reader: "3", format: options.format || "auto", ...(chapter ? { chapter } : {}) })}`,
+    `/content?${new URLSearchParams({ id: book.id, language: book.language, reader: "3", format: options.format || "auto", ...(chapter ? { chapter } : {}), ...(book.source === "openlibrary" && options.exclude ? { exclude: options.exclude } : {}) })}`,
     options.signal,
   );
   const downloadedText =
@@ -278,7 +340,12 @@ export async function loadBook(
         type: "source",
         reason: "restricted",
         available: false,
-        url: trustedSourceUrl(book.sourceUrl) || "",
+        url:
+          (book.source === "openlibrary" &&
+            data.sourceUrl &&
+            trustedSourceUrl(data.sourceUrl)) ||
+          trustedSourceUrl(book.sourceUrl) ||
+          "",
         message: error.message,
         attribution: book.rights,
       },

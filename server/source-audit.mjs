@@ -18,8 +18,8 @@ const findings = {
   ],
   openlibrary: [
     "limited",
-    "Search returned results in all three languages. Some works only have borrowing options or lack a confirmed open edition.",
-    "The reader checks public editions in the requested language. Choose another format, search your fallback library, or import a copy you already have.",
+    "Open Library lists works, including some with only borrowing options or catalogue information.",
+    "Automatic checks linked texts, matching editions in enabled libraries and verified online scans. Borrowing stays with Open Library.",
   ],
   archive: [
     "limited",
