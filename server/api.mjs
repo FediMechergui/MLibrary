@@ -1,3 +1,5 @@
+import { collectionSources } from "../shared/collections.mjs";
+import { collectionFileChunk } from "./collection-files.mjs";
 import {
   communityEdition,
   communityFileChunk,
@@ -128,7 +130,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.14.1", time: new Date().toISOString() },
+        { status: "ok", version: "1.15.0", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
@@ -248,15 +250,20 @@ export default async function handler(request) {
           "oapen",
           "doab",
           "standardebooks",
-          "hindawi",
+          ...collectionSources,
         ].includes(source)
       )
         return Response.json(
           { error: "Unsupported file source" },
           { status: 400, headers },
         );
-      const data = communitySources.includes(source)
-        ? await communityFileChunk(
+      const grouped = communitySources.includes(source)
+        ? communityFileChunk
+        : collectionSources.includes(source) && source !== "hindawi"
+          ? collectionFileChunk
+          : null;
+      const data = grouped
+        ? await grouped(
             url.searchParams.get("source"),
             url.searchParams.get("id") || "",
             url.searchParams.get("format") || "epub",
@@ -344,6 +351,8 @@ export default async function handler(request) {
                       [
                         "Invalid reader file range",
                         "Invalid open-access edition",
+                        "Invalid collection format",
+                        "Unsupported book identifier",
                       ].includes(error.message))
                   ? 400
                   : path === "/file" &&

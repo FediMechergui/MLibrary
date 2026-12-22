@@ -1,3 +1,4 @@
+import { collectionKey } from "../../shared/collections.mjs";
 import { groupBooks } from "../../shared/catalog-books.mjs";
 import type {
   Book,
@@ -25,13 +26,7 @@ export type DownloadProgress = {
 };
 type DownloadOptions = {
   file?: {
-    source:
-      | "oapen"
-      | "doab"
-      | "hindawi"
-      | "unglue"
-      | "fadedpage"
-      | "globalgrey";
+    source: string;
     id: string;
     format: "pdf" | "epub";
   };
@@ -97,7 +92,14 @@ export const searchBooks = async (
   const merge = (): SearchResult => ({
     ...arrived[0],
     books: groupBooks(arrived.flatMap((r) => r.books)),
-    sources: arrived.flatMap((r) => r.sources),
+    sources: [
+      ...new Map(
+        arrived
+          .flatMap((r) => r.sources)
+          .sort((a, b) => a.count - b.count)
+          .map((s) => [s.source + ":" + (s.language || ""), s]),
+      ).values(),
+    ],
     errors: arrived.flatMap((r) => r.errors),
     page: filters.page,
     hasMore: arrived.some((r) => r.hasMore),
@@ -459,21 +461,18 @@ export async function readerFileChunk(
     try {
       if (file) {
         if (
-          ![
-            "oapen",
-            "doab",
-            "hindawi",
-            "unglue",
-            "fadedpage",
-            "globalgrey",
-          ].includes(file.source) ||
           !(
-            file.source === "globalgrey"
-              ? /^[a-z0-9][a-z0-9-]{0,220}$/
-              : file.source === "fadedpage"
-                ? /^\d{6}[A-Z0-9]{2}$/
-                : /^\d{1,10}$/
-          ).test(file.id) ||
+            collectionKey(file.source, file.id) ||
+            (["oapen", "doab", "unglue", "fadedpage", "globalgrey"].includes(
+              file.source,
+            ) &&
+              (file.source === "globalgrey"
+                ? /^[a-z0-9][a-z0-9-]{0,220}$/
+                : file.source === "fadedpage"
+                  ? /^\d{6}[A-Z0-9]{2}$/
+                  : /^\d{1,10}$/
+              ).test(file.id))
+          ) ||
           !["epub", "pdf"].includes(file.format)
         )
           throw new Error("Unsupported repository file");

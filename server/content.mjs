@@ -1,3 +1,5 @@
+import { collectionKey, collectionSources } from "../shared/collections.mjs";
+import { collectionContent } from "./collections.mjs";
 import { communityContent } from "./community.mjs";
 import { communitySources, communityId } from "./community-parsers.mjs";
 import { fetchUpstream } from "./catalog.mjs";
@@ -37,12 +39,14 @@ export async function readLimited(response, maxBytes = LIMIT) {
 }
 export function parseBookId(id) {
   const [provider, key] = id.split(":");
+  if (id.split(":").length === 2 && collectionKey(provider, key))
+    return { source: provider, id: key };
   if (communitySources.includes(provider) && id.split(":").length === 2)
     return { source: provider, id: communityId(provider, key) };
   if (id.startsWith("openiti:") && openitiId.test(id.slice(8)))
     return { source: "openiti", id: id.slice(8) };
-  const collection = /^(hindawi:\d{8}|gallica:bpt6k\d+[a-z0-9])$/.exec(id);
-  if (collection) return { source: id.split(":")[0], id: id.split(":")[1] };
+  if (/^gallica:bpt6k\d+[a-z0-9]$/.test(id))
+    return { source: provider, id: key };
   const openAccess = /^(oapen|doab):(\d{1,10})$/.exec(id);
   if (openAccess) return { source: openAccess[1], id: openAccess[2] };
   if (id.startsWith("standardebooks:"))
@@ -78,6 +82,8 @@ export async function getContent(
     return communityContent(book.source, book.id, format);
   if (book.source === "openiti") return openitiContent(book.id, chapter);
   if (book.source === "hindawi") return (await hindawiEdition(book.id)).content;
+  if (collectionSources.includes(book.source))
+    return collectionContent(book.source, book.id, format);
   if (book.source === "gallica")
     return (await gallicaBook(book.id, collectionOrigin)).content;
   if (["oapen", "doab"].includes(book.source))

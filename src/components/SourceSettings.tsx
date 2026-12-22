@@ -22,10 +22,12 @@ import {
   importCollectionBook,
 } from "../lib/api";
 export function FormatChoice({
+  formats,
   language,
   value,
   onChange,
 }: {
+  formats?: string[];
   language: AppState["language"];
   value: ReaderFormat;
   onChange: (value: ReaderFormat) => void;
@@ -38,11 +40,16 @@ export function FormatChoice({
         value={value}
         onChange={(e) => onChange(e.target.value as ReaderFormat)}
       >
-        {(["auto", "text", "epub", "pdf"] as const).map((f) => (
-          <option key={f} value={f}>
-            {t(f)}
-          </option>
-        ))}
+        {(["auto", "text", "epub", "pdf"] as const)
+          .filter(
+            (f) =>
+              !formats || f === "auto" || formats.includes(f.toUpperCase()),
+          )
+          .map((f) => (
+            <option key={f} value={f}>
+              {t(f)}
+            </option>
+          ))}
       </select>
     </label>
   );

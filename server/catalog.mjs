@@ -1,3 +1,5 @@
+import { collectionSources } from "../shared/collections.mjs";
+import { collectionDirectory, searchCollection } from "./collections.mjs";
 import { searchCommunity } from "./community.mjs";
 import { resolveLegacyQuery } from "./annas.mjs";
 import { groupBooks, normalizeIsbn } from "../shared/catalog-books.mjs";
@@ -17,6 +19,7 @@ import { upstreamFetch, withUpstreamDeadline } from "./upstream.mjs";
 export const LANGUAGES = ["en", "fr", "ar"];
 export const SOURCES = [
   ...communitySources,
+  ...collectionSources,
   "standardebooks",
   "openiti",
   "gutenberg",
@@ -105,17 +108,7 @@ export const sourceDirectory = [
     rights:
       "Availability, borrowing, and item rights are checked at the source.",
   },
-  {
-    id: "hindawi",
-    name: "Hindawi / Safahat",
-    languages: ["ar"],
-    url: "https://www.safahat.org/books/",
-    kind: "directory",
-    description:
-      "Arabic literature, translations, and nonfiction from the Hindawi Foundation.",
-    rights:
-      "Link to publisher editions; permission is required before bulk redistribution.",
-  },
+  ...collectionDirectory,
   {
     id: "gallica",
     name: "Gallica · BnF",
@@ -483,6 +476,7 @@ async function wikiOne({ q, page }, language) {
     hasMore: data.continue?.gsroffset != null,
     books: pages.map((b, i) => ({
       id: `wikisource:${language}:${b.pageid}`,
+      editionKey: `wikisource:${language}:${b.pageid}`,
       title: b.title,
       authors: ["Wikisource"],
       language,
@@ -687,9 +681,16 @@ async function archive({ q, language, page }) {
 export async function discoveryPreview(language) {
   const lang = LANGUAGES.includes(language) ? language : "en";
   const sections = {
-    en: ["standardebooks", "gutenberg", "unglue", "doab"],
-    fr: ["gallica", "gutenberg", "doab", "fadedpage"],
-    ar: ["openiti", "doab", "unglue", "gutenberg"],
+    en: [
+      "standardebooks",
+      "gutenberg",
+      "unglue",
+      "doab",
+      "sherlock",
+      "openstax",
+    ],
+    fr: ["gallica", "gutenberg", "doab", "fadedpage", "bibebook", "bnr"],
+    ar: ["openiti", "doab", "unglue", "gutenberg", "hindawi", "aco"],
   }[lang];
   const entries = await Promise.allSettled(
     sections.map(async (source) => {
@@ -799,13 +800,20 @@ export async function searchCatalog(options) {
             "gutenberg",
             "wikisource",
             ...(options.language === "ar" ? ["openiti"] : []),
+            ...collectionSources,
           ]
       : [options.source]
   )
     .filter((s) => !options.excluded?.includes(s))
     .filter((s) => {
       if (options.page > maxPage(s)) return false;
-      const live = liveSources.has(s);
+      const live =
+        liveSources.has(s) ||
+        (s === "aco" &&
+          options.source === "all" &&
+          options.q &&
+          ["ar", "all"].includes(options.language) &&
+          options.lane === "live");
       return (
         !options.lane ||
         options.lane === "all" ||
@@ -821,18 +829,24 @@ export async function searchCatalog(options) {
           {
             source,
             run: () =>
-              communitySources.includes(source)
-                ? searchCommunity({ ...options, source })
-                : ["doab", "oapen"].includes(source)
-                  ? searchOpenAccess({ ...options, source })
-                  : {
-                      gutenberg,
-                      openlibrary,
-                      archive,
-                      gallica: searchGallica,
-                      openiti: searchOpenITI,
-                      standardebooks: searchStandard,
-                    }[source](options),
+              collectionSources.includes(source)
+                ? searchCollection({
+                    ...options,
+                    source,
+                    live: options.lane !== "indexed",
+                  })
+                : communitySources.includes(source)
+                  ? searchCommunity({ ...options, source })
+                  : ["doab", "oapen"].includes(source)
+                    ? searchOpenAccess({ ...options, source })
+                    : {
+                        gutenberg,
+                        openlibrary,
+                        archive,
+                        gallica: searchGallica,
+                        openiti: searchOpenITI,
+                        standardebooks: searchStandard,
+                      }[source](options),
           },
         ],
   );

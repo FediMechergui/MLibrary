@@ -214,11 +214,11 @@ test("source directory distinguishes integrated books from external collections"
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Our sources", exact: true }).click();
-  await expect(page.locator(".source-row")).toHaveCount(14);
+  await expect(page.locator(".source-row")).toHaveCount(32);
   await expect(page.locator(".source-summary")).toContainText(
     "A catalogue record is not a free copy",
   );
-  await expect(page.locator(".source-tag.integrated")).toHaveCount(8);
+  await expect(page.locator(".source-tag.integrated")).toHaveCount(27);
   await expect(page.locator('[data-source="gallica"] .source-tag')).toHaveClass(
     /integrated/,
   );

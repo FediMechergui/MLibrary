@@ -1,3 +1,4 @@
+import { collectionSites } from "../../shared/collections.mjs";
 export function trustedSourceUrl(value: string) {
   try {
     const u = new URL(value);
@@ -21,9 +22,10 @@ export function trustedSourceUrl(value: string) {
       !u.username &&
       !u.password &&
       !u.port &&
-      (hosts.some(
-        (host) => u.hostname === host || u.hostname.endsWith(`.${host}`),
-      ) ||
+      (collectionSites.includes(u.hostname) ||
+        hosts.some(
+          (host) => u.hostname === host || u.hostname.endsWith(`.${host}`),
+        ) ||
         (u.hostname === "github.com" &&
           u.pathname.startsWith("/OpenITI/RELEASE/blob/")))
       ? u.href

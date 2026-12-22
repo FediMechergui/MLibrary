@@ -1,3 +1,4 @@
+import { collectionSources } from "./collections.mjs";
 function checkDigit(firstTwelve) {
   let sum = 0;
   for (let i = 0; i < 12; i++) sum += Number(firstTwelve[i]) * (i % 2 ? 3 : 1);
@@ -64,6 +65,7 @@ const preference = [
   "openiti",
   "gallica",
   "unglue",
+  ...collectionSources,
   "oapen",
   "doab",
   "wikisource",

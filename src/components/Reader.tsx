@@ -1,3 +1,4 @@
+import { collectionSources } from "../../shared/collections.mjs";
 import {
   useCallback,
   useEffect,
@@ -154,9 +155,10 @@ export default function Reader({
   const [format, setFormat] = useState<ReaderFormat>(
     state.sources[book.source]?.format || "auto",
   );
-  const canChooseFormat = ["archive", "openlibrary", "oapen", "doab"].includes(
-    book.source,
-  );
+  const collection = collectionSources.includes(book.source);
+  const canChooseFormat =
+    (collection && book.formats?.length > 1) ||
+    ["archive", "openlibrary", "oapen", "doab"].includes(book.source);
   const [chapter, setChapter] = useState(
     initialMark?.anchor.chapter || state.shelf[book.id]?.progress?.chapter,
   );
@@ -845,6 +847,7 @@ export default function Reader({
             <p>{error}</p>
             {canChooseFormat && (
               <FormatChoice
+                formats={collection ? book.formats : undefined}
                 language={state.language}
                 value={format}
                 onChange={chooseFormat}
@@ -984,6 +987,7 @@ export default function Reader({
                 )}
                 {canChooseFormat && (
                   <FormatChoice
+                    formats={collection ? book.formats : undefined}
                     language={state.language}
                     value={format}
                     onChange={chooseFormat}
@@ -1121,6 +1125,7 @@ export default function Reader({
                   {canChooseFormat && (
                     <div className="reader-format-setting">
                       <FormatChoice
+                        formats={collection ? book.formats : undefined}
                         language={state.language}
                         value={format}
                         onChange={chooseFormat}

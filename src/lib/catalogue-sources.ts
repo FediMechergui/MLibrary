@@ -1,3 +1,4 @@
+import { collectionNames } from "../../shared/collections.mjs";
 import type { Book } from "../types";
 
 export const searchableSources: Record<string, string> = {
@@ -13,10 +14,10 @@ export const searchableSources: Record<string, string> = {
   oapen: "OAPEN Library",
   gallica: "Gallica · BnF",
   doab: "Directory of Open Access Books",
+  ...collectionNames,
 };
 export const sourceNames: Record<string, string> = {
   ...searchableSources,
-  hindawi: "Hindawi / Safahat",
   qdl: "Qatar Digital Library",
   local: "MLibrary",
 };

@@ -12,8 +12,9 @@ for (const source of ["oapen", "doab", "hindawi"])
         : source === "doab"
           ? "https://directory.doabooks.org/handle/20.500.12854/123"
           : "https://www.safahat.org/books/86869064/";
+    const id = source === "hindawi" ? "86869064" : "123";
     const book = {
-      id: `${source}:123`,
+      id: `${source}:${id}`,
       source,
       title: "Public repository book",
       authors: ["MLibrary"],
@@ -41,14 +42,14 @@ for (const source of ["oapen", "doab", "hindawi"])
           url: "https://library.oapen.org/bitstream/20.500.12657/123/1/book.pdf",
           sourceUrl,
           attribution: "Open repository · CC BY 4.0",
-          file: { source, id: "123", format: "pdf" },
+          file: { source, id, format: "pdf" },
         },
       }),
     );
     await page.route("**/api/file?**", (route) => {
       const params = new URL(route.request().url()).searchParams;
       expect(params.get("source")).toBe(source);
-      expect(params.get("id")).toBe("123");
+      expect(params.get("id")).toBe(id);
       expect(params.get("format")).toBe("pdf");
       return route.fulfill({
         body: pdf,

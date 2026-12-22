@@ -1,3 +1,5 @@
+import { collectionSources } from "../shared/collections.mjs";
+import { collectionIndex } from "./collections.mjs";
 // Evidence: docs/SOURCE-AUDIT-1.7.md and docs/source-audit-1.7.json.
 // These are dated observations, not a claim of continuous availability.
 const findings = {
@@ -26,11 +28,6 @@ const findings = {
     "Search is limited to scans with a recognized open license or public-domain statement. Restricted files remain unavailable.",
     "Automatic tries text, then EPUB/PDF when text fails. Choose PDF for scans or EPUB for reflowable text. Downloads retry interrupted chunks and save only complete files.",
   ],
-  hindawi: [
-    "limited",
-    "The website and tested EPUB are challenged, but the publisher's advertised PDF server returned a complete 366-page Arabic book with its title and author. Search is not connected.",
-    "Paste a Safahat or Hindawi book link below. Available public PDFs download into the reader and remain offline. Copyright notices stay in the file. Unavailable PDFs stop with an explanation; EPUB challenges are not bypassed.",
-  ],
   gallica: [
     "limited",
     "Live Gallica metadata, text and IIIF services are challenged. BnF's official bulk-download service works; a validated French BnF–OBVIL text subset is imported and searchable here. Malformed XML files were excluded.",
@@ -58,6 +55,18 @@ const findings = {
   ],
 };
 export function sourceAudit(id) {
+  if (collectionSources.includes(id)) {
+    const { entries, updatedAt } = collectionIndex(id);
+    return {
+      status: "limited",
+      finding:
+        entries.length.toLocaleString("en") +
+        " indexed editions. Coverage and publisher availability vary.",
+      solution:
+        "Search this selection and open a book to save its EPUB or PDF in the reader. If a file is unavailable, try another edition.",
+      checkedAt: updatedAt,
+    };
+  }
   const added = {
     unglue: [
       "limited",

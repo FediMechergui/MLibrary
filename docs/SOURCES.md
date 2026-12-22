@@ -1,5 +1,7 @@
 # Source research and integration status
 
+**1.15.0** · [Nineteen reader collections](COLLECTIONS-1.15.md) lists searchable editions, publisher links, catalogue refreshes and reader checks.
+
 **1.13.0** · [Discovery, topic sources and citations](DISCOVERY-1.13.md) explains the Open Library daily shelf, search filters, provider controls and citation formats.
 
 **1.12.0** · See [the production catalogue](PLAY-CATALOG.md) for the active providers, edition grouping, legacy lookup and limitations. The current app has no live Anna’s Archive, Library Genesis, Memory of the World or Open SLUM connection.

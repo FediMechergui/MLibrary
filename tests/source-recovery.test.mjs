@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveArchive } from "../server/reading.mjs";
 import { readLimited, getContent } from "../server/content.mjs";
-import { searchCatalog, validateSearch } from "../server/catalog.mjs";
+import { SOURCES, searchCatalog, validateSearch } from "../server/catalog.mjs";
 import { sourcePolicy, diagnose } from "../server/source-policy.mjs";
 import {
   standardBook,
@@ -67,7 +67,13 @@ test("disabled providers are never requested by federated search", async (t) => 
   });
   const options = validateSearch(
     new URLSearchParams(
-      "q=Alice&exclude=wikisource,archive,openlibrary,doab,oapen,gallica,openiti,unglue,fadedpage,globalgrey,standardebooks,annas,memory,libgen",
+      "q=Alice&exclude=" +
+        [
+          ...SOURCES.filter((s) => s !== "gutenberg"),
+          "annas",
+          "memory",
+          "libgen",
+        ].join(","),
     ),
   );
   const result = await searchCatalog(options);
