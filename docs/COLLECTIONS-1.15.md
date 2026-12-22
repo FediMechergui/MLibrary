@@ -1,6 +1,6 @@
 # Catalogue additions in MLibrary 1.15.0
 
-On 22 December 2026 the 19 indexed collections contained **16,979 edition records** with **22,900 distinct file links**. Applying the app’s grouping rules to these records yielded **15,050 results**. These counts cover the new indexes alone. Results can also match older providers and live NYU records.
+On 22 December 2026 the 19 indexed collections contained **16,979 edition records** with **22,900 distinct file links**. Applying the app’s grouping rules to these records yielded **15,049 results**. These counts cover the new indexes alone. Results can also match older providers and live NYU records.
 
 Choose a provider from **All sources** to browse its selection or search by title, author, subject or complete ISBN where present. Source preferences apply to combined search. A book with both formats opens as EPUB by default. The reader’s format selector also offers its PDF. After a successful download the edition is saved on the device.
 
@@ -35,7 +35,7 @@ These are selections of downloadable editions, including some individual stories
 - Commons and Wikisource use selected language categories. The EPUB export and the corresponding Wikisource article share a page identifier for grouping. Storybooks includes bilingual editions.
 - The academic indexes include only selected publishers and downloadable files. OpenEdition includes a separately identified chapter. World Bank refreshes a recent window of books and the two reference reports. The Thoth selection includes MayFly Books.
 - The French collections use publisher lists, OPDS feeds and edition pages. BNR, ÉFÉLÉ and ELG have specific conditions for distribution and commercial use. The original credits and file contents are preserved.
-- Loyal Books uses a small, rotating selection from the English chart, respecting its 60-second crawl delay. Sherlock Holmes and Ex-Classics use publication pages with explicit file links.
+- Loyal Books uses a small, rotating selection from the English chart, respecting its 60-second crawl delay. Android downloads the original EPUB directly from Loyal Books. Its public endpoint refused the cloud service during production testing. On the web, an unavailable edition can open a matching readable edition under its own credit and storage ID if you have no reading history for the original. Sherlock Holmes and Ex-Classics use publication pages with explicit file links.
 
 ## Grouping and reader checks
 

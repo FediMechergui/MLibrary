@@ -44,7 +44,7 @@ export function holmesRows(document) {
 
 export function loyalRow(doc, sourceUrl) {
   const title = clean(doc.querySelector("h1 [itemprop=name]")?.textContent);
-  const authors = [...doc.querySelectorAll("[itemprop=author]")]
+  const authors = [...doc.querySelectorAll(".book-author [itemprop=author]")]
     .map((a) =>
       clean(a.textContent).replace(
         /^Sir Arthur Conan Doyle$/,

@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { collectionKey } from "../../shared/collections.mjs";
 import { groupBooks } from "../../shared/catalog-books.mjs";
 import type {
@@ -129,7 +130,7 @@ export const searchBooks = async (
 
 // A work can have many unrelated translations or similarly titled editions.
 // Match each pair independently so a third record cannot bridge two works.
-export async function openLibraryAlternative(
+export async function matchingReaderEdition(
   book: Book,
   editions: Book[],
   offered: Book | null | undefined,
@@ -137,7 +138,7 @@ export async function openLibraryAlternative(
   signal: AbortSignal,
 ) {
   if (
-    book.source !== "openlibrary" ||
+    !["openlibrary", "loyalbooks"].includes(book.source) ||
     !["en", "fr", "ar"].includes(book.language)
   )
     return;
@@ -150,6 +151,7 @@ export async function openLibraryAlternative(
       .find(
         (edition) =>
           edition.access === "read" &&
+          edition.source !== work.source &&
           edition.source !== "openlibrary" &&
           typeof edition.id === "string" &&
           edition.id.startsWith(edition.source + ":") &&
@@ -401,12 +403,64 @@ function archiveFileUrl(value: string) {
     throw new Error("Unsupported source file");
   return url;
 }
+// The public Loyal Books EPUB endpoint accepts ordinary Android downloads,
+// but may reject requests originating from cloud providers. Only download a
+// canonical catalogue file. Never follow redirects or save a web response.
+async function loyalEpub(url: string, options: DownloadOptions) {
+  const unavailable = () =>
+    new SourceAccessError(
+      "The publisher did not supply this EPUB. Try another edition.",
+    );
+  if (
+    !/^https:\/\/www\.loyalbooks\.com\/download\/epub\/[a-z0-9_-]+\.epub$/i.test(
+      url,
+    )
+  )
+    throw unavailable();
+  options.signal?.throwIfAborted();
+  try {
+    const response = await CapacitorHttp.get({
+      url,
+      disableRedirects: true,
+      responseType: "arraybuffer",
+      connectTimeout: 12000,
+      readTimeout: 25000,
+    });
+    options.signal?.throwIfAborted();
+    if (
+      response.status !== 200 ||
+      response.url !== url ||
+      typeof response.data !== "string"
+    )
+      throw unavailable();
+    const bytes = Uint8Array.from(atob(response.data), (c) => c.charCodeAt(0));
+    const { default: JSZip } = await import("jszip");
+    const zip = await JSZip.loadAsync(bytes);
+    if (!zip.file("META-INF/container.xml")) throw unavailable();
+    options.signal?.throwIfAborted();
+    options.onProgress?.({
+      received: bytes.length,
+      total: bytes.length,
+      phase: "downloading",
+    });
+    return { type: "epub" as const, data: bytes.buffer };
+  } catch {
+    options.signal?.throwIfAborted();
+    throw unavailable();
+  }
+}
 export async function downloadReaderFile(
   value: string,
   format: "epub" | "pdf",
   options: DownloadOptions = {},
 ): Promise<Extract<BookContent, { type: "epub" | "pdf" }>> {
   options.onProgress?.({ received: 0, total: 0, phase: "downloading" });
+  if (
+    options.file?.source === "loyalbooks" &&
+    format === "epub" &&
+    Capacitor.getPlatform() === "android"
+  )
+    return loyalEpub(value, options);
   const first = await readerFileChunk(
     value,
     0,

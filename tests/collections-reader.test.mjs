@@ -222,6 +222,13 @@ test("classic indexes use actual book links, skipping audio and non-book downloa
     ),
     null,
   );
+  const loyal = loyalRow(
+    doc(
+      '<h1><span itemprop="name">Book</span></h1><span class="book-author"><span itemprop="author">Author</span></span><div itemprop="review"><span itemprop="author">Reviewer</span></div><a href="/download/epub/book.epub"></a>',
+    ),
+    "https://www.loyalbooks.com/book/sample",
+  );
+  assert.deepEqual(loyal.authors, ["Author"]);
   const row = exRow(
     doc(
       '<a href="../external.pdf">Not this book</a><a href="sample.epub">Download</a>',

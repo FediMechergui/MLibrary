@@ -49,7 +49,7 @@ import {
   downloadReaderFile,
   downloadTextSections,
   loadBook,
-  openLibraryAlternative,
+  matchingReaderEdition,
   readerFileChunk,
 } from "../lib/api";
 import type { DownloadProgress } from "../lib/api";
@@ -261,7 +261,8 @@ export default function Reader({
   // Existing positions and annotations are specific to one edition.
   const canSwitchEdition = useRef(false);
   canSwitchEdition.current =
-    book.source === "openlibrary" &&
+    !originalSource &&
+    (book.source === "openlibrary" || book.source === "loyalbooks") &&
     format === "auto" &&
     !initialMark &&
     !chapter &&
@@ -355,7 +356,7 @@ export default function Reader({
           !data.available &&
           canSwitchEdition.current
         ) {
-          const edition = await openLibraryAlternative(
+          const edition = await matchingReaderEdition(
             book,
             editions,
             data.alternative,
