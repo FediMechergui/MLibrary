@@ -15,6 +15,7 @@ import type { PreparedBackup } from "../lib/library-backup";
 import { newSyncKey } from "../lib/library-sync";
 import type { LibraryUpdate, useLibrarySync } from "../lib/use-library-sync";
 import { Modal } from "../App";
+import { librarySaved } from "../lib/device-library";
 
 const translations = {
   en: [
@@ -444,8 +445,12 @@ export function LibraryBackup({
                 disabled={locked}
                 onClick={() =>
                   void work(async () => {
-                    const next = await restoreBackup(prepared, latest.current);
+                    const next = await restoreBackup(
+                      prepared,
+                      () => latest.current,
+                    );
                     update(() => next, true);
+                    if (!(await librarySaved())) return;
                     setPrepared(undefined);
                     setMessage(t[23]);
                   })

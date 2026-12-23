@@ -29,11 +29,22 @@ const base64 = (bytes: Uint8Array) =>
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/, "");
+let sessionDevice: string | undefined;
 export function deviceId() {
-  let id = localStorage.getItem("mlibrary:device");
+  if (sessionDevice) return sessionDevice;
+  let id;
+  try {
+    id = localStorage.getItem("mlibrary:device");
+  } catch {
+    // Continue with a session identity if browser storage is unavailable.
+  }
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem("mlibrary:device", id);
+    try {
+      localStorage.setItem("mlibrary:device", id);
+    } catch {
+      sessionDevice = id;
+    }
   }
   return id;
 }

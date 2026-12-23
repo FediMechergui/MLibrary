@@ -2,6 +2,7 @@ import { trustedSourceUrl } from "./source-view";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { importBook } from "./state";
+import { librarySaved, savedLibrary } from "./device-library";
 import type { Book } from "../types";
 
 export type IncomingBook = {
@@ -77,8 +78,7 @@ export async function importIncoming(
   );
   adopt(book);
   // React's shelf update must have committed before the original can be removed.
-  const saved = JSON.parse(localStorage.getItem("mlibrary:v1") || "null");
-  if (!saved?.shelf?.[book.id]?.offline)
+  if (!(await librarySaved()) || !savedLibrary()?.shelf?.[book.id]?.offline)
     throw new Error("Shelf could not be saved");
   await BookImport.complete({ id: item.id });
 }

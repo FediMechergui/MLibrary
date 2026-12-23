@@ -1,5 +1,6 @@
-import { useState, useCallback, useRef } from "react";
-import { get, set, del } from "idb-keyval";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { nativeLibrary, persistLibrary, savedLibrary } from "./device-library";
+import { migrateBooks, saveOffline } from "./offline-books";
 import type { AppState, Book, BookContent } from "../types";
 import { embeddedMetadata, imagePdf } from "./book-metadata";
 import { importLanguage } from "./reading-direction";
@@ -11,7 +12,6 @@ import {
   stampReadingChanges,
   persistReadingCheckpoints,
 } from "./reading-checkpoints";
-const KEY = "mlibrary:v1";
 export const defaults: AppState = {
   version: 1,
   language: "en",
@@ -43,7 +43,7 @@ export const defaults: AppState = {
 };
 function load(): AppState {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || "null");
+    const raw = savedLibrary();
     return raw?.version === 1
       ? {
           ...defaults,
@@ -84,19 +84,42 @@ export function useLibraryState() {
       const changed = stampReadingChanges(previous, fn(previous));
       const next = preserveClocks ? changed : stampChanges(previous, changed);
       if (next === previous) return;
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next));
-      } catch {
-        window.dispatchEvent(new Event("mlibrary-storage-error"));
-        return;
-      }
+      if (!persistLibrary(next)) return;
       current.current = next;
-      persistReadingCheckpoints(previous, next);
+      if (!nativeLibrary) persistReadingCheckpoints(previous, next);
       setState(next);
     },
     [],
   );
-  return [state, update] as const;
+  const migrating = useRef(false);
+  const [migration, setMigration] = useState("");
+  useEffect(() => {
+    if (!nativeLibrary || migrating.current) return;
+    migrating.current = true;
+    void migrateBooks(
+      current.current,
+      (book) => {
+        update((s) => {
+          const entry = s.shelf[book.id];
+          if (entry?.offline || (!entry && s.sync?.clocks[`shelf:${book.id}`]))
+            return s;
+          return {
+            ...s,
+            shelf: {
+              ...s.shelf,
+              [book.id]: { ...(entry || newEntry(book)), offline: true },
+            },
+          };
+        });
+      },
+      (id) => Object.hasOwn(current.current.shelf, id),
+      setMigration,
+    ).then(
+      () => setMigration(""),
+      () => setMigration("failed"),
+    );
+  }, [update]);
+  return [state, update, migration] as const;
 }
 export function localDay(date = new Date()) {
   return dayKey(date);
@@ -111,10 +134,6 @@ export function currentStreak(activity: Record<string, number>) {
   }
   return streak;
 }
-export const offlineBook = (id: string) => get<BookContent>(`book:${id}`);
-export const saveOffline = (id: string, content: BookContent) =>
-  set(`book:${id}`, content);
-export const deleteOffline = (id: string) => del(`book:${id}`);
 export const newEntry = (book: Book) => ({
   book,
   addedAt: Date.now(),
@@ -227,6 +246,6 @@ export async function importBook(
           }
         : { type: "epub", data: buffer };
   signal?.throwIfAborted();
-  await saveOffline(book.id, content);
+  await saveOffline(book, content);
   return book;
 }

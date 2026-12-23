@@ -50,12 +50,13 @@ import { translator, languageNames } from "./lib/i18n";
 import type { MessageKey } from "./lib/i18n";
 import {
   currentStreak,
-  deleteOffline,
   importBook,
   localDay,
   newEntry,
   useLibraryState,
 } from "./lib/state";
+import { deleteOffline } from "./lib/offline-books";
+import { librarySaved } from "./lib/device-library";
 import {
   API,
   getSources,
@@ -136,7 +137,7 @@ const genreKeys: MessageKey[] = [
   "science",
 ];
 export default function App() {
-  const [state, update] = useLibraryState();
+  const [state, update, migration] = useLibraryState();
   useEffect(() => {
     update((s) => awardAchievements(s));
   }, [state.activity, state.shelf, state.marks, state.achievements, update]);
@@ -588,14 +589,14 @@ export default function App() {
     detail.access !== "read" &&
     !state.shelf[detail.id]?.offline &&
     !state.shelf[detail.id]?.progress;
-  const saveBook = (book: Book) => {
+  const saveBook = async (book: Book) => {
     if (autoCovers) book = resolvedBook(book);
     update((s) =>
       s.shelf[book.id]
         ? s
         : { ...s, shelf: { ...s.shelf, [book.id]: newEntry(book) } },
     );
-    notify(t("savedToast"));
+    if (await librarySaved()) notify(t("savedToast"));
   };
   const openBook = (book: Book, mark?: ReadingMark) => {
     if (autoCovers) book = resolvedBook(book);
@@ -689,6 +690,7 @@ export default function App() {
           [book.id]: { ...(s.shelf[book.id] || newEntry(book)), offline: true },
         },
       }));
+      if (!(await librarySaved())) return;
       notify(t("imported"));
       const imported = state.shelf[book.id]?.book || book;
       if (read) openBook(imported);
@@ -718,12 +720,17 @@ export default function App() {
   };
   const deleteBook = async () => {
     if (!remove) return;
-    await deleteOffline(remove.id);
     update((s) => {
       const shelf = { ...s.shelf };
       delete shelf[remove.id];
       return { ...s, shelf };
     });
+    if (!(await librarySaved())) return;
+    try {
+      await deleteOffline(remove.id);
+    } catch {
+      notify(t("storageError"));
+    }
     setRemove(null);
     setDetail(null);
   };
@@ -1446,6 +1453,13 @@ export default function App() {
                   </button>
                 }
               />
+              {migration && (
+                <p role={migration === "failed" ? "alert" : "status"}>
+                  {migration === "failed"
+                    ? t("migrationError")
+                    : `${t("protectingBooks")} · ${migration}`}
+                </p>
+              )}
               <div className="shelf-cover-setting">
                 <label>
                   <input
@@ -1869,7 +1883,7 @@ export default function App() {
                       language={state.language}
                       tags={state.shelf[detail.id]?.tags}
                       onCancel={() => setEditingDetails(null)}
-                      onSave={(book, tags) => {
+                      onSave={async (book, tags) => {
                         update((s) =>
                           updateBookDetails(
                             {
@@ -1883,6 +1897,7 @@ export default function App() {
                             tags,
                           ),
                         );
+                        if (!(await librarySaved())) return;
                         setDetail(book);
                         setEditingDetails(null);
                         notify(studioText(state.language)("saved"));

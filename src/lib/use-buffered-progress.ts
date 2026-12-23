@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { Progress } from "../types";
 import { watchReaderActivity } from "./reader-activity";
+import { nativeLibrary } from "./device-library";
 /** Keep the reader responsive; persist the final position on close/background. */
 export function useBufferedProgress(save: (progress: Progress) => void) {
   const latest = useRef(save);
@@ -35,7 +36,10 @@ export function useBufferedProgress(save: (progress: Progress) => void) {
   return useCallback(
     (progress: Progress) => {
       pending.current = progress;
-      if (!timer.current) timer.current = setTimeout(flush, 350);
+      // A process kill does not guarantee a pause/visibility event. Submit
+      // Android page changes immediately to the native transaction queue.
+      if (nativeLibrary) flush();
+      else if (!timer.current) timer.current = setTimeout(flush, 350);
     },
     [flush],
   );

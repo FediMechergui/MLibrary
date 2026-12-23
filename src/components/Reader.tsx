@@ -54,7 +54,9 @@ import {
 } from "../lib/api";
 import type { DownloadProgress } from "../lib/api";
 import { initialReaderFormat, noteUnreadable } from "../lib/readability";
-import { newEntry, saveOffline } from "../lib/state";
+import { newEntry } from "../lib/state";
+import { saveOffline } from "../lib/offline-books";
+import { librarySaved } from "../lib/device-library";
 import type { Book as EpubBook, Rendition } from "epubjs";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
@@ -399,7 +401,7 @@ export default function Reader({
                 ...s.shelf,
                 [book.id]: {
                   ...entry,
-                  offline: data.type !== "source" && offline,
+                  offline: entry.offline || (data.type !== "source" && offline),
                   status: entry.status === "finished" ? "finished" : "reading",
                 },
               },
@@ -520,7 +522,7 @@ export default function Reader({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [panel, onClose, rtl, selection, sourceView, settings.focus]);
-  const bookmark = () => {
+  const bookmark = async () => {
     const mark: Bookmark = {
       id: crypto.randomUUID(),
       position: position.position,
@@ -539,6 +541,7 @@ export default function Reader({
         ...s.shelf,
         [book.id]: {
           ...s.shelf[book.id],
+          progress: position,
           bookmarks: [
             ...s.shelf[book.id].bookmarks.filter(
               (b) =>
@@ -555,7 +558,7 @@ export default function Reader({
         },
       },
     }));
-    notify(t("bookmarked"));
+    if (await librarySaved()) notify(t("bookmarked"));
   };
   const chooseFormat = (next: ReaderFormat) => {
     initial.current = undefined;
@@ -575,7 +578,7 @@ export default function Reader({
           : content.type === "text"
             ? await downloadTextSections(book, content)
             : content;
-      await saveOffline(book.id, offline);
+      await saveOffline(book, offline);
       update((s) => ({
         ...s,
         shelf: {
@@ -583,7 +586,7 @@ export default function Reader({
           [book.id]: { ...s.shelf[book.id], offline: true },
         },
       }));
-      notify(t("downloaded"));
+      if (await librarySaved()) notify(t("downloaded"));
     } catch {
       notify(t("downloadFailed"));
     } finally {
@@ -1541,8 +1544,9 @@ export default function Reader({
               language={state.language}
               tags={state.shelf[book.id]?.tags}
               onCancel={() => setEditingDetails(false)}
-              onSave={(edited, tags) => {
+              onSave={async (edited, tags) => {
                 update((s) => updateBookDetails(s, edited, tags));
+                if (!(await librarySaved())) return;
                 setEditingDetails(false);
                 notify(studio("saved"));
               }}

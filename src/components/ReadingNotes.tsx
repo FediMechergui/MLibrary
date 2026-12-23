@@ -1,4 +1,5 @@
 import { quoteCitation } from "../lib/citations";
+import { librarySaved } from "../lib/device-library";
 import { useEffect, useRef, useState } from "react";
 import {
   Quotes,
@@ -79,18 +80,20 @@ export function MarkEditor({
     return () => previous?.focus({ preventScroll: true });
   }, []);
   const [text, setText] = useState(selection.text);
+  const [markId] = useState(() => existing?.id || crypto.randomUUID());
+  const [saving, setSaving] = useState(false);
   const [note, setNote] = useState(existing?.note || "");
   const [tags, setTags] = useState(existing?.tags.join(", ") || "");
   const [color, setColor] = useState<HighlightColor>(
     existing?.color || state.settings.highlightColor,
   );
-  const save = (quoted: boolean) => {
+  const save = async (quoted: boolean) => {
     if (!text.trim() || text.length > MAX_QUOTE_LENGTH) {
       notify(v.limit);
       return;
     }
     const mark: ReadingMark = {
-      id: existing?.id || crypto.randomUUID(),
+      id: markId,
       book,
       text,
       anchor: selection.anchor,
@@ -104,11 +107,16 @@ export function MarkEditor({
       cardDesign: existing?.cardDesign,
       createdAt: existing?.createdAt || Date.now(),
     };
+    setSaving(true);
     update((s) => ({
       ...s,
       marks: { ...s.marks, [mark.id]: mark },
       settings: { ...s.settings, highlightColor: color },
     }));
+    if (!(await librarySaved())) {
+      setSaving(false);
+      return;
+    }
     window.getSelection()?.removeAllRanges();
     notify(r(quoted ? "quoteSaved" : "highlightSaved"));
     onSaved?.();
@@ -248,13 +256,17 @@ export function MarkEditor({
           </button>
         )}
         {selection.anchor.type !== "source" && (
-          <button className="button secondary" onClick={() => save(false)}>
+          <button
+            className="button secondary"
+            disabled={saving}
+            onClick={() => save(false)}
+          >
             {r(existing ? "saveChanges" : "saveHighlight")}
           </button>
         )}
         <button
           className="button primary"
-          disabled={!text.trim()}
+          disabled={saving || !text.trim()}
           onClick={() => save(true)}
         >
           <Quotes size={17} />

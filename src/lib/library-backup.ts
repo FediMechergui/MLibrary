@@ -4,7 +4,9 @@ import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import type { AppState, BookContent } from "../types";
-import { defaults, offlineBook } from "./state";
+import { defaults } from "./state";
+import { nativeLibrary } from "./device-library";
+import { offlineBook, offlineFormat, saveOffline } from "./offline-books";
 import { mergeLibraries } from "./library-sync";
 
 const MiB = 1024 * 1024,
@@ -464,11 +466,22 @@ export async function inspectBackup(file: File): Promise<PreparedBackup> {
 }
 export async function restoreBackup(
   prepared: PreparedBackup,
-  current: AppState,
+  current: () => AppState,
 ) {
-  const next = mergeLibraries(current, prepared.state);
+  if (nativeLibrary) {
+    // An interrupted merge must leave existing good files untouched. Staged
+    // books are published individually and a retry can skip completed files.
+    const candidate = mergeLibraries(current(), prepared.state);
+    for (const [id, content] of prepared.files) {
+      const entry = candidate.shelf[id];
+      if (entry && !(await offlineFormat(id).catch(() => undefined)))
+        await saveOffline(entry.book, content);
+    }
+  }
+  const next = mergeLibraries(current(), prepared.state);
   for (const id of prepared.files.keys())
-    if (next.shelf[id]) next.shelf[id].offline = true;
+    if (next.shelf[id]) next.shelf[id] = { ...next.shelf[id], offline: true };
+  if (nativeLibrary) return next;
   // IDB writes are one transaction; roll them back if metadata storage is full.
   const keys = [...prepared.files.keys()].map((id) => `book:${id}`),
     previous = await getMany(keys);

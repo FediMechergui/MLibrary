@@ -7,6 +7,7 @@ import {
   pushLibrary,
 } from "./library-sync";
 import { validateLibrary } from "./library-backup";
+import { librarySaved, nativeLibrary } from "./device-library";
 
 export type LibraryUpdate = (
   fn: (state: AppState) => AppState,
@@ -16,7 +17,13 @@ const KEY = "mlibrary:sync-key";
 export function useLibrarySync(state: AppState, update: LibraryUpdate) {
   const current = useRef(state);
   current.current = state;
-  const [key, setKey] = useState(() => localStorage.getItem(KEY) || "");
+  const [key, setKey] = useState(() => {
+    try {
+      return localStorage.getItem(KEY) || "";
+    } catch {
+      return "";
+    }
+  });
   const [busy, setBusy] = useState(false),
     lock = useRef(false);
   const [error, setError] = useState("");
@@ -42,11 +49,14 @@ export function useLibrarySync(state: AppState, update: LibraryUpdate) {
           if (!(await pushLibrary(merged, recovery, remote?.etag))) continue;
           // Preserve edits made while the request was in flight.
           const next = mergeLibraries(current.current, merged);
-          localStorage.setItem("mlibrary:v1", JSON.stringify(next));
+          if (!nativeLibrary)
+            localStorage.setItem("mlibrary:v1", JSON.stringify(next));
+          update(() => next, true);
+          if (!(await librarySaved()))
+            throw new Error("The library could not be saved on this device.");
           localStorage.setItem(KEY, recovery);
           setKey(recovery);
           synced.current = JSON.stringify(merged);
-          update(() => next, true);
           setLast(new Date().toLocaleTimeString());
           return true;
         }

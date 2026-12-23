@@ -7,7 +7,7 @@ import { build } from "esbuild";
 const bundle = await build({
   stdin: {
     contents: `export { loadBook, warmReaderManifest } from "./api";
-      export { saved } from "./state";`,
+      export { saved } from "./offline-books";`,
     resolveDir: "src/lib",
   },
   bundle: true,
@@ -20,14 +20,15 @@ const bundle = await build({
     {
       name: "offline-store",
       setup(builder) {
-        builder.onResolve({ filter: /^\.\/state$/ }, () => ({
-          path: "state",
+        builder.onResolve({ filter: /^\.\/offline-books$/ }, () => ({
+          path: "offline-books",
           namespace: "mock",
         }));
         builder.onLoad({ filter: /.*/, namespace: "mock" }, () => ({
           contents: `export const saved = new Map();
           export const offlineBook = async id => saved.get(id);
-          export const saveOffline = async (id, data) => saved.set(id, data);`,
+          export const offlineFormat = async id => saved.get(id)?.type;
+          export const saveOffline = async (book, data) => saved.set(book.id, data);`,
         }));
       },
     },

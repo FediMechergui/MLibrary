@@ -12,7 +12,7 @@ import type {
   Source,
   ReaderFormat,
 } from "../types";
-import { offlineBook, saveOffline } from "./state";
+import { offlineBook, offlineFormat, saveOffline } from "./offline-books";
 import {
   canSearch,
   catalogueBooks,
@@ -547,7 +547,7 @@ export async function loadBook(
   options.onProgress?.({ received: 1, total: 1, phase: "saving" });
   try {
     // Publish only a complete file. Interrupted downloads never become offline books.
-    await saveOffline(book.id, content);
+    await saveOffline(book, content);
   } catch {
     readerCache.invalidate(book.id);
     throw new Error(
@@ -606,7 +606,7 @@ export async function warmReaderManifest(
   )
     return;
   try {
-    if ((await offlineBook(book.id)) || options.signal?.aborted) return;
+    if ((await offlineFormat(book.id)) || options.signal?.aborted) return;
     // Stop at the small manifest. Only loadBook may download or save a file.
     await readerResponse(book, undefined, options);
   } catch {

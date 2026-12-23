@@ -40,8 +40,10 @@ function open() {
 
 /** Restore before mounting the reader: WebView localStorage can lag behind disk. */
 export async function restoreReadingCheckpoints() {
+  const original = localStorage.getItem("mlibrary:v1");
   try {
     const db = await open();
+    if (original == null) return null;
     const records = await new Promise<Checkpoint[]>((resolve, reject) => {
       const request = db
         .transaction("positions")
@@ -50,8 +52,8 @@ export async function restoreReadingCheckpoints() {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const raw = JSON.parse(localStorage.getItem("mlibrary:v1") || "null");
-    if (raw?.version !== 1 || !raw.shelf) return;
+    const raw = JSON.parse(original);
+    if (raw?.version !== 1 || !raw.shelf) return original;
     let changed = false;
     for (const record of records) {
       if (!Object.hasOwn(raw.shelf, record.id)) continue;
@@ -73,10 +75,19 @@ export async function restoreReadingCheckpoints() {
       };
       changed = true;
     }
-    if (changed) localStorage.setItem("mlibrary:v1", JSON.stringify(raw));
+    if (changed) {
+      const recovered = JSON.stringify(raw);
+      try {
+        localStorage.setItem("mlibrary:v1", recovered);
+      } catch {
+        // Android can still migrate the newer positions even at browser quota.
+      }
+      return recovered;
+    }
   } catch {
     // Existing shelves remain readable if IndexedDB is unavailable.
   }
+  return original;
 }
 
 export function stampReadingChanges(

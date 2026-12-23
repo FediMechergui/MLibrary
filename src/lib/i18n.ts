@@ -152,7 +152,10 @@ const en = {
     "Remove this book, its progress, and its downloaded copy from this device?",
   cancel: "Cancel",
   confirm: "Remove book",
-  storageError: "Device storage is full. Your latest changes may not be saved.",
+  storageError: "Changes couldn’t be saved. Check free space and try again.",
+  protectingBooks: "Protecting downloaded books",
+  migrationError:
+    "Some books couldn’t be secured. Check free space and reopen the app to retry.",
   footer: "An open door to a world of books.",
   localOnly: "On this device",
   readingNow: "Pick up where you left off",
@@ -327,7 +330,10 @@ const fr: Messages = {
   cancel: "Annuler",
   confirm: "Supprimer le livre",
   storageError:
-    "Le stockage est plein. Les dernières modifications risquent de ne pas être enregistrées.",
+    "Échec de l’enregistrement. Vérifiez l’espace disponible et réessayez.",
+  protectingBooks: "Sauvegarde des livres téléchargés",
+  migrationError:
+    "Certains livres n’ont pas pu être sauvegardés. Vérifiez l’espace disponible et relancez l’application.",
   footer: "Une porte ouverte sur un monde de livres.",
   localOnly: "Sur cet appareil",
   readingNow: "Reprenez votre lecture",
@@ -491,7 +497,10 @@ const ar: Messages = {
   deleteConfirm: "هل تريد حذف الكتاب وتقدمه ونسخته المحمّلة من هذا الجهاز؟",
   cancel: "إلغاء",
   confirm: "حذف الكتاب",
-  storageError: "مساحة التخزين ممتلئة. قد لا تُحفظ التغييرات الأخيرة.",
+  storageError: "تعذّر حفظ التغييرات. تحقّق من مساحة التخزين وحاول مجددًا.",
+  protectingBooks: "جارٍ تأمين الكتب المحمّلة",
+  migrationError:
+    "تعذّر تأمين بعض الكتب. تحقّق من مساحة التخزين وأعد فتح التطبيق للمحاولة مجددًا.",
   footer: "باب مفتوح إلى عالم من الكتب.",
   localOnly: "على هذا الجهاز",
   readingNow: "تابع من حيث توقفت",

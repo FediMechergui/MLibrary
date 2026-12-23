@@ -10,6 +10,7 @@ import {
 import { renderQuotePreview } from "../lib/quote-preview";
 import { exportQuote } from "../lib/annotations";
 import { studioText } from "../lib/studio-i18n";
+import { librarySaved } from "../lib/device-library";
 export function QuotePreview({ mark }: { mark: ReadingMark }) {
   const [image, setImage] = useState("");
   const [visible, setVisible] = useState(false);
@@ -130,6 +131,7 @@ export function QuoteStudio({
     setError("");
     try {
       onSave(design);
+      if (!(await librarySaved())) return;
       await exportQuote({ ...mark, cardDesign: design }, share, part);
     } catch (e) {
       if (!(e instanceof Error && e.name === "AbortError"))
@@ -387,9 +389,9 @@ export function QuoteStudio({
         <footer className="studio-footer">
           <button
             className="button secondary"
-            onClick={() => {
+            onClick={async () => {
               onSave(design);
-              onClose();
+              if (await librarySaved()) onClose();
             }}
           >
             {t("saveDesign")}

@@ -10,7 +10,7 @@ import type { Book, ReaderFormat, SourcePreference } from "../types";
 import { API, matchingReaderEdition, probeEdition } from "./api";
 import { canSearch, isOfflineOnly } from "./catalogue-sources";
 import { cachedRequest } from "./request-cache";
-import { offlineBook } from "./state";
+import { offlineFormat } from "./offline-books";
 import { storageDeadline } from "./catalogue-cache";
 import { readerCache } from "./reader-cache";
 import {
@@ -118,14 +118,8 @@ async function resolve(
     return null;
   if (bundled(book.id)) return confirmed(book, "text");
   if (offline.has(book.id)) {
-    const content = await offlineBook(book.id).catch(() => undefined);
-    if (content?.type === "text" && content.text?.trim())
-      return confirmed(book, "text");
-    if (content?.type === "pdf" || content?.type === "epub") {
-      const data = content.data;
-      if (data instanceof Blob ? data.size : data.byteLength)
-        return confirmed(book, content.type);
-    }
+    const format = await offlineFormat(book.id).catch(() => undefined);
+    if (format) return confirmed(book, format);
   }
   if (!online) return null;
   const proof = await check(

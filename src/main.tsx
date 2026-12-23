@@ -20,14 +20,44 @@ import "./palettes.css";
 import "./reading-comfort.css";
 import "./catalogue.css";
 import "./reader-controls.css";
-import { restoreReadingCheckpoints } from "./lib/reading-checkpoints";
-void restoreReadingCheckpoints().then(() => {
-  ReactDOM.createRoot(document.getElementById("root")!).render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
-  );
-});
+import { openLibrary } from "./lib/device-library";
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+void openLibrary().then(
+  () => {
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+  },
+  () => {
+    // Never start a blank writable shelf or sync it over an unreadable one.
+    const language = navigator.language.split("-")[0];
+    const [message, retry] =
+      language === "fr"
+        ? [
+            "Impossible d’ouvrir votre bibliothèque. Vérifiez l’espace disponible. N’effacez pas les données de l’application.",
+            "Réessayer",
+          ]
+        : language === "ar"
+          ? [
+              "تعذّر فتح مكتبتك. تحقّق من مساحة التخزين ولا تمسح بيانات التطبيق.",
+              "إعادة المحاولة",
+            ]
+          : [
+              "Your library couldn’t open. Check free space and try again. Keep your app data intact.",
+              "Retry",
+            ];
+    root.render(
+      <main dir="auto" style={{ padding: "12vh 8vw" }}>
+        <p role="alert">{message}</p>
+        <button className="button primary" onClick={() => location.reload()}>
+          {retry}
+        </button>
+      </main>,
+    );
+  },
+);
 if (
   "serviceWorker" in navigator &&
   import.meta.env.PROD &&
