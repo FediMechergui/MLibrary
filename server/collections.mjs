@@ -154,7 +154,7 @@ export function collectionIndex(source) {
   return indexes.get(source);
 }
 
-function asBook(source, row) {
+export function collectionBook(source, row) {
   const { key, files, ...book } = row;
   return {
     cover: null,
@@ -223,7 +223,7 @@ export async function searchCollection({
     count,
     hasMore,
     snapshot: updatedAt,
-    books: rows.map((row) => asBook(source, row)),
+    books: rows.map((row) => collectionBook(source, row)),
   };
 }
 
@@ -242,7 +242,7 @@ export async function collectionContent(source, id, requested = "auto") {
   const format =
     requested === "auto" ? (row.files.epub ? "epub" : "pdf") : requested;
   const attribution =
-    collectionNames[source] + " · " + asBook(source, row).rights;
+    collectionNames[source] + " · " + collectionBook(source, row).rights;
   if (!["epub", "pdf"].includes(format) || !row.files[format])
     return {
       type: "source",

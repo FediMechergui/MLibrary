@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { collectionSources } from "../shared/collections.mjs";
 import { probeCollectionFile } from "./collection-files.mjs";
 import { communitySources } from "./community-parsers.mjs";
@@ -14,6 +15,45 @@ import { withUpstreamDeadline } from "./upstream.mjs";
 const timeoutMs = 9000;
 const pending = new Map();
 const unavailable = { type: "source", available: false };
+const noProof = { data: unavailable, maxAge: 0 };
+const proofMaxAge = 600;
+const warmTtlMs = 120_000;
+const capacity = 512;
+const recent = new Map();
+
+function proofKey(
+  id,
+  { collectionOrigin, language, chapter, format, excluded },
+) {
+  // Bound the retained key size even for long chapter titles. Only the order
+  // of equivalent exclusions may differ between two matching requests.
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        id,
+        collectionOrigin,
+        language,
+        chapter,
+        format,
+        [...new Set(excluded)].sort(),
+      ]),
+    )
+    .digest("base64url");
+}
+
+function recentProof(key) {
+  const hit = recent.get(key);
+  if (!hit) return;
+  recent.delete(key);
+  const elapsed = Date.now() - hit.checkedAt;
+  if (elapsed < 0 || elapsed >= warmTtlMs) return;
+  // Update recency without renewing the original verification time.
+  recent.set(key, hit);
+  return {
+    data: { type: "verified", format: hit.format },
+    maxAge: proofMaxAge - Math.ceil(elapsed / 1000),
+  };
+}
 
 async function probeText(response) {
   const size = Number(response.headers.get("content-length"));
@@ -128,8 +168,11 @@ export async function verifyContent(id, options, signal) {
   const book = parseBookId(id);
   if (!["auto", "text", "epub", "pdf"].includes(options.format))
     throw Error("Invalid reader format");
-  if (signal?.aborted) return unavailable;
-  const key = JSON.stringify([id, options]);
+  if (signal?.aborted || options.excluded?.includes(book.source))
+    return noProof;
+  const key = proofKey(id, options);
+  const hit = recentProof(key);
+  if (hit) return hit;
   let job = pending.get(key);
   if (!job) {
     const controller = new AbortController();
@@ -158,7 +201,15 @@ export async function verifyContent(id, options, signal) {
       stop.addEventListener("abort", cancel, { once: true });
     });
     const result = await Promise.race([job.result, aborted]);
-    return stop.aborted ? unavailable : result;
+    if (stop.aborted) return noProof;
+    if (result.type !== "verified") return { data: result, maxAge: 0 };
+    // Cache only a successful format observed by a live caller. No URLs,
+    // credentials, alternatives, or book content survive the verification.
+    if (!recent.has(key)) {
+      if (recent.size >= capacity) recent.delete(recent.keys().next().value);
+      recent.set(key, { format: result.format, checkedAt: Date.now() });
+    }
+    return { data: result, maxAge: proofMaxAge };
   } finally {
     stop.removeEventListener("abort", cancel);
     if (!--job.users) {

@@ -137,12 +137,11 @@ test("indexed search never waits for live providers and keeps source selection v
     ),
   );
   assert.ok(result.books.some((b) => b.source === "gutenberg"));
-  assert.ok(
-    result.sources.every(
-      (s) =>
-        !["archive", "openlibrary", "wikisource"].includes(s.source),
-    ),
-  );
+  assert.equal(globalThis.fetch.mock.callCount(), 0);
+  if (result.index)
+    assert.ok(
+      result.sources.some((s) => s.source === "openlibrary" && s.count > 0),
+    );
   assert.throws(
     () => validateSearch(new URLSearchParams("lane=unknown")),
     /Invalid/,

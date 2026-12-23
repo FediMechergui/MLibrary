@@ -5,7 +5,7 @@ import { store } from "./storage.mjs";
 const FEED = "https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv";
 let memo,
   memoAt = 0;
-const favorites = [
+export const favorites = [
   1342, 11, 84, 2701, 174, 1661, 1184, 141, 2650, 13951, 74, 98, 345, 1232,
   5200, 219,
 ];
@@ -47,6 +47,14 @@ export function fromTuple(row) {
     formats: ["TXT"],
     issued: row[5],
   };
+}
+export function* gutenbergBooks(snapshot) {
+  for (const row of snapshot.rows) {
+    const book = fromTuple(row);
+    // The card shows only eight subjects. Keep the remaining headings searchable.
+    const extra = row[4].slice(book.subjects.length).join(" ");
+    yield extra ? { book, extra } : { book };
+  }
 }
 let pending;
 export async function loadIndex() {
@@ -125,7 +133,11 @@ export async function refreshIndex() {
       status: "ok",
       lastAttempt: new Date().toISOString(),
     });
-    return { changed: false, records: previous.records };
+    return {
+      changed: false,
+      records: previous?.records,
+      lastSuccess: previous?.lastSuccess,
+    };
   }
   if (!response.ok)
     throw new Error(`Gutenberg feed returned ${response.status}`);

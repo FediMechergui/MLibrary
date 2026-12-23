@@ -17,7 +17,7 @@ const normalize = (value) =>
     .replace(/[أإآ]/g, "ا")
     .replace(/ى/g, "ي")
     .toLowerCase();
-function book(record) {
+export function openitiBook(record, revision = data().revision) {
   return {
     id: `openiti:${record.id}`,
     title: record.title,
@@ -25,7 +25,7 @@ function book(record) {
     language: "ar",
     languages: ["ar"],
     source: "openiti",
-    sourceUrl: `https://github.com/OpenITI/RELEASE/blob/${data().revision}/${record.path}`,
+    sourceUrl: `https://github.com/OpenITI/RELEASE/blob/${revision}/${record.path}`,
     cover: null,
     subjects: record.tags,
     description: `OpenITI primary Arabic edition${record.ocr ? "; uncorrected OCR" : ""}. Text transcription and pagination may differ from printed editions.`,
@@ -50,7 +50,9 @@ export function searchOpenITI({ q = "", language = "all", page = 1 }) {
     source: "openiti",
     count: matches.length,
     hasMore: page * 24 < matches.length,
-    books: matches.slice((page - 1) * 24, page * 24).map(book),
+    books: matches
+      .slice((page - 1) * 24, page * 24)
+      .map((record) => openitiBook(record)),
   };
 }
 export function cleanOpenITI(text) {
@@ -151,7 +153,7 @@ export async function openitiContent(id, chapter, fetcher = fetch) {
   }
   const index = chapter ? Number(chapter.slice(5)) - 1 : 0;
   if (index >= chunks.length) throw new Error("Invalid chapter title");
-  const edition = book(record);
+  const edition = openitiBook(record);
   return {
     type: "text",
     text: chunks[index],

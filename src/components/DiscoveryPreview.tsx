@@ -18,30 +18,14 @@ import { groupBooks } from "../../shared/catalog-books.mjs";
 
 type Preview = Record<string, { books: Book[]; count: number }>;
 
-export function DiscoveryPreview({
-  reserved,
-  readability,
-  language,
-  sources,
-  featured,
-  renderCard,
-  onBrowse,
-  onSource,
-  topics,
-}: {
-  reserved: Book[];
-  readability: ReadabilityOptions;
-  language: Language;
-  sources: Record<string, SourcePreference>;
-  featured: Book[];
-  renderCard: (book: Book) => React.ReactNode;
-  onBrowse: (source: string) => void;
-  topics: React.ReactNode;
-  onSource: (url: string) => void;
-}) {
+export function useDiscoveryPreview(
+  language: Language,
+  sources: Record<string, SourcePreference>,
+  reserved: Book[],
+  readability: ReadabilityOptions,
+  concurrency: number,
+) {
   const [data, setData] = useState<Preview>({});
-  const t = readingViewsText(language),
-    c = catalogueText(language);
   const [chart, setChart] = useState<TrendingFeed | null>(null);
   const preference = sources.openlibrary;
   const lang = preference?.language;
@@ -52,26 +36,35 @@ export function DiscoveryPreview({
   const activeCharts = preference?.enabled !== false;
   useEffect(() => {
     setChart(null);
-    if (!activeCharts) return;
+    if (!activeCharts || !readability.active) return;
     const controller = new AbortController();
-    void getTrending(chartLanguage, controller.signal)
-      .then((feed) => {
-        if (!controller.signal.aborted && Array.isArray(feed.books))
-          setChart(feed);
-      })
+    const receive = (feed: TrendingFeed) => {
+      if (!controller.signal.aborted && Array.isArray(feed.books))
+        setChart(feed);
+    };
+    void getTrending(chartLanguage, controller.signal, receive)
+      .then(receive)
       .catch(() => {});
     return () => controller.abort();
-  }, [activeCharts, chartLanguage]);
+  }, [
+    activeCharts,
+    chartLanguage,
+    readability.active,
+    readability.online,
+    readability.refresh,
+  ]);
   useEffect(() => {
     const controller = new AbortController();
     setData({});
-    void getDiscoveryPreview<Preview>(language, controller.signal)
-      .then((next) => {
-        if (!controller.signal.aborted) setData(next);
-      })
+    if (!readability.active) return;
+    const receive = (next: Preview) => {
+      if (!controller.signal.aborted) setData(next);
+    };
+    void getDiscoveryPreview<Preview>(language, controller.signal, receive)
+      .then(receive)
       .catch(() => {}); // The bundled starter collection also works offline.
     return () => controller.abort();
-  }, [language]);
+  }, [language, readability.active, readability.online, readability.refresh]);
 
   const { previews, active } = useMemo(() => {
     const disabled = new Set(
@@ -107,7 +100,30 @@ export function DiscoveryPreview({
     );
     return { active, previews: previews.flat() };
   }, [data, sources, chart, activeCharts, reserved]);
-  const ready = useReadableBooks(previews, readability, 2);
+  const ready = useReadableBooks(previews, readability, concurrency);
+  return { ready, active, chart };
+}
+
+export function DiscoveryPreview({
+  preview,
+  language,
+  featured,
+  renderCard,
+  onBrowse,
+  onSource,
+  topics,
+}: {
+  preview: ReturnType<typeof useDiscoveryPreview>;
+  language: Language;
+  featured: Book[];
+  renderCard: (book: Book) => React.ReactNode;
+  onBrowse: (source: string) => void;
+  topics: React.ReactNode;
+  onSource: (url: string) => void;
+}) {
+  const t = readingViewsText(language),
+    c = catalogueText(language);
+  const { ready, active, chart } = preview;
   const { rails, trending } = useMemo(() => {
     const featuredIds = new Set(featured.map((book) => book.id));
     const unique = groupBooks([...featured, ...ready.books]).filter(

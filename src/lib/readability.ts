@@ -1,37 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { groupBooks } from "../../shared/catalog-books.mjs";
 import type { Book, ReaderFormat, SourcePreference } from "../types";
-import { matchingReaderEdition, probeEdition } from "./api";
+import { API, matchingReaderEdition, probeEdition } from "./api";
 import { canSearch, isOfflineOnly } from "./catalogue-sources";
 import { cachedRequest } from "./request-cache";
 import { offlineBook } from "./state";
-
+import { storageDeadline } from "./catalogue-cache";
+import { readerCache } from "./reader-cache";
+import {
+  lookupProof,
+  removeProofs,
+  restoreProofs,
+  storeProof,
+  verificationKey,
+  type Proof,
+} from "./verification-cache";
 type Preferences = Record<string, SourcePreference>;
-type Proof =
-  | { format: ReaderFormat; use: ReaderFormat }
-  | { alternative?: Book }
-  | null;
-const cache = new Map<string, { proof: Proof; expires: number; id: string }>();
 const failed = new Map<string, number>();
+const listeners = new Set<() => void>();
+let failureRevision = 0;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+const failureSnapshot = () => failureRevision;
 const blocked = (id: string) => (failed.get(id) || 0) > Date.now();
 const bundled = (id: string) =>
   id === "gutenberg:1342" || id === "gutenberg:11";
-
-function cacheKey(book: Book, format: ReaderFormat, excluded: string) {
-  return JSON.stringify([
-    book.id,
-    book.language,
-    format,
-    book.source === "openlibrary" ? excluded : "",
-  ]);
-}
 
 // A reader error takes precedence over both a cached search and a recent probe.
 // Never discard an existing saved copy, bookmark or annotation.
 export function noteUnreadable(id: string) {
   if (failed.size >= 256) failed.delete(failed.keys().next().value!);
   failed.set(id, Date.now() + 90000);
-  for (const [key, entry] of cache) if (entry.id === id) cache.delete(key);
+  readerCache.invalidate(id);
+  removeProofs(id);
+  failureRevision++;
+  listeners.forEach((listener) => listener());
 }
 
 export function initialReaderFormat(
@@ -39,10 +52,8 @@ export function initialReaderFormat(
   preferred: ReaderFormat,
   excluded: string,
 ) {
-  const hit = cache.get(cacheKey(book, preferred, excluded));
-  return hit && hit.expires > Date.now() && hit.proof && "use" in hit.proof
-    ? hit.proof.use
-    : preferred;
+  const hit = lookupProof(verificationKey(API, book, preferred, excluded));
+  return hit?.proof && "use" in hit.proof ? hit.proof.use : preferred;
 }
 
 async function check(
@@ -51,9 +62,9 @@ async function check(
   excluded: string,
   signal: AbortSignal,
 ): Promise<Proof> {
-  const key = cacheKey(book, preferred, excluded);
-  const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.proof;
+  const key = verificationKey(API, book, preferred, excluded);
+  const cached = lookupProof(key);
+  if (cached?.fresh) return cached.proof;
   return cachedRequest<Proof>(
     "reader-proof:" + key,
     async (shared) => {
@@ -75,13 +86,8 @@ async function check(
           proof = { alternative: result.alternative || undefined };
         if (deadline.aborted) break;
       }
-      if (cache.size >= 512) cache.delete(cache.keys().next().value!);
-      const readable = proof && "format" in proof;
-      cache.set(key, {
-        id: book.id,
-        proof,
-        expires: Date.now() + (readable ? 600000 : 60000),
-      });
+      if (blocked(book.id)) return null;
+      storeProof(key, book.id, proof);
       return proof;
     },
     signal,
@@ -154,15 +160,79 @@ export type ReadabilityOptions = {
   offline: Set<string>;
   online: boolean;
   active: boolean;
+  refresh?: number;
   excluded: string;
 };
+
+// After the visible batch settles, prepare just the first few titles behind Load more.
+// No new search pages, downloads or alternative-edition searches are started here.
+export function useNextEditions(
+  books: Book[],
+  start: number,
+  options: ReadabilityOptions,
+  idle: boolean,
+) {
+  const { active, sources, offline, online, excluded } = options;
+  useEffect(() => {
+    if (!active || !idle || !online) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const run = async () => {
+      for (const book of books.slice(start, start + 4)) {
+        if (signal.aborted || document.hidden) return;
+        if (offline.has(book.id) || sources[book.source]?.enabled === false)
+          continue;
+        await resolve(
+          book,
+          sources,
+          excluded,
+          offline,
+          true,
+          signal,
+          false,
+        ).catch(() => null);
+      }
+    };
+    const timer = window.setTimeout(() => void run(), 1500);
+    return () => {
+      clearTimeout(timer);
+      queueMicrotask(() => controller.abort());
+    };
+  }, [books, start, active, sources, offline, online, excluded, idle]);
+}
 
 export function useReadableBooks(
   candidates: Book[],
   options: ReadabilityOptions,
   concurrency = 4,
 ) {
-  const { sources, offline, online, active, excluded } = options;
+  const { sources, offline, online, active, excluded, refresh } = options;
+  const failures = useSyncExternalStore(subscribe, failureSnapshot);
+  const capacity = useRef(concurrency);
+  const resume = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    capacity.current = concurrency;
+    resume.current?.();
+  }, [concurrency]);
+  const [restored, setRestored] = useState<"waiting" | "slow" | "ready">(
+    "waiting",
+  );
+  useEffect(() => {
+    let live = true;
+    const timer = window.setTimeout(() => {
+      if (live) setRestored("slow");
+    }, storageDeadline);
+    void restoreProofs(API, blocked).then(() => {
+      if (live) {
+        clearTimeout(timer);
+        setRestored("ready");
+      }
+    });
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, []);
   const editions = useMemo(
     () =>
       candidates.flatMap((card) =>
@@ -178,62 +248,84 @@ export function useReadableBooks(
     input: Book[];
   }>({ items: new Map(), pending: false, input: [] });
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setState({ items: new Map(), pending: false, input: editions });
+      return;
+    }
+    let stopped = false;
     const controller = new AbortController();
     const { signal } = controller;
     const items = new Map<string, Book>();
+    const stale = new Map<string, Book>();
     const queue = editions.filter((book) => {
-      if (blocked(book.id)) return false;
+      if (
+        blocked(book.id) ||
+        !canSearch(book.source) ||
+        isOfflineOnly(book) ||
+        !book.id.startsWith(book.source + ":")
+      )
+        return false;
       if (bundled(book.id)) {
         items.set(book.id, confirmed(book, "text"));
         return false;
       }
       if (offline.has(book.id)) return true;
       if (!online) return false;
-      const hit = cache.get(
-        cacheKey(book, sources[book.source]?.format || "auto", excluded),
+      const hit = lookupProof(
+        verificationKey(
+          API,
+          book,
+          sources[book.source]?.format || "auto",
+          excluded,
+        ),
       );
-      if (
-        hit &&
-        hit.expires > Date.now() &&
-        hit.proof &&
-        "format" in hit.proof
-      ) {
-        items.set(book.id, confirmed(book, hit.proof.format));
-        return false;
+      if (hit?.proof && "format" in hit.proof) {
+        const target = hit.fresh ? items : stale;
+        target.set(book.id, confirmed(book, hit.proof.format));
+        return !hit.fresh;
       }
       return true;
     });
     const publish = (pending: boolean) =>
       setState({ items: new Map(items), pending, input: editions });
     publish(queue.length > 0);
-    if (!queue.length) return;
+    if (!queue.length || restored === "waiting") return;
+    // Recheck older successes first and only show one while its check is actually in flight.
+    if (stale.size)
+      queue.sort((a, b) => Number(stale.has(b.id)) - Number(stale.has(a.id)));
     // Keep each publisher's work bounded, including on broad all-source searches.
     const running = new Map<string, number>();
     let inflight = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const pump = () => {
-      if (signal.aborted) return;
-      while (queue.length && inflight < concurrency) {
+      if (stopped) return;
+      let showCached = false;
+      while (queue.length && inflight < capacity.current) {
         const i = queue.findIndex(
           (book) => (running.get(book.source) || 0) < 2,
         );
         if (i < 0) break;
         const [book] = queue.splice(i, 1);
+        const prior = stale.get(book.id);
+        if (prior) {
+          items.set(book.id, prior);
+          showCached = true;
+        }
         inflight++;
         running.set(book.source, (running.get(book.source) || 0) + 1);
         void resolve(book, sources, excluded, offline, online, signal, true)
+          .catch(() => null)
           .then((result) => {
-            if (!result || signal.aborted) return;
-            items.set(book.id, result);
+            if (stopped) return;
+            if (result) items.set(book.id, result);
+            else if (!items.delete(book.id)) return;
             timer ??= setTimeout(() => {
               timer = undefined;
-              if (!signal.aborted) publish(true);
+              if (!stopped) publish(true);
             }, 65);
           })
-          .catch(() => {}) // An unavailable edition must never hide another result.
           .finally(() => {
-            if (signal.aborted) return;
+            if (stopped) return;
             running.set(book.source, (running.get(book.source) || 1) - 1);
             inflight--;
             if (!inflight && !queue.length) {
@@ -242,13 +334,18 @@ export function useReadableBooks(
             } else pump();
           });
       }
+      if (showCached) publish(true);
     };
+    resume.current = pump;
     pump();
     return () => {
-      controller.abort();
+      stopped = true;
+      resume.current = null;
+      // A second search lane can add editions. Let its queue join current reads first.
+      queueMicrotask(() => controller.abort());
       clearTimeout(timer);
     };
-  }, [editions, sources, excluded, offline, online, active, concurrency]);
+  }, [editions, sources, excluded, offline, online, active, restored, refresh]);
 
   return useMemo(() => {
     const originals = new Map<string, string>();
@@ -272,5 +369,5 @@ export function useReadableBooks(
         !!editions.length &&
         (state.input !== editions || state.pending),
     };
-  }, [state, editions, active, online, offline, sources]);
+  }, [state, editions, active, online, offline, sources, failures]);
 }

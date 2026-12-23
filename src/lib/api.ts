@@ -1,3 +1,5 @@
+import { readerCache, mayWarmManifest } from "./reader-cache";
+import { cataloguePage } from "./catalogue-cache";
 import { publisherEdition } from "../../shared/edition-lookup.mjs";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { collectionKey } from "../../shared/collections.mjs";
@@ -42,8 +44,13 @@ function requestSignal(signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(45000);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
-async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function request<T>(
+  path: string,
+  signal?: AbortSignal,
+  cache?: RequestCache,
+): Promise<T> {
   const response = await fetch(`${API}/api${path}`, {
+    cache,
     signal: requestSignal(signal),
   });
   const body = await response.json();
@@ -83,56 +90,96 @@ export const searchBooks = async (
   const q = /^https?:\/\//i.test(filters.q.trim())
     ? filters.q.trim().split(/[?#]/, 1)[0]
     : filters.q;
-  const fetchLane = (lane?: string) => {
+  const fetchLane = (lane?: string, cached?: (value: SearchResult) => void) => {
     const path = `/search?${new URLSearchParams(Object.entries({ ...filters, q, ...(lane ? { lane } : {}) }).map(([k, v]) => [k, String(v)]))}`;
-    return cachedRequest(
-      path,
-      async (shared) => {
-        const result = await request<SearchResult>(path, shared);
-        const excluded = new Set(filters.exclude?.split(","));
-        return {
-          ...result,
-          books: catalogueBooks(result.books, excluded),
-          sources: result.sources.filter(
-            (s) => canSearch(s.source) && !excluded.has(s.source),
-          ),
-          errors: result.errors.filter(
-            (s) => canSearch(s.source) && !excluded.has(s.source),
-          ),
-        };
+    const key = JSON.stringify([
+      "search",
+      API,
+      q.trim().toLowerCase(),
+      filters.language,
+      filters.source,
+      filters.page,
+      filters.exclude || "",
+      lane || filters.lane || "",
+    ]);
+    return cataloguePage<SearchResult>(
+      key,
+      () =>
+        cachedRequest(
+          path,
+          async (shared) => {
+            const result = await request<SearchResult>(path, shared);
+            const excluded = new Set(filters.exclude?.split(","));
+            return {
+              ...result,
+              books: catalogueBooks(result.books, excluded),
+              sources: result.sources.filter(
+                (s) => canSearch(s.source) && !excluded.has(s.source),
+              ),
+              errors: result.errors.filter(
+                (s) => canSearch(s.source) && !excluded.has(s.source),
+              ),
+            };
+          },
+          signal,
+        ),
+      {
+        signal,
+        cached,
+        persist: !/(?:https?:|md5:|annas:|[a-f0-9]{32})/i.test(q),
+        // Keep useful partial results, and retry incomplete providers promptly.
+        freshFor: (r) => (r.errors.length || r.stale ? 5000 : 180000),
+        keep: (r) =>
+          Array.isArray(r?.books) &&
+          r.books.length > 0 &&
+          Array.isArray(r.errors) &&
+          Array.isArray(r.sources),
       },
-      signal,
     );
   };
-  if (filters.lane || filters.source !== "all" || !onPartial)
-    return fetchLane();
-  const arrived: SearchResult[] = [];
-  const merge = (): SearchResult => ({
-    ...arrived[0],
-    books: groupBooks(arrived.flatMap((r) => r.books)),
-    sources: [
-      ...new Map(
-        arrived
-          .flatMap((r) => r.sources)
-          .sort((a, b) => a.count - b.count)
-          .map((s) => [s.source + ":" + (s.language || ""), s]),
-      ).values(),
-    ],
-    errors: arrived.flatMap((r) => r.errors),
-    page: filters.page,
-    hasMore: arrived.some((r) => r.hasMore),
-    updatedAt: new Date().toISOString(),
-  });
+  const hasLiveSearch =
+    ["all", "archive", "wikisource", "openlibrary"].includes(filters.source) ||
+    (filters.source === "aco" &&
+      !!q &&
+      ["ar", "all"].includes(filters.language));
+  if (filters.lane || !hasLiveSearch || !onPartial)
+    return fetchLane(undefined, onPartial);
+  const lanes = new Map<string, SearchResult>();
+  const merge = (): SearchResult => {
+    // Preserve the order of already visible matches when a slower lane arrives.
+    const arrived = [...lanes.values()];
+    return {
+      ...arrived[0],
+      books: groupBooks(arrived.flatMap((r) => r.books)),
+      sources: [
+        ...new Map(
+          arrived
+            .flatMap((r) => r.sources)
+            .sort((a, b) => a.count - b.count)
+            .map((s) => [s.source + ":" + (s.language || ""), s]),
+        ).values(),
+      ],
+      errors: arrived.flatMap((r) => r.errors),
+      page: filters.page,
+      hasMore: arrived.some((r) => r.hasMore),
+      updatedAt: new Date().toISOString(),
+    };
+  };
+  let resolved = 0;
   const outcomes = await Promise.allSettled(
     ["indexed", "live"].map(async (lane) => {
-      const result = await fetchLane(lane);
+      const result = await fetchLane(lane, (old) => {
+        if (signal?.aborted) return;
+        lanes.set(lane, old);
+        onPartial(merge());
+      });
       signal?.throwIfAborted();
-      arrived.push(result);
-      onPartial(merge());
+      lanes.set(lane, result);
+      if (++resolved === 1) onPartial(merge());
     }),
   );
   signal?.throwIfAborted();
-  if (!arrived.length)
+  if (!lanes.size)
     throw (
       outcomes.find((r) => r.status === "rejected") as PromiseRejectedResult
     ).reason;
@@ -227,26 +274,53 @@ export const getSources = () =>
 export const getDiscoveryPreview = <T>(
   language: Language,
   signal?: AbortSignal,
-) =>
-  cachedRequest(
-    "discovery-preview:" + language,
-    (shared) => request<T>("/discovery-preview?language=" + language, shared),
-    signal,
-    300000,
+  cached?: (value: T) => void,
+) => {
+  const path = "/discovery-preview?language=" + language;
+  return cataloguePage<T>(
+    API + path,
+    () =>
+      cachedRequest(path, (shared) => request<T>(path, shared), signal, 300000),
+    {
+      signal,
+      cached,
+      freshFor: 900000,
+      keep: (value) =>
+        !!value &&
+        typeof value === "object" &&
+        Object.keys(value).length > 0 &&
+        Object.values(value).every((section) => Array.isArray(section?.books)),
+    },
   );
+};
 export type TrendingFeed = {
   books: Book[];
   updatedAt: string | null;
   sourceUrl: string;
   stale?: boolean;
 };
-export function getTrending(language: Language | "all", signal: AbortSignal) {
+export function getTrending(
+  language: Language | "all",
+  signal: AbortSignal,
+  cached?: (feed: TrendingFeed) => void,
+) {
   const url = "/trending?language=" + language;
-  return cachedRequest(
-    url,
-    (shared) => request<TrendingFeed>(url, shared),
-    signal,
-    300000,
+  return cataloguePage<TrendingFeed>(
+    API + url,
+    () =>
+      cachedRequest(
+        url,
+        (shared) => request<TrendingFeed>(url, shared),
+        signal,
+        300000,
+      ),
+    {
+      signal,
+      cached,
+      freshFor: 300000,
+      keep: (feed) =>
+        Array.isArray(feed?.books) && !!feed.books.length && !feed.stale,
+    },
   );
 }
 export const importStandardBook = (url: string, signal?: AbortSignal) =>
@@ -272,7 +346,7 @@ export const importCollectionBook = (
     `/import-collection?${new URLSearchParams({ url, source })}`,
     signal,
   );
-type RemoteBook = {
+export type RemoteBook = {
   type: "remote";
   format: "epub" | "pdf";
   url: string;
@@ -388,9 +462,12 @@ export async function loadBook(
   chapter?: string,
   options: DownloadOptions = {},
 ): Promise<{ content: BookContent; offline: boolean }> {
+  options.signal?.throwIfAborted();
   const archived = isOfflineOnly(book);
   const local =
-    options.bypassOffline && !archived ? undefined : await offlineBook(book.id);
+    options.bypassOffline && !archived && book.source !== "local"
+      ? undefined
+      : await offlineBook(book.id);
   options.signal?.throwIfAborted();
   if (
     local &&
@@ -418,20 +495,12 @@ export async function loadBook(
       },
       offline: false,
     };
-  if (["gutenberg:1342", "gutenberg:11"].includes(book.id)) {
-    const response = await fetch(`/data/${book.id.replace(":", "-")}.json`, {
-      signal: requestSignal(options.signal),
-    });
-    if (response.ok) return { content: await response.json(), offline: false };
-  }
   if (book.source === "local")
     throw new Error(
       "The imported file is missing from this device. Please import it again.",
     );
-  const data = await request<BookContent | RemoteBook>(
-    `/content?${new URLSearchParams({ id: book.id, language: book.language, reader: "3", format: options.format || "auto", ...(chapter ? { chapter } : {}), ...(book.source === "openlibrary" && options.exclude ? { exclude: options.exclude } : {}) })}`,
-    options.signal,
-  );
+  const data = await readerResponse(book, chapter, options);
+  options.signal?.throwIfAborted();
   const downloadedText =
     data.type === "text" &&
     ["archive", "openlibrary", "oapen", "doab", "gallica", "openiti"].includes(
@@ -455,6 +524,7 @@ export async function loadBook(
         : data;
   } catch (error) {
     options.signal?.throwIfAborted();
+    readerCache.invalidate(book.id);
     if (!(error instanceof SourceAccessError)) throw error;
     return {
       offline: false,
@@ -479,12 +549,71 @@ export async function loadBook(
     // Publish only a complete file. Interrupted downloads never become offline books.
     await saveOffline(book.id, content);
   } catch {
+    readerCache.invalidate(book.id);
     throw new Error(
       "The downloaded book could not be saved. Free some device storage and try again.",
     );
   }
   return { content, offline: true };
 }
+
+function readerResponse(
+  book: Book,
+  chapter: string | undefined,
+  options: DownloadOptions,
+) {
+  const path = `/content?${new URLSearchParams({
+    id: book.id,
+    language: book.language,
+    reader: "3",
+    format: options.format || "auto",
+    ...(chapter ? { chapter } : {}),
+    ...(book.source === "openlibrary" && options.exclude
+      ? { exclude: options.exclude }
+      : {}),
+  })}`;
+  const load = async (
+    signal?: AbortSignal,
+  ): Promise<BookContent | RemoteBook> => {
+    const cache = options.bypassOffline ? "reload" : undefined;
+    if (book.id === "gutenberg:1342" || book.id === "gutenberg:11") {
+      const response = await fetch(`/data/${book.id.replace(":", "-")}.json`, {
+        signal: requestSignal(signal),
+        cache,
+      });
+      if (response.ok) return response.json();
+    }
+    return request<BookContent | RemoteBook>(path, signal, cache);
+  };
+  // Explicit retries need a fresh response. Bulk section downloads also pass
+  // bypassOffline and should not fill the cache with the entire book.
+  if (options.bypassOffline) {
+    readerCache.invalidate(book.id);
+    return load(options.signal);
+  }
+  if (options.exclude?.split(",").includes(book.source))
+    return load(options.signal);
+  return readerCache.read(book, path, load, options.signal);
+}
+
+export async function warmReaderManifest(
+  book: Book,
+  options: Pick<DownloadOptions, "format" | "exclude" | "signal"> = {},
+) {
+  if (
+    options.signal?.aborted ||
+    !mayWarmManifest(book, options.format, options.exclude)
+  )
+    return;
+  try {
+    if ((await offlineBook(book.id)) || options.signal?.aborted) return;
+    // Stop at the small manifest. Only loadBook may download or save a file.
+    await readerResponse(book, undefined, options);
+  } catch {
+    // A speculative failure should never prevent an explicit open.
+  }
+}
+
 export async function downloadTextSections(
   book: Book,
   content: Extract<BookContent, { type: "text" }>,

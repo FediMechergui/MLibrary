@@ -7,6 +7,7 @@ public/ocr/
 !.env.example
 .netlify/
 .cache/
+server/generated/
 artifacts/
 test-results/
 playwright-report/

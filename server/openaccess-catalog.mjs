@@ -169,8 +169,11 @@ function prepare(snapshot) {
       // Keep the alternate titles searchable without shifting page boundaries.
       entry.row = entry.row.slice();
       entry.row[3] = [...new Set([...entry.row[3], ...row[3]])];
-      entry.text =
-        (entry.text ?? searchText(entry.row)) + " " + searchText(row);
+      const alternate = searchText(row);
+      entry.aliases = entry.aliases
+        ? entry.aliases + " " + alternate
+        : alternate;
+      entry.text = (entry.text ?? searchText(entry.row)) + " " + alternate;
     }
   }
   indexes.set(snapshot, bySource);
@@ -182,6 +185,25 @@ function searchText(row) {
       " ",
     ),
   );
+}
+// Keep repository and directory IDs separate for source filters and reader
+// verification. The shared editionKey groups them for display.
+export function* openAccessBooks(snapshot) {
+  for (const [source, entries] of Object.entries(prepare(snapshot))) {
+    for (const { row, aliases } of entries) {
+      const book = openAccessBook(row, source);
+      // Only include terms absent from the public card. A print ISBN makes
+      // the work discoverable without claiming it identifies a digital file.
+      const extra = [
+        aliases,
+        ...identifiers(row[10]).filter((code) => !book.isbn?.includes(code)),
+        ...row[4].split(";").filter(Boolean).slice(book.subjects.length),
+      ]
+        .filter(Boolean)
+        .join(" ");
+      yield extra ? { book, extra } : { book };
+    }
+  }
 }
 export function searchOpenAccessSnapshot(
   snapshot,

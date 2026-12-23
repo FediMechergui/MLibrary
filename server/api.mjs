@@ -1,3 +1,4 @@
+import { unifiedIndex } from "./unified-index.mjs";
 import { collectionSources } from "../shared/collections.mjs";
 import { collectionFileChunk } from "./collection-files.mjs";
 import {
@@ -9,6 +10,7 @@ import { communityLink, communitySources } from "./community-parsers.mjs";
 import {
   discoveryPreview,
   sourceDirectory,
+  indexedOnly,
   searchCatalog,
   validateSearch,
   LANGUAGES,
@@ -87,13 +89,20 @@ export default async function handler(request) {
         },
       });
     }
-    if (path === "/discovery-preview")
-      return Response.json(
-        await discoveryPreview(url.searchParams.get("language")),
-        {
-          headers: { ...headers, "Cache-Control": "public, max-age=900" },
+    if (path === "/discovery-preview") {
+      const preview = await discoveryPreview(url.searchParams.get("language"));
+      const available = Object.keys(preview).length > 0;
+      return Response.json(preview, {
+        headers: {
+          ...headers,
+          "Netlify-Vary": "query=language",
+          "Cache-Control": available ? "public, max-age=900" : "no-store",
+          "Netlify-CDN-Cache-Control": available
+            ? "public, s-maxage=900, stale-while-revalidate=1800"
+            : "no-store",
         },
-      );
+      });
+    }
     if (path === "/trending") {
       const language = url.searchParams.get("language") ?? "all";
       if (![...LANGUAGES, "all"].includes(language))
@@ -131,7 +140,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.15.1", time: new Date().toISOString() },
+        { status: "ok", version: "1.15.2", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
@@ -177,6 +186,13 @@ export default async function handler(request) {
         { headers },
       );
     }
+    if (path === "/index-status") {
+      const index = await unifiedIndex();
+      return Response.json(index?.status() || { engine: "adapters" }, {
+        status: index ? 200 : 503,
+        headers: { ...headers, "Cache-Control": "no-store" },
+      });
+    }
     if (path === "/sync-status") {
       let state;
       try {
@@ -196,7 +212,6 @@ export default async function handler(request) {
       } catch (e) {
         return Response.json({ error: e.message }, { status: 400, headers });
       }
-      const data = await cachedSearch(options, searchCatalog);
       if (
         options.source === "all" &&
         options.excluded?.length === SOURCES.length
@@ -208,6 +223,10 @@ export default async function handler(request) {
           },
           { status: 400, headers },
         );
+      // Local indexed reads are cheaper than a remote per-query cache round trip.
+      const data = indexedOnly(options)
+        ? await searchCatalog(options)
+        : await cachedSearch(options, searchCatalog);
       return Response.json(data, {
         status: data.sources.length || !data.errors.length ? 200 : 503,
         headers: {
@@ -235,14 +254,17 @@ export default async function handler(request) {
           .filter((source) => SOURCES.includes(source)),
       };
       if (url.searchParams.get("probe") === "1") {
-        const data = await verifyContent(id, options, request.signal);
-        const ok = data.type === "verified";
+        const { data, maxAge } = await verifyContent(
+          id,
+          options,
+          request.signal,
+        );
         return Response.json(data, {
           headers: {
             ...headers,
-            "Cache-Control": ok ? "public, max-age=600" : "no-store",
-            "Netlify-CDN-Cache-Control": ok
-              ? "public, s-maxage=600"
+            "Cache-Control": maxAge ? `public, max-age=${maxAge}` : "no-store",
+            "Netlify-CDN-Cache-Control": maxAge
+              ? `public, s-maxage=${maxAge}`
               : "no-store",
           },
         });

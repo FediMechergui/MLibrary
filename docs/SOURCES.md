@@ -1,5 +1,7 @@
 # Source research and integration status
 
+**1.15.2** · [Unified catalogue search](SEARCH-1.15.2.md) covers indexed sources, live searches, background refreshes and device caching.
+
 **1.15.1** · [Reader availability and archive review](ARCHIVE-REVIEW.md) covers edition checks and findings on unofficial Anna’s Archive services.
 
 **1.15.0** · [Nineteen reader collections](COLLECTIONS-1.15.md) lists searchable editions, publisher links, catalogue refreshes and reader checks.

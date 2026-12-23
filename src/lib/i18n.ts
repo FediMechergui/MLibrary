@@ -93,6 +93,8 @@ const en = {
   discovery: "Search & discover",
   directory: "Visit collection",
   visit: "Visit source",
+  clearCatalogue: "Clear catalogue cache",
+  cacheCleared: "Catalogue cache cleared. Your saved books are unchanged.",
   sourceNote:
     "A catalogue record is not a free copy. Some editions are available to read here; others require borrowing or a visit to the original library.",
   sync: "Catalogue updates",
@@ -264,6 +266,8 @@ const fr: Messages = {
   discovery: "Rechercher et découvrir",
   directory: "Visiter la collection",
   visit: "Visiter la source",
+  clearCatalogue: "Vider le cache du catalogue",
+  cacheCleared: "Cache du catalogue vidé. Vos livres sont conservés.",
   sourceNote:
     "Une notice ne garantit pas un exemplaire gratuit. Certaines éditions se lisent ici, d’autres nécessitent un emprunt ou une visite à la source.",
   sync: "Mises à jour du catalogue",
@@ -433,6 +437,8 @@ const ar: Messages = {
   discovery: "ابحث واكتشف",
   directory: "زيارة المجموعة",
   visit: "زيارة المصدر",
+  clearCatalogue: "مسح ذاكرة الفهرس المؤقتة",
+  cacheCleared: "تم مسح ذاكرة الفهرس المؤقتة. كتبك المحفوظة لم تتغير.",
   sourceNote:
     "وجود الكتاب في الفهرس لا يعني توفر نسخة مجانية. بعض الطبعات تُقرأ هنا، وأخرى تتطلب الاستعارة أو زيارة المكتبة الأصلية.",
   sync: "تحديثات الفهرس",

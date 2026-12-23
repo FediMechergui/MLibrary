@@ -1,3 +1,4 @@
+import { unifiedIndex } from "./unified-index.mjs";
 import { collectionSources } from "../shared/collections.mjs";
 import { collectionDirectory, searchCollection } from "./collections.mjs";
 import { searchCommunity } from "./community.mjs";
@@ -791,7 +792,55 @@ export function rankBooks(books, query) {
   }
   return exact.concat(other);
 }
+export function indexedOnly({ lane, source }) {
+  return (
+    lane === "indexed" ||
+    (lane !== "live" &&
+      source !== "all" &&
+      source !== "aco" &&
+      !liveSources.has(source))
+  );
+}
+
 export async function searchCatalog(options) {
+  // A single provider request without a lane retains its original page boundaries.
+  // The app explicitly requests both lanes for providers with live catalogues.
+  if (
+    options.lane === "live" ||
+    (!options.lane &&
+      (liveSources.has(options.source) || options.source === "aco"))
+  )
+    return searchProviders(options);
+  const index = await unifiedIndex();
+  if (!index) return searchProviders(options);
+  const selected = (
+    options.source === "all" ? SOURCES : [options.source]
+  ).filter((s) => !options.excluded?.includes(s) && options.page <= maxPage(s));
+  let result;
+  try {
+    result = index.search(options, selected);
+  } catch (error) {
+    console.error("Search index read failed", error.message);
+    return searchProviders(options);
+  }
+  if (!indexedOnly(options)) {
+    const latest = await searchProviders({ ...options, lane: "live" });
+    result.books.push(...latest.books);
+    result.sources = [
+      ...new Map(
+        [...result.sources, ...latest.sources].map((s) => [
+          s.source + ":" + (s.language || ""),
+          s,
+        ]),
+      ).values(),
+    ];
+    result.errors = latest.errors;
+    result.hasMore ||= latest.hasMore;
+  }
+  result.books = rankBooks(deduplicate(wikiBylines(result.books)), options.q);
+  return result;
+}
+export async function searchProviders(options) {
   const selected = (
     options.source === "all"
       ? options.q
@@ -810,9 +859,9 @@ export async function searchCatalog(options) {
       const live =
         liveSources.has(s) ||
         (s === "aco" &&
-          options.source === "all" &&
           options.q &&
           ["ar", "all"].includes(options.language) &&
+          options.page <= 100 &&
           options.lane === "live");
       return (
         !options.lane ||

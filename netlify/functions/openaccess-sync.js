@@ -1,6 +1,7 @@
 import { connectLambda } from "@netlify/blobs";
 import { gzipSync } from "node:zlib";
 import { downloadOpenAccessSnapshot } from "../../server/openaccess-feed.mjs";
+import { publishIndexDelta } from "../../server/index-deltas.mjs";
 import { store } from "../../server/storage.mjs";
 export const handler = async (event) => {
   if (event.blobs) connectLambda(event);
@@ -16,6 +17,7 @@ export const handler = async (event) => {
       records: snapshot.rows.length,
       lastSuccess: snapshot.updatedAt,
     });
+    await publishIndexDelta("openaccess", snapshot, { storage });
     return {
       statusCode: 200,
       body: JSON.stringify({ records: snapshot.rows.length }),

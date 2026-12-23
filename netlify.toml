@@ -1,5 +1,5 @@
 [build]
-  command = "npm run build"
+  command = "npm run index:build && npm run build"
   publish = "dist"
   functions = "netlify/functions"
 [build.environment]
@@ -7,10 +7,15 @@
 [functions]
   node_bundler = "esbuild"
 [functions.api]
-  included_files = ["server/data/*.gz"]
+  included_files = ["server/data/*.gz", "server/generated/search.sqlite"]
+[functions.live-index-sync]
+  schedule = "37 * * * *"
+  included_files = ["server/data/aco.collection.json.gz"]
 [functions.catalog-sync]
+  included_files = ["server/generated/baseline-gutenberg.json.gz"]
   schedule = "17 * * * *"
 [functions.openaccess-sync]
+  included_files = ["server/generated/baseline-openaccess.json.gz"]
   schedule = "43 3 * * *"
 [[redirects]]
   from = "/api/passage-assist"

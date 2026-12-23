@@ -56,7 +56,13 @@ import {
   newEntry,
   useLibraryState,
 } from "./lib/state";
-import { API, getSources, getSyncStatus, searchBooks } from "./lib/api";
+import {
+  API,
+  getSources,
+  getSyncStatus,
+  searchBooks,
+  warmReaderManifest,
+} from "./lib/api";
 import { BookCover } from "./components/BookCover";
 import { MyQuotes, ReadingPreferences } from "./components/ReadingNotes";
 import { SourcePanel } from "./components/SourceReader";
@@ -89,8 +95,18 @@ import {
 import { EditionCitation } from "./components/EditionCitation";
 import { EditionTopics } from "./components/EditionTopics";
 import { displayAuthor, citationText } from "./lib/citations";
-import { useReadableBooks } from "./lib/readability";
-import { DiscoveryPreview } from "./components/DiscoveryPreview";
+import { RecentEditions } from "./lib/recent-editions";
+import { clearCataloguePages } from "./lib/catalogue-cache";
+import { clearProofs } from "./lib/verification-cache";
+import {
+  initialReaderFormat,
+  useReadableBooks,
+  useNextEditions,
+} from "./lib/readability";
+import {
+  DiscoveryPreview,
+  useDiscoveryPreview,
+} from "./components/DiscoveryPreview";
 import {
   canSearch,
   catalogueBooks,
@@ -176,6 +192,7 @@ export default function App() {
   const [requesting, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const earlierPages = useRef<Book[]>(noBooks);
   const [searchAttempt, setSearchAttempt] = useState(0);
   useEffect(() => {
     if (source === "all") {
@@ -184,6 +201,7 @@ export default function App() {
     }
   }, [source, excludedSources]);
   const [refresh, setRefresh] = useState(0);
+  const [catalogueCleared, setCatalogueCleared] = useState(false);
   const [toast, setToast] = useState("");
   const [online, setOnline] = useState(navigator.onLine);
   const [shelfTab, setShelfTab] = useState("all");
@@ -244,21 +262,39 @@ export default function App() {
     bookLanguage === "all" &&
     source === "all" &&
     genre === "allBooks";
-  const offline = useMemo(
+  // Updating a reading position should not restart discovery or pending source checks.
+  const offlineIds = useMemo(
     () =>
-      new Set(
+      JSON.stringify(
         Object.values(state.shelf)
           .filter((e) => e.offline)
           .map((e) => e.book.id),
       ),
     [state.shelf],
   );
+  const offline = useMemo(
+    () => new Set<string>(JSON.parse(offlineIds)),
+    [offlineIds],
+  );
+  const [visible, setVisible] = useState(!document.hidden);
+  useEffect(() => {
+    const changed = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, []);
+  const saveData = (
+    navigator as Navigator & { connection?: { saveData?: boolean } }
+  ).connection?.saveData;
+  const foreground =
+    visible && tab === "discover" && !reading && !detail && !editingDetails;
+  const background = visible && !saveData ? 1 : 0;
   const readability = {
     sources: state.sources,
     offline,
     excluded: excludedSources,
     online,
-    active: tab === "discover" && !reading,
+    active: !catalogueCleared,
+    refresh,
   };
   const [limit, setLimit] = useState(24);
   const [starterLimit, setStarterLimit] = useState(8);
@@ -266,7 +302,72 @@ export default function App() {
   const shown = isBrowse ? starterLimit : limit;
   const hasUnchecked = pool.length > shown;
   const batch = useMemo(() => pool.slice(0, shown), [pool, shown]);
-  const ready = useReadableBooks(batch, readability, isBrowse ? 2 : 5);
+  const ready = useReadableBooks(
+    batch,
+    readability,
+    foreground ? (isBrowse ? 2 : 5) : background,
+  );
+  const reserved = useMemo(
+    () => startersAllowed.slice(0, starterLimit),
+    [startersAllowed, starterLimit],
+  );
+  // Keep the home queues mounted while browsing a result, using the reader or switching tabs.
+  const home = useDiscoveryPreview(
+    state.language,
+    state.sources,
+    reserved,
+    readability,
+    foreground && isBrowse ? 2 : background,
+  );
+  useEffect(() => {
+    if (
+      !detail ||
+      tab !== "discover" ||
+      detail.access !== "read" ||
+      !online ||
+      !visible ||
+      offline.has(detail.id) ||
+      reading ||
+      editingDetails ||
+      saveData
+    )
+      return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void warmReaderManifest(detail, {
+        format: initialReaderFormat(
+          detail,
+          state.sources[detail.source]?.format || "auto",
+          excludedSources,
+        ),
+        exclude: excludedSources,
+        signal: controller.signal,
+      });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      // Give the reader a chance to join an in-flight metadata request on open.
+      window.setTimeout(() => controller.abort(), 500);
+    };
+  }, [
+    detail,
+    tab,
+    online,
+    visible,
+    offline,
+    reading,
+    editingDetails,
+    saveData,
+    state.sources,
+    excludedSources,
+  ]);
+  const [recent] = useState(() => new RecentEditions());
+  useEffect(() => {
+    if (!catalogueCleared) {
+      recent.add(ready.books);
+      recent.add(home.ready.books);
+    }
+  }, [recent, ready.books, home.ready.books, catalogueCleared]);
   const featured = isBrowse ? ready.books : noBooks;
   const result = useMemo(
     () =>
@@ -275,10 +376,16 @@ export default function App() {
   );
   const loading =
     requesting || ready.busy || (!isBrowse && !candidates && !error);
+  useNextEditions(
+    pool,
+    shown,
+    readability,
+    foreground && !loading && !saveData && hasUnchecked,
+  );
   useEffect(() => {
     if (
       !isBrowse &&
-      readability.active &&
+      foreground &&
       !loading &&
       online &&
       !ready.books.length &&
@@ -288,7 +395,7 @@ export default function App() {
       setLimit((n) => n + 24);
   }, [
     isBrowse,
-    readability.active,
+    foreground,
     loading,
     online,
     ready.books.length,
@@ -297,6 +404,7 @@ export default function App() {
   ]);
   const goTab = (next: Tab) => {
     if (next === tab) return;
+    if (next === "discover") setCatalogueCleared(false);
     scrollPositions.current[tab] = window.scrollY;
     setTab(next);
   };
@@ -348,52 +456,69 @@ export default function App() {
     }
   }, [toast]);
   useEffect(() => {
-    if (isBrowse && page === 1) {
+    if (catalogueCleared || (isBrowse && page === 1)) {
       setResult(null);
       setError("");
       setLoading(false);
       return;
     }
+    if (page === 1) earlierPages.current = noBooks;
+    const previous = earlierPages.current;
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    // Local matches pass through the same readability checks as server cards.
+    const quick =
+      page === 1
+        ? recent.match(search, bookLanguage, source, excludedSources)
+        : [];
+    if (quick.length)
+      setResult({
+        books: quick,
+        page,
+        errors: [],
+        sources: [],
+        hasMore: false,
+        updatedAt: new Date().toISOString(),
+      });
     const receive = (data: SearchResult) => {
       if (controller.signal.aborted) return;
-      setResult((previous) =>
+      // A refreshed page replaces its cached snapshot without dropping earlier pages.
+      setResult(
         page === 1
           ? data
           : {
               ...data,
-              books: groupBooks([...(previous?.books || []), ...data.books]),
+              books: groupBooks([...previous, ...data.books]),
             },
       );
     };
-    const timer = setTimeout(
-      () =>
-        searchBooks(
-          {
-            q: search || (genre === "allBooks" ? "" : genre),
-            language: bookLanguage,
-            source,
-            page,
-            ...(source === "all" && excludedSources
-              ? { exclude: excludedSources }
-              : {}),
-          },
-          controller.signal,
-          receive,
-        )
-          .then(receive)
-          .catch((e) => {
-            if (!controller.signal.aborted) setError(e.message);
-          })
-          .finally(() => {
-            if (!controller.signal.aborted) setLoading(false);
-          }),
-      150,
-    );
+    void searchBooks(
+      {
+        q: search || (genre === "allBooks" ? "" : genre),
+        language: bookLanguage,
+        source,
+        page,
+        ...(source === "all" && excludedSources
+          ? { exclude: excludedSources }
+          : {}),
+      },
+      controller.signal,
+      (data) =>
+        receive(
+          quick.length
+            ? { ...data, books: groupBooks([...data.books, ...quick]) }
+            : data,
+        ),
+    )
+      .then(receive)
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
     return () => {
-      clearTimeout(timer);
       controller.abort();
     };
   }, [
@@ -404,6 +529,8 @@ export default function App() {
     page,
     refresh,
     searchAttempt,
+    recent,
+    catalogueCleared,
     isBrowse,
     excludedSources,
   ]);
@@ -437,8 +564,10 @@ export default function App() {
         else if (preferencesOpen) setPreferencesOpen(false);
         else if (reading) setReading(null);
         else if (detail) setDetail(null);
-        else if (tab !== "discover") setTab("discover");
-        else App.minimizeApp();
+        else if (tab !== "discover") {
+          setCatalogueCleared(false);
+          setTab("discover");
+        } else App.minimizeApp();
       });
       removeListener = () => listener.remove();
     });
@@ -611,9 +740,10 @@ export default function App() {
     () => [
       ...entries.filter((e) => e.offline).map((e) => e.book),
       ...featured,
+      ...home.ready.books,
       ...(result?.books || []).slice(0, 96),
     ],
-    [entries, featured, result],
+    [entries, featured, home.ready.books, result],
   );
   const todayMinutes = Math.floor((state.activity[localDay()] || 0) / 60);
   const recommended = useMemo(() => {
@@ -1032,8 +1162,7 @@ export default function App() {
               )}
               {isBrowse && (
                 <DiscoveryPreview
-                  reserved={batch}
-                  readability={readability}
+                  preview={home}
                   topics={
                     <TopicShelf
                       language={state.language}
@@ -1042,7 +1171,6 @@ export default function App() {
                   }
                   onSource={setSourceView}
                   language={state.language}
-                  sources={state.sources}
                   renderCard={renderCard}
                   onBrowse={browseSource}
                   featured={featured}
@@ -1226,6 +1354,7 @@ export default function App() {
                         } else if (isBrowse)
                           changeFilter(() => setSource("gutenberg"));
                         else {
+                          earlierPages.current = pool;
                           setLimit(pool.length + 24);
                           setPage((p) => p + 1);
                         }
@@ -1451,6 +1580,22 @@ export default function App() {
                 <GlobeHemisphereWest size={28} />
                 <p>{t("sourceNote")}</p>
               </div>
+              <button
+                className="button secondary"
+                onClick={async () => {
+                  setCatalogueCleared(true);
+                  clearRequestCache();
+                  try {
+                    recent.clear();
+                    await Promise.all([clearCataloguePages(), clearProofs()]);
+                    notify(t("cacheCleared"));
+                  } catch {
+                    notify(t("storageError"));
+                  }
+                }}
+              >
+                {t("clearCatalogue")}
+              </button>
               {error && (
                 <div className="notice error">
                   {error}
