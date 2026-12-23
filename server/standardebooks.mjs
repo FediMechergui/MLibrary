@@ -1,6 +1,7 @@
 import { parseHTML } from "linkedom";
 import { fetchUpstream } from "./catalog.mjs";
 import { createBookFileCache } from "./book-file-cache.mjs";
+import { probeSize, readProbe } from "./file-probe.mjs";
 const host = "https://standardebooks.org";
 const cache = new Map();
 const files = createBookFileCache();
@@ -161,6 +162,13 @@ async function publisherFile(url, start, end) {
   )
     throw new Error("The publisher did not offer a valid EPUB download");
   return fetchUpstream(target.href, options);
+}
+
+export async function probeStandardFile(path) {
+  const { content } = await standardBook(path);
+  const cached = await files.cachedRange(content.url, 0, probeSize - 1);
+  if (cached) return cached;
+  return readProbe(await publisherFile(content.url, 0, probeSize - 1));
 }
 
 export async function standardFileChunk(path, start, end) {

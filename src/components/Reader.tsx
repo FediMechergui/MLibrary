@@ -53,6 +53,7 @@ import {
   readerFileChunk,
 } from "../lib/api";
 import type { DownloadProgress } from "../lib/api";
+import { initialReaderFormat, noteUnreadable } from "../lib/readability";
 import { newEntry, saveOffline } from "../lib/state";
 import type { Book as EpubBook, Rendition } from "epubjs";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -122,7 +123,7 @@ type Props = {
   notify: (message: string) => void;
   initialMark?: ReadingMark;
   onImport: (file: File) => void;
-  onFindEdition: () => void;
+  onFindEdition?: () => void;
 };
 export default function Reader({
   book: suppliedBook,
@@ -152,9 +153,14 @@ export default function Reader({
   const rt = readerUpdateText(state.language);
   const [fileChapters, setFileChapters] = useState<ReaderChapter[]>([]);
   const st = sourceText(state.language);
-  const [format, setFormat] = useState<ReaderFormat>(
-    state.sources[book.source]?.format || "auto",
+  const [startFormat] = useState(() =>
+    initialReaderFormat(
+      book,
+      state.sources[book.source]?.format || "auto",
+      excludedSources,
+    ),
   );
+  const [format, setFormat] = useState<ReaderFormat>(startFormat);
   const collection = collectionSources.includes(book.source);
   const canChooseFormat =
     (collection && book.formats?.length > 1) ||
@@ -222,6 +228,9 @@ export default function Reader({
   const [content, setContent] = useState<BookContent | null>(null);
   const loadedChapter = useRef(chapter);
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (error && !chapter && format === startFormat) noteUnreadable(book.id);
+  }, [error, chapter, format, startFormat, book.id]);
   const [transfer, setTransfer] = useState<DownloadProgress | null>(null);
   const [retry, setRetry] = useState(0);
   const [panel, setPanel] = useState<
@@ -351,6 +360,8 @@ export default function Reader({
     })
       .then(async ({ content: data, offline }) => {
         if (!active) return;
+        if (data.type === "source" && !chapter && format === startFormat)
+          noteUnreadable(book.id);
         if (
           data.type === "source" &&
           !data.available &&
@@ -371,6 +382,11 @@ export default function Reader({
             );
             return;
           }
+        }
+        if (!onFindEdition && data.type === "source") {
+          setTransfer(null);
+          setError(t("noResults"));
+          return;
         }
         // Don't add an unavailable record to Reading, especially when the
         // actual book opens under a different provider and ID.
@@ -861,9 +877,11 @@ export default function Reader({
               {t("retry")}
             </button>
             {recovery}
-            <button className="text-button" onClick={onFindEdition}>
-              {r("findEdition")}
-            </button>
+            {onFindEdition && (
+              <button className="text-button" onClick={onFindEdition}>
+                {r("findEdition")}
+              </button>
+            )}
             {!isOfflineOnly(book) && trustedSourceUrl(book.sourceUrl) && (
               <button
                 className="button secondary"
@@ -1013,9 +1031,11 @@ export default function Reader({
                     }}
                   />
                 </label>
-                <button className="button secondary" onClick={onFindEdition}>
-                  {r("findEdition")}
-                </button>
+                {onFindEdition && (
+                  <button className="button secondary" onClick={onFindEdition}>
+                    {r("findEdition")}
+                  </button>
+                )}
               </div>
             )}
           </>

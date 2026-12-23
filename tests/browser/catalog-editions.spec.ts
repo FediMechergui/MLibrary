@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 
 test("two lanes and a later page share one card and preserve the chosen edition", async ({
   page,
@@ -41,6 +42,11 @@ test("two lanes and a later page share one card and preserve the chosen edition"
       },
     });
   });
+  await mockReadiness(page, {
+    "gutenberg:97531": "text",
+    "archive:97531": "pdf",
+    "standardebooks:97531": "epub",
+  });
   await page.goto("/");
   const search = page.getByRole("textbox", { name: "Search the catalogue" });
   await search.fill("Voyage");
@@ -54,6 +60,7 @@ test("two lanes and a later page share one card and preserve the chosen edition"
     page.getByRole("button", { name: "Browse more books" }),
   ).toHaveCount(0);
   await expect(cards).toHaveCount(1);
+  await expect(cards.locator(".edition-total")).toHaveText("3");
   await cards.first().click();
   const selector = page.getByRole("combobox", { name: /Available editions/ });
   await expect(selector.locator("option")).toHaveCount(3);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { createBookFileCache } from "./book-file-cache.mjs";
+import { probeSize, readProbe } from "./file-probe.mjs";
 import { parseHTML } from "linkedom";
 import { upstreamFetch } from "./upstream.mjs";
 import {
@@ -320,6 +321,31 @@ export async function communityContent(source, id, format = "auto") {
     file: { source, id, format: file.format },
   };
 }
+async function communityDownload(source, id, format) {
+  const { book, downloads, cookie } = await communityEdition(source, id);
+  const file = downloads.find((f) => f.format === format);
+  if (!file) throw new Error("No publicly accessible reader file");
+  return upstream(source, file.url, {
+    ...(cookie ? { Cookie: cookie } : {}),
+    // Fragments never belong in an HTTP Referer header.
+    Referer: book.sourceUrl.split("#")[0],
+    "Accept-Encoding": "identity",
+  });
+}
+export async function probeCommunityFile(source, id, format) {
+  const cached = await files.cachedRange(
+    `${source}:${id}:${format}`,
+    0,
+    probeSize - 1,
+  );
+  if (cached) return cached;
+  const response = await communityDownload(source, id, format);
+  if (response.status !== 200) {
+    await response.body?.cancel();
+    throw Error("Incomplete community download");
+  }
+  return readProbe(response);
+}
 export async function communityFileChunk(source, id, format, start, end) {
   communityId(source, id);
   if (
@@ -333,15 +359,7 @@ export async function communityFileChunk(source, id, format, start, end) {
     throw new Error("Invalid reader file range");
   const key = `${source}:${id}:${format}`;
   return files.range(key, start, end, async () => {
-    const { book, downloads, cookie } = await communityEdition(source, id);
-    const file = downloads.find((f) => f.format === format);
-    if (!file) throw new Error("No publicly accessible reader file");
-    const r = await upstream(source, file.url, {
-      ...(cookie ? { Cookie: cookie } : {}),
-      // Fragments never belong in an HTTP Referer header.
-      Referer: book.sourceUrl.split("#")[0],
-      "Accept-Encoding": "identity",
-    });
+    const r = await communityDownload(source, id, format);
     if (/text\/html/.test(r.headers.get("content-type") || "")) {
       await r.body.cancel();
       throw new Error(

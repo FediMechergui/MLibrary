@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
+import { upstreamSignal } from "./upstream.mjs";
 let snapshot;
 function records() {
   snapshot ||= JSON.parse(
@@ -52,7 +53,7 @@ export async function gallicaBook(id, origin) {
     )
   ) {
     const response = await fetch(`${base}/${path}`, {
-      signal: AbortSignal.timeout(20000),
+      signal: upstreamSignal() ?? AbortSignal.timeout(20000),
       redirect: "error",
     });
     if (!response.ok)

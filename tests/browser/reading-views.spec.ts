@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import JSZip from "jszip";
 async function open(page: Page, name: string, buffer: Buffer) {
@@ -178,7 +179,11 @@ test("phone PDF pinch zooms content without browser zoom or accidental page turn
   await expect(canvas).toBeVisible();
   const before = (await canvas.boundingBox())!.width;
   const cdp = await page.context().newCDPSession(page);
-  const touch = (type: string, x1: number, x2: number) =>
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd",
+    x1: number,
+    x2: number,
+  ) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
       touchPoints:
@@ -298,6 +303,7 @@ test("Gutenberg preview is searchable locally and cover choices are discoverable
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockReadiness(page, { "gutenberg:74": "text" });
   await page.goto("/");
   const shelf = page.getByRole("region", {
     name: "Project Gutenberg",

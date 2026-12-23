@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useReadableBooks, type ReadabilityOptions } from "../lib/readability";
 import type { Book, Language, SourcePreference } from "../types";
 import {
   getDiscoveryPreview,
@@ -18,6 +19,8 @@ import { groupBooks } from "../../shared/catalog-books.mjs";
 type Preview = Record<string, { books: Book[]; count: number }>;
 
 export function DiscoveryPreview({
+  reserved,
+  readability,
   language,
   sources,
   featured,
@@ -26,6 +29,8 @@ export function DiscoveryPreview({
   onSource,
   topics,
 }: {
+  reserved: Book[];
+  readability: ReadabilityOptions;
   language: Language;
   sources: Record<string, SourcePreference>;
   featured: Book[];
@@ -68,17 +73,19 @@ export function DiscoveryPreview({
     return () => controller.abort();
   }, [language]);
 
-  const { rails, trending } = useMemo(() => {
+  const { previews, active } = useMemo(() => {
     const disabled = new Set(
       Object.keys(sources).filter((key) => sources[key].enabled === false),
     );
     const active = Object.keys(data).filter(
       (key) => canSearch(key) && !disabled.has(key),
     );
-    const previews = active.flatMap((key) => {
+    const reservedIds = new Set(reserved.map((b) => b.id));
+    const rows = active.map((key) => {
       const preferred = sources[key]?.language;
       return catalogueBooks(data[key].books, disabled).filter(
         (book) =>
+          !reservedIds.has(book.id) &&
           book.source === key &&
           (!preferred ||
             preferred === "all" ||
@@ -86,27 +93,39 @@ export function DiscoveryPreview({
             book.languages.includes(preferred)),
       );
     });
-    const featuredIds = new Set(featured.map((book) => book.id));
+
     const chartBooks = activeCharts
       ? catalogueBooks(chart?.books || [], disabled).filter(
           (b) => b.source === "openlibrary",
         )
       : [];
-    const unique = groupBooks([...featured, ...previews, ...chartBooks]).filter(
+    // Interleave providers so a slow publisher cannot monopolize the preview.
+    const previews = Array.from({ length: 6 }, (_, i) =>
+      [chartBooks[i], ...(i < 3 ? rows.map((row) => row[i]) : [])].filter(
+        Boolean,
+      ),
+    );
+    return { active, previews: previews.flat() };
+  }, [data, sources, chart, activeCharts, reserved]);
+  const ready = useReadableBooks(previews, readability, 2);
+  const { rails, trending } = useMemo(() => {
+    const featuredIds = new Set(featured.map((book) => book.id));
+    const unique = groupBooks([...featured, ...ready.books]).filter(
       (book) =>
         !featuredIds.has(book.id) &&
         !book.alternatives?.some((edition) => featuredIds.has(edition.id)),
     );
-    const trending = unique.filter((book) => book.source === "openlibrary");
+    const trending = unique.filter(
+      (book) => ready.originals.get(book.id) === "openlibrary",
+    );
     const rails = active
       .map((source) => ({
         source,
-        count: data[source].count,
-        books: unique.filter((book) => book.source === source),
+        books: unique.filter((book) => ready.originals.get(book.id) === source),
       }))
       .filter((rail) => rail.source !== "openlibrary" && rail.books.length);
     return { trending, rails };
-  }, [data, sources, featured, chart, activeCharts]);
+  }, [active, ready, featured]);
 
   return (
     <>
@@ -129,7 +148,7 @@ export function DiscoveryPreview({
         </section>
       )}
       {topics}
-      {rails.map(({ source, count, books }) => (
+      {rails.map(({ source, books }) => (
         <section
           className="discovery-preview"
           key={source}
@@ -142,7 +161,6 @@ export function DiscoveryPreview({
               onClick={() => onBrowse(source)}
             >
               {t.browse}
-              {count > 0 && " · " + count.toLocaleString(language)}
             </button>
           </div>
           <div className="discovery-rail">{books.map(renderCard)}</div>

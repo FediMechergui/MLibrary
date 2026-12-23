@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 test("long Arabic works download every section and navigate fully offline", async ({
   page,
 }) => {
@@ -45,6 +46,7 @@ test("long Arabic works download every section and navigate fully offline", asyn
       },
     });
   });
+  await mockReadiness(page, { [book.id]: "text" });
   await page.goto("/");
   const search = page.getByRole("textbox", { name: "Search the catalogue" });
   await search.fill("اختبار");

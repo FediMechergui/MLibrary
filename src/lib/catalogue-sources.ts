@@ -1,3 +1,4 @@
+import { groupBooks } from "../../shared/catalog-books.mjs";
 import { collectionNames } from "../../shared/collections.mjs";
 import type { Book } from "../types";
 
@@ -39,15 +40,12 @@ export function catalogueBooks(books: Book[], excluded = new Set<string>()) {
     canSearch(book.source) &&
     !isOfflineOnly(book) &&
     !excluded.has(book.source);
-  return books.filter(allowed).map((book) => {
-    if (!book.alternatives) return book;
-    return {
-      ...book,
-      alternatives: book.alternatives
-        .filter(allowed)
-        .map(({ alternatives, ...edition }) => edition),
-    };
-  });
+  return groupBooks(
+    books
+      .flatMap((book) => [book, ...(book.alternatives || [])])
+      .filter(allowed)
+      .map(({ alternatives, ...edition }) => edition),
+  );
 }
 
 export function visibleCover(book: Book, value: string | null) {

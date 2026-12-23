@@ -1,6 +1,7 @@
 import { collectionRow } from "./collections.mjs";
 import { createBookFileCache } from "./book-file-cache.mjs";
 import { upstreamFetch } from "./upstream.mjs";
+import { probeSize, readProbe } from "./file-probe.mjs";
 
 const hosts = {
   aco: ["mc.dlib.nyu.edu"],
@@ -126,6 +127,28 @@ async function readPartial(response, format, start, end) {
   return { bytes, size };
 }
 
+async function collectionFileUrl(source, id, format) {
+  const row = await collectionRow(source, id);
+  if (!["epub", "pdf"].includes(format) || !row.files[format])
+    throw Error("Invalid collection format");
+  return allowedFile(source, row.files[format]);
+}
+
+export async function probeCollectionFile(source, id, format) {
+  const url = await collectionFileUrl(source, id, format);
+  const cached = await files.cachedRange(url, 0, probeSize - 1);
+  if (cached) return cached;
+  if (source === "wsexport") {
+    const response = await fetchPart(source, url);
+    if (response.status !== 200) {
+      await response.body.cancel();
+      throw Error("Incomplete EPUB export");
+    }
+    return readProbe(response);
+  }
+  return readProbe(await fetchPart(source, url, 0, probeSize - 1));
+}
+
 export async function collectionFileChunk(source, id, format, start, end) {
   if (
     !Number.isSafeInteger(start) ||
@@ -135,10 +158,7 @@ export async function collectionFileChunk(source, id, format, start, end) {
     end - start >= 1048576
   )
     throw Error("Invalid reader file range");
-  const row = await collectionRow(source, id);
-  if (!["epub", "pdf"].includes(format) || !row.files[format])
-    throw Error("Invalid collection format");
-  const url = allowedFile(source, row.files[format]);
+  const url = await collectionFileUrl(source, id, format);
   // An export is regenerated per request. Pin its bytes before serving any chunks.
   if (source === "wsexport")
     return files.range(url, start, end, async () => {

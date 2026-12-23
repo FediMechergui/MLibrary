@@ -1,4 +1,4 @@
-const VERSION = "mlibrary-shell-1.15.0";
+const VERSION = "mlibrary-shell-1.15.1";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
@@ -9,6 +9,8 @@ self.addEventListener("install", (event) => {
           "/icon.svg",
           "/icon-burgundy.svg",
           "/data/featured.json",
+          "/data/gutenberg-11.json",
+          "/data/gutenberg-1342.json",
           "/pdfjs/wasm/openjpeg.wasm",
           "/pdfjs/wasm/jbig2.wasm",
           "/pdfjs/wasm/qcms_bg.wasm",

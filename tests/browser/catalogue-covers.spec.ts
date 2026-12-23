@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
 
@@ -72,6 +73,7 @@ async function searchWiki(
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
     }),
   );
+  await mockReadiness(page, { [wiki.id]: "text" });
   await page.goto("/");
   const search = page.getByRole("textbox", { name: "Search the catalogue" });
   await search.fill(wiki.title);

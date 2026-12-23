@@ -3,8 +3,18 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { sourceFromUrl, sourcePolicy } from "./source-policy.mjs";
 const hosts = new Map();
 const budgets = new AsyncLocalStorage();
-export const withUpstreamDeadline = (milliseconds, run) =>
-  budgets.run({ deadline: Date.now() + milliseconds }, run);
+export function withUpstreamDeadline(milliseconds, run, signal) {
+  const parent = budgets.getStore();
+  // Nested resolution (e.g. Open Library) must not extend a probe's budget.
+  const deadline = Math.min(
+    Date.now() + milliseconds,
+    parent?.deadline ?? Infinity,
+  );
+  return budgets.run({ deadline, signal: signal ?? parent?.signal }, run);
+}
+export function upstreamSignal() {
+  return budgets.getStore()?.signal;
+}
 export function retryAfterMs(value, now = Date.now()) {
   const seconds = Number(value);
   const ms =
@@ -34,6 +44,11 @@ export async function upstreamFetch(
   retries ??= policy.retries;
   const budget = budgets.getStore();
   if (budget) retries = 0;
+  if (budget?.signal) {
+    options.signal = options.signal
+      ? AbortSignal.any([budget.signal, options.signal])
+      : budget.signal;
+  }
   if (!hosts.has(host)) {
     if (hosts.size >= 64) hosts.delete(hosts.keys().next().value);
     hosts.set(host, {

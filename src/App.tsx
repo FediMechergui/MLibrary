@@ -89,9 +89,11 @@ import {
 import { EditionCitation } from "./components/EditionCitation";
 import { EditionTopics } from "./components/EditionTopics";
 import { displayAuthor, citationText } from "./lib/citations";
+import { useReadableBooks } from "./lib/readability";
 import { DiscoveryPreview } from "./components/DiscoveryPreview";
 import {
   canSearch,
+  catalogueBooks,
   isOfflineOnly,
   searchableSources,
   sourceNames,
@@ -108,6 +110,7 @@ import { useAutoCovers } from "./lib/use-auto-covers";
 import { comfortText } from "./lib/comfort-i18n";
 const Reader = lazy(() => import("./components/Reader"));
 type Tab = "discover" | "library" | "quotes" | "journey" | "sources";
+const noBooks: Book[] = [];
 const genreKeys: MessageKey[] = [
   "allBooks",
   "fiction",
@@ -147,14 +150,9 @@ export default function App() {
   const [shelfTag, setShelfTag] = useState("");
   const [tab, setTab] = useState<Tab>("discover");
   const [starters, setStarters] = useState<Book[]>([]);
-  const featured = useMemo(
-    () =>
-      groupBooks(
-        starters.filter(
-          (book) => state.sources[book.source]?.enabled !== false,
-        ),
-      ),
-    [starters, state.sources],
+  const startersAllowed = useMemo(
+    () => catalogueBooks(starters, new Set(excludedSources.split(","))),
+    [starters, excludedSources],
   );
   const [editions, setEditions] = useState<Book[]>([]);
   const [detail, setDetail] = useState<Book | null>(null);
@@ -174,8 +172,8 @@ export default function App() {
   const [bookLanguage, setBookLanguage] = useState("all");
   const [source, setSource] = useState("all");
   const [genre, setGenre] = useState<MessageKey>("allBooks");
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [candidates, setResult] = useState<SearchResult | null>(null);
+  const [requesting, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [searchAttempt, setSearchAttempt] = useState(0);
@@ -246,6 +244,57 @@ export default function App() {
     bookLanguage === "all" &&
     source === "all" &&
     genre === "allBooks";
+  const offline = useMemo(
+    () =>
+      new Set(
+        Object.values(state.shelf)
+          .filter((e) => e.offline)
+          .map((e) => e.book.id),
+      ),
+    [state.shelf],
+  );
+  const readability = {
+    sources: state.sources,
+    offline,
+    excluded: excludedSources,
+    online,
+    active: tab === "discover" && !reading,
+  };
+  const [limit, setLimit] = useState(24);
+  const [starterLimit, setStarterLimit] = useState(8);
+  const pool = isBrowse ? startersAllowed : candidates?.books || noBooks;
+  const shown = isBrowse ? starterLimit : limit;
+  const hasUnchecked = pool.length > shown;
+  const batch = useMemo(() => pool.slice(0, shown), [pool, shown]);
+  const ready = useReadableBooks(batch, readability, isBrowse ? 2 : 5);
+  const featured = isBrowse ? ready.books : noBooks;
+  const result = useMemo(
+    () =>
+      candidates && !isBrowse ? { ...candidates, books: ready.books } : null,
+    [candidates, isBrowse, ready.books],
+  );
+  const loading =
+    requesting || ready.busy || (!isBrowse && !candidates && !error);
+  useEffect(() => {
+    if (
+      !isBrowse &&
+      readability.active &&
+      !loading &&
+      online &&
+      !ready.books.length &&
+      hasUnchecked &&
+      limit < 72
+    )
+      setLimit((n) => n + 24);
+  }, [
+    isBrowse,
+    readability.active,
+    loading,
+    online,
+    ready.books.length,
+    hasUnchecked,
+    limit,
+  ]);
   const goTab = (next: Tab) => {
     if (next === tab) return;
     scrollPositions.current[tab] = window.scrollY;
@@ -422,20 +471,7 @@ export default function App() {
   const openBook = (book: Book, mark?: ReadingMark) => {
     if (autoCovers) book = resolvedBook(book);
     scrollPositions.current[tab] = window.scrollY;
-    // Open Library resolves works to editions. Wait for the reader to
-    // identify the actual copy before adding it to the user's shelf.
-    if (book.source !== "openlibrary")
-      update((s) => ({
-        ...s,
-        shelf: {
-          ...s.shelf,
-          [book.id]: {
-            ...(s.shelf[book.id] || newEntry(book)),
-            status:
-              s.shelf[book.id]?.status === "finished" ? "finished" : "reading",
-          },
-        },
-      }));
+    // The reader adds only the copy that actually opens to Reading.
     setDetail(null);
     setInitialMark(mark);
     setReading({ book });
@@ -453,6 +489,7 @@ export default function App() {
   const changeFilter = (fn: () => void) => {
     fn();
     setFilters(initialFilters);
+    setLimit(24);
     setSearchAttempt((attempt) => attempt + 1);
     setPage(1);
     setResult(null);
@@ -572,7 +609,7 @@ export default function App() {
   );
   const suggestionBooks = useMemo(
     () => [
-      ...entries.map((e) => e.book),
+      ...entries.filter((e) => e.offline).map((e) => e.book),
       ...featured,
       ...(result?.books || []).slice(0, 96),
     ],
@@ -631,7 +668,16 @@ export default function App() {
     );
   const renderCard = (candidate: Book) => {
     const choices = [candidate, ...(candidate.alternatives || [])].map(
-      ({ alternatives, ...record }) => state.shelf[record.id]?.book || record,
+      ({ alternatives, ...record }) => {
+        const saved = state.shelf[record.id]?.book;
+        if (!saved || tab !== "discover") return saved || record;
+        return {
+          ...record,
+          title: saved.title,
+          authors: saved.authors,
+          cover: saved.cover || record.cover,
+        };
+      },
     );
     const book =
       choices.find((item) => state.shelf[item.id]?.offline) ||
@@ -758,7 +804,13 @@ export default function App() {
             onOpenAlternative={openAlternative}
             initialMark={initialMark}
             onImport={(file) => void handleImport(file, true)}
-            onFindEdition={() => findEdition(reading.book)}
+            onFindEdition={
+              tab === "discover" &&
+              reading.book.access === "read" &&
+              !state.shelf[reading.book.id]
+                ? undefined
+                : () => findEdition(reading.book)
+            }
             state={state}
             update={update}
             onClose={() => setReading(null)}
@@ -980,6 +1032,8 @@ export default function App() {
               )}
               {isBrowse && (
                 <DiscoveryPreview
+                  reserved={batch}
+                  readability={readability}
                   topics={
                     <TopicShelf
                       language={state.language}
@@ -1127,7 +1181,7 @@ export default function App() {
                     {experience.searching}
                   </div>
                 )}
-                {loading && page === 1 && !displayed.length ? (
+                {loading && !displayed.length ? (
                   <div className="book-grid" aria-label={t("loading")}>
                     {Array.from({ length: 6 }, (_, i) => (
                       <div className="book-skeleton" key={i}>
@@ -1160,35 +1214,31 @@ export default function App() {
                     />
                   )
                 )}
-                {(isBrowse || result?.hasMore) && (
+                {(hasUnchecked || isBrowse || result?.hasMore) && (
                   <div className="load-more">
                     <button
                       className="button secondary"
-                      disabled={loading}
+                      disabled={requesting}
                       onClick={() => {
-                        if (isBrowse)
+                        if (hasUnchecked) {
+                          if (isBrowse) setStarterLimit((n) => n + 12);
+                          else setLimit((n) => n + 24);
+                        } else if (isBrowse)
                           changeFilter(() => setSource("gutenberg"));
-                        else setPage((p) => p + 1);
+                        else {
+                          setLimit(pool.length + 24);
+                          setPage((p) => p + 1);
+                        }
                       }}
                     >
-                      {loading ? (
+                      {requesting ? (
                         <CircleNotch className="spin" size={18} />
                       ) : (
                         <Plus size={18} />
                       )}{" "}
-                      {t(loading ? "loading" : "loadMore")}
+                      {t(requesting ? "loading" : "loadMore")}
                     </button>
                   </div>
-                )}
-                {!!result?.sources.length && (
-                  <p className="source-results">
-                    {result.sources
-                      .map(
-                        (s) =>
-                          `${sourceNames[s.source]}${s.language ? ` (${s.language})` : ""}: ${s.count.toLocaleString(state.language)}`,
-                      )
-                      .join(" · ")}
-                  </p>
                 )}
               </section>
             </>
@@ -1602,45 +1652,47 @@ export default function App() {
                   {t(state.shelf[detail.id] ? "saved" : "save")}
                 </button>
               </div>
-              {!editingDetails && detail.source === "openlibrary" && (
-                <div className="work-access">
-                  <small>
-                    {citationText(state.language).work}
-                    {detail.editionCount && detail.editionCount > 1
-                      ? " · " +
-                        detail.editionCount.toLocaleString(state.language) +
-                        " " +
-                        cat.count
-                      : ""}
-                  </small>
-                  {trustedSourceUrl(detail.sourceUrl) && (
+              {!editingDetails &&
+                detail.source === "openlibrary" &&
+                detail.access !== "read" && (
+                  <div className="work-access">
+                    <small>
+                      {citationText(state.language).work}
+                      {detail.editionCount && detail.editionCount > 1
+                        ? " · " +
+                          detail.editionCount.toLocaleString(state.language) +
+                          " " +
+                          cat.count
+                        : ""}
+                    </small>
+                    {trustedSourceUrl(detail.sourceUrl) && (
+                      <button
+                        className="text-button"
+                        onClick={() =>
+                          openLibrarySource(
+                            detail.sourceUrl,
+                            state.language,
+                            setSourceView,
+                          )
+                        }
+                      >
+                        {r(
+                          detail.access === "borrow"
+                            ? "openLibraryBorrow"
+                            : "openLibraryVisit",
+                        )}
+                        <ArrowUpRight size={16} />
+                      </button>
+                    )}
                     <button
                       className="text-button"
-                      onClick={() =>
-                        openLibrarySource(
-                          detail.sourceUrl,
-                          state.language,
-                          setSourceView,
-                        )
-                      }
+                      onClick={() => findEdition(detail)}
                     >
-                      {r(
-                        detail.access === "borrow"
-                          ? "openLibraryBorrow"
-                          : "openLibraryVisit",
-                      )}
-                      <ArrowUpRight size={16} />
+                      <MagnifyingGlass size={16} />
+                      {r("findEdition")}
                     </button>
-                  )}
-                  <button
-                    className="text-button"
-                    onClick={() => findEdition(detail)}
-                  >
-                    <MagnifyingGlass size={16} />
-                    {r("findEdition")}
-                  </button>
-                </div>
-              )}
+                  </div>
+                )}
               {!editingDetails && (
                 <>
                   <EditionTopics

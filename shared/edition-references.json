@@ -1,0 +1,250 @@
+[
+  [
+    "bram-stoker/dracula",
+    "Dracula",
+    "Bram Stoker",
+    [
+      "12a59b1f55b58a7ed8e100611dbe8486",
+      "4182de9e40974224b246b9ddaaa851ab",
+      "de70a188105eb35e166f26d08ad68b23",
+      "fe292e916b8c6e135eca71c0316a4215"
+    ]
+  ],
+  [
+    "charles-dickens/a-tale-of-two-cities",
+    "A Tale of Two Cities",
+    "Charles Dickens",
+    [
+      "67abf1aa01f86244b1bc0e05e6014f67"
+    ]
+  ],
+  [
+    "charles-dickens/great-expectations",
+    "Great Expectations",
+    "Charles Dickens",
+    [
+      "0f0d1093ca7c3157646d77ffc492dc99",
+      "16630f87ad317804d633e8208520c5b9",
+      "b812297cb87a9bd9057bebd57fe3b51c"
+    ]
+  ],
+  [
+    "emily-bronte/wuthering-heights",
+    "Wuthering Heights",
+    "Emily Brontë",
+    [
+      "16ea83faca940ebe7f39814e37aac6de",
+      "5bcceb77fe1234ad155a668c8f90c296",
+      "74560f8977ff011dc1e31fa93dfa8676",
+      "e0808977d187fc8438cc4c735782708a"
+    ]
+  ],
+  [
+    "f-scott-fitzgerald/the-great-gatsby",
+    "The Great Gatsby",
+    "F. Scott Fitzgerald",
+    [
+      "d36227b28e24a825593a3e8ead6538b2"
+    ]
+  ],
+  [
+    "frances-hodgson-burnett/the-secret-garden",
+    "The Secret Garden",
+    "Frances Hodgson Burnett",
+    [
+      "072679076207c62483c777eb7bf46f1a",
+      "4318004feab0aca3965f595d27002edc",
+      "519ee1867d7ba3a2184df9ba7fee5688",
+      "79e45bd71c5d7bf5be91d03a5d2bbdad",
+      "a57037b85249cb432f2659c8d6fa5992",
+      "ba560338e038c265054b1c68930bded8",
+      "e4c4237c29c0386329715ea25549f013",
+      "fbf5cf66612d90dd2cbba9c615d6db69"
+    ]
+  ],
+  [
+    "h-g-wells/the-time-machine",
+    "The Time Machine",
+    "H. G. Wells",
+    [
+      "256a737415ed4247d3d457f5501f0917",
+      "4b919f25b4c3b1b2a6b9e4cab310f7b2",
+      "4f18301e9a94ea32b78a962181f7dfcd",
+      "89932f950aa3f160e54ccd77ac693d36",
+      "9238ff75ccffbd1e5beb4dff94b61bc8",
+      "976e0731b8eb493a159e03f037d88bf6",
+      "a1dd33a6e43c6849f0bf8a4442e4e535",
+      "b9f94455885397f0750348cdda8af9f2"
+    ]
+  ],
+  [
+    "h-g-wells/the-war-of-the-worlds",
+    "The War of the Worlds",
+    "H. G. Wells",
+    [
+      "2cab9d78e948a6819c2af138ec8a7f75",
+      "8beac79ad774ad269c3e7800aefe6bcc",
+      "b42ccb3a95d3345bdac69814d07ed303"
+    ]
+  ],
+  [
+    "herman-melville/moby-dick",
+    "Moby Dick",
+    "Herman Melville",
+    [
+      "255d62df5859f276d388e334f2078d43",
+      "2ef09425e329794dbb566d7d58b3f508",
+      "a9a128df03cd7fe56f71b9f54395f930",
+      "b1cabe8c165d48c0fda26dde26873057",
+      "d404c1430ee3622d33b0415898d5443a",
+      "d568f870988436119954d91f72b4d6db",
+      "f469cc462b98ad5a41ce344eccd9ff6e"
+    ]
+  ],
+  [
+    "jack-london/the-call-of-the-wild",
+    "The Call of the Wild",
+    "Jack London",
+    [
+      "3a96dcc4d21368400df0d1fa01126f8f",
+      "87ffef19c9f52a89ddd50012219c5a99",
+      "908e162d3c98d4bce11eda6a55aa94f2",
+      "9bdcf9a55cd5e4b6120499cde8e63847",
+      "a13c4244cb1b3e0ec7a09af89f0620c8",
+      "bb7a77f00ceca0a68c5841a5eec2f499",
+      "bee817976d43e2e75f72b11c70971852",
+      "c6d7d92a73d661de578bb4694de75095",
+      "e874b94dad84f8d1adea708a14d0bac3"
+    ]
+  ],
+  [
+    "jane-austen/emma",
+    "Emma",
+    "Jane Austen",
+    [
+      "287da9f610394b8e8e033af3779fcc21",
+      "3491df661866677d569105ef617fb4ac",
+      "48a51f9e6fd2f09d532ecb59430081df",
+      "dd09da63bec1e652f141a5a5debc1998"
+    ]
+  ],
+  [
+    "jane-austen/persuasion",
+    "Persuasion",
+    "Jane Austen",
+    [
+      "0e47349d6421dd294a69a68d173654bd",
+      "4d2967412f120e66271769a3efac0f52",
+      "72e6262d559ee3bd717dfd18152643da",
+      "8ebb2c37f78aa699eea8bd71e8379750"
+    ]
+  ],
+  [
+    "jane-austen/pride-and-prejudice",
+    "Pride and Prejudice",
+    "Jane Austen",
+    [
+      "44efbc326bec2fb11cd689c74bc87e10",
+      "88cb00a1babe2637b350b26232d35e6b",
+      "8dcc5ce181cd7a70bcd248ac11335648",
+      "9f6b8d238251b1ad40c8e2ef6a9a7f2d",
+      "e62f65a9a6a60797fba49cbfdf64ea86",
+      "f5e193f1a06c88dfc84a98b5ff08cd42"
+    ]
+  ],
+  [
+    "jane-austen/sense-and-sensibility",
+    "Sense and Sensibility",
+    "Jane Austen",
+    [
+      "3ea4b0971290a16a870b563d08214c9b",
+      "7497a6d35d334746a76b17bceed5bb40",
+      "e8c01b41f88e45a5b52d6393b0ba0c45"
+    ]
+  ],
+  [
+    "lewis-carroll/alices-adventures-in-wonderland/john-tenniel",
+    "Alice's Adventures in Wonderland",
+    "Lewis Carroll",
+    [
+      "5dfc9cad0f968e8a2dba8557c05d5630",
+      "b503633212f05abf12b9715f419d4dc7",
+      "e663501d6fd0513cd0515b81ff1f2ddd"
+    ]
+  ],
+  [
+    "louisa-may-alcott/little-women",
+    "Little Women",
+    "Louisa May Alcott",
+    [
+      "5181f7f2a66dbcf9b8e6481ade679cfe",
+      "5e70ed900ece1a4c0926f419d91a75c1",
+      "9e7a318f549a3d8a3022a94528e5ec6f",
+      "a7f00cd8aff96825744c902ab113cd14",
+      "d09c85ccd7541a30600f43f267f8b0b0",
+      "f95253d56757ecfd339992403c571643"
+    ]
+  ],
+  [
+    "mary-shelley/frankenstein",
+    "Frankenstein",
+    "Mary Shelley",
+    [
+      "2fea6ab6c99e33fbcc952c7e8807bf0b",
+      "800de029cc07da5e574d5b859f6086e8",
+      "8bafcdb94cfcf3c5fb746e6c925429cc"
+    ]
+  ],
+  [
+    "nathaniel-hawthorne/the-scarlet-letter",
+    "The Scarlet Letter",
+    "Nathaniel Hawthorne",
+    [
+      "5da2a11a96c01ea77a854c720c6089c2",
+      "a367ad6207c5814f78cccd89c0fa8cfb",
+      "e3be11722a2179b914593576c3a4dc31"
+    ]
+  ],
+  [
+    "oscar-wilde/the-picture-of-dorian-gray",
+    "The Picture of Dorian Gray",
+    "Oscar Wilde",
+    [
+      "38d61fe032efaf97f44e87c24cf1d686",
+      "aefce66c4e82be4d7066e17da4c99308",
+      "c3c0c93977046084eca5b34dfa1cf465"
+    ]
+  ],
+  [
+    "robert-louis-stevenson/treasure-island",
+    "Treasure Island",
+    "Robert Louis Stevenson",
+    [
+      "0a34aeb25d39aa24588a471c191633fc",
+      "1b267f1ed7b5e8b50ba0d7cb1adb3280",
+      "2bdf9a9341673f6c2b485aa276b3256d",
+      "316adaab1575bad97f10d7ebd5f4002a",
+      "39decefe6830a280793c505faae88683",
+      "4b20f5a6c891e5171bf05aec9e2a0a4a",
+      "4bf1efc4286e97a64110ab64780ef350",
+      "724d7ecf88e629a8d784aad6d1ab31d1",
+      "7bcca388def88b388896ca106e400428",
+      "a66b4177fea2d1b817bf9ff13db2713d",
+      "ba5f5cc85f6ac94669f31cb6b786b324",
+      "dd46906b66bd8261daba4dedf2d5e47c"
+    ]
+  ],
+  [
+    "rudyard-kipling/the-jungle-book",
+    "The Jungle Book",
+    "Rudyard Kipling",
+    [
+      "09270455e628edfed79f30a95b1e1dd8",
+      "13d425f2ab181cfcdee3ede78d761636",
+      "2fff9af090d69b85c8fab97c9ce0f95b",
+      "b624cc14e126758e9c2ca11a71f41056",
+      "c7fb37c683b4b8758cebfbf2bc086f49",
+      "cc2b86a752e49fed206817a02efb66f7"
+    ]
+  ]
+]

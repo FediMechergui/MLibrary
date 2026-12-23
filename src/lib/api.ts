@@ -1,3 +1,4 @@
+import { publisherEdition } from "../../shared/edition-lookup.mjs";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { collectionKey } from "../../shared/collections.mjs";
 import { groupBooks } from "../../shared/catalog-books.mjs";
@@ -62,6 +63,22 @@ export const searchBooks = async (
   signal?: AbortSignal,
   onPartial?: (result: SearchResult) => void,
 ): Promise<SearchResult> => {
+  const mapped = publisherEdition(filters.q);
+  if (mapped) {
+    const allowed =
+      filters.page === 1 &&
+      ["all", mapped.source].includes(filters.source) &&
+      ["all", mapped.language].includes(filters.language) &&
+      !filters.exclude?.split(",").includes(mapped.source);
+    return {
+      books: allowed ? [mapped] : [],
+      sources: [],
+      errors: [],
+      hasMore: false,
+      page: filters.page,
+      updatedAt: new Date().toISOString(),
+    };
+  }
   // Never include the query string or fragment of a pasted link in a request.
   const q = /^https?:\/\//i.test(filters.q.trim())
     ? filters.q.trim().split(/[?#]/, 1)[0]
@@ -75,7 +92,7 @@ export const searchBooks = async (
         const excluded = new Set(filters.exclude?.split(","));
         return {
           ...result,
-          books: groupBooks(catalogueBooks(result.books, excluded)),
+          books: catalogueBooks(result.books, excluded),
           sources: result.sources.filter(
             (s) => canSearch(s.source) && !excluded.has(s.source),
           ),
@@ -255,6 +272,117 @@ export const importCollectionBook = (
     `/import-collection?${new URLSearchParams({ url, source })}`,
     signal,
   );
+type RemoteBook = {
+  type: "remote";
+  format: "epub" | "pdf";
+  url: string;
+  attribution?: string;
+  sourceUrl?: string;
+  file?: DownloadOptions["file"];
+};
+type Proof = { type: "verified"; format: Exclude<ReaderFormat, "auto"> };
+
+// Keep verification separate from loadBook. Browsing should never write files
+// into the library or advance someone's reading position.
+export async function probeEdition(
+  book: Book,
+  format: ReaderFormat,
+  exclude: string,
+  signal: AbortSignal,
+) {
+  const nativeLoyal =
+    book.source === "loyalbooks" && Capacitor.getPlatform() === "android";
+  const params = new URLSearchParams({
+    id: book.id,
+    language: book.language,
+    reader: "3",
+    format,
+    ...(nativeLoyal ? {} : { probe: "1" }),
+    ...(book.source === "openlibrary" && exclude ? { exclude } : {}),
+  });
+  const response = await request<BookContent | RemoteBook | Proof>(
+    "/content?" + params,
+    signal,
+  );
+  if (
+    response.type === "verified" &&
+    ["epub", "pdf", "text"].includes(response.format)
+  )
+    return response;
+  if (response.type === "source") return response;
+  // A previous deployment may still return a normal content response.
+  if (
+    response.type === "text" &&
+    response.text?.trim() &&
+    Array.isArray(response.chapters) &&
+    !/^\s*<(?:!doctype|html|head|body|\?xml)\b/i.test(response.text) &&
+    !response.text.includes("\0")
+  )
+    return { type: "verified", format: "text" } as const;
+  if (response.type !== "remote" || !["pdf", "epub"].includes(response.format))
+    return null;
+  if (
+    response.file &&
+    (response.file.source !== book.source ||
+      book.id !== response.file.source + ":" + response.file.id ||
+      response.file.format !== response.format)
+  )
+    return null;
+  let bytes: Uint8Array;
+  if (nativeLoyal) {
+    if (
+      response.format !== "epub" ||
+      !loyalAddress(response.url) ||
+      response.file?.source !== "loyalbooks" ||
+      book.id !== "loyalbooks:" + response.file.id
+    )
+      return null;
+    const sample = await CapacitorHttp.get({
+      url: response.url,
+      disableRedirects: true,
+      headers: { Range: "bytes=0-127", "Accept-Encoding": "identity" },
+      responseType: "arraybuffer",
+      connectTimeout: 6000,
+      readTimeout: 6000,
+    });
+    signal.throwIfAborted();
+    if (
+      ![200, 206].includes(sample.status) ||
+      sample.url !== response.url ||
+      typeof sample.data !== "string"
+    )
+      return null;
+    bytes = Uint8Array.from(
+      atob(sample.data.replace(/\s/g, "").slice(0, 172)),
+      (c) => c.charCodeAt(0),
+    );
+  } else {
+    const part = await readerFileChunk(
+      response.url,
+      0,
+      128,
+      signal,
+      response.file,
+    );
+    bytes = part.bytes;
+  }
+  // A ZIP signature alone can also be a document or an unrelated archive.
+  const header = new TextDecoder("latin1").decode(bytes);
+  const valid =
+    response.format === "pdf"
+      ? bytes.length >= 32 &&
+        /^%PDF-[12]\.\d/.test(header) &&
+        !header.includes("/Encrypt ")
+      : bytes.length >= 58 &&
+        header.startsWith("PK\x03\x04") &&
+        !(bytes[6] & 1) &&
+        (header.includes("mimetypeapplication/epub+zip") ||
+          header.includes("META-INF/container.xml"));
+  return valid
+    ? ({ type: "verified", format: response.format } as const)
+    : null;
+}
+
 export async function loadBook(
   book: Book,
   chapter?: string,
@@ -300,17 +428,7 @@ export async function loadBook(
     throw new Error(
       "The imported file is missing from this device. Please import it again.",
     );
-  const data = await request<
-    | BookContent
-    | {
-        type: "remote";
-        format: "epub" | "pdf";
-        url: string;
-        attribution?: string;
-        sourceUrl?: string;
-        file?: DownloadOptions["file"];
-      }
-  >(
+  const data = await request<BookContent | RemoteBook>(
     `/content?${new URLSearchParams({ id: book.id, language: book.language, reader: "3", format: options.format || "auto", ...(chapter ? { chapter } : {}), ...(book.source === "openlibrary" && options.exclude ? { exclude: options.exclude } : {}) })}`,
     options.signal,
   );
@@ -406,17 +524,17 @@ function archiveFileUrl(value: string) {
 // The public Loyal Books EPUB endpoint accepts ordinary Android downloads,
 // but may reject requests originating from cloud providers. Only download a
 // canonical catalogue file. Never follow redirects or save a web response.
+function loyalAddress(url: string) {
+  return /^https:\/\/www\.loyalbooks\.com\/download\/epub\/[a-z0-9_-]+\.epub$/i.test(
+    url,
+  );
+}
 async function loyalEpub(url: string, options: DownloadOptions) {
   const unavailable = () =>
     new SourceAccessError(
       "The publisher did not supply this EPUB. Try another edition.",
     );
-  if (
-    !/^https:\/\/www\.loyalbooks\.com\/download\/epub\/[a-z0-9_-]+\.epub$/i.test(
-      url,
-    )
-  )
-    throw unavailable();
+  if (!loyalAddress(url)) throw unavailable();
   options.signal?.throwIfAborted();
   try {
     const response = await CapacitorHttp.get({

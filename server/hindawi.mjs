@@ -1,6 +1,8 @@
 import { PDFDocument } from "pdf-lib";
+import { setTimeout as delay } from "node:timers/promises";
 import { readBytes } from "./openaccess.mjs";
-import { upstreamFetch } from "./upstream.mjs";
+import { upstreamFetch, upstreamSignal } from "./upstream.mjs";
+import { probeSize, readProbe } from "./file-probe.mjs";
 
 const copies = new Map(),
   pending = new Map();
@@ -60,7 +62,7 @@ export async function hindawiEdition(id) {
     pending.delete(id);
   }
 }
-async function download(id) {
+async function publisherResponse(id) {
   queue = queue
     .catch(() => {})
     .then(async () => {
@@ -69,7 +71,7 @@ async function download(id) {
           new Error("Safahat is limiting requests. Try again later."),
           { status: 429 },
         );
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await delay(1200, undefined, { signal: upstreamSignal() });
     });
   await queue;
   // The publisher advertises this public PDF server on its ordinary book pages.
@@ -103,6 +105,20 @@ async function download(id) {
       status: response.status,
     });
   }
+  return response;
+}
+export async function probeHindawiFile(id) {
+  hindawiId(id);
+  const cached = copies.get(id);
+  if (cached && cached.until > Date.now())
+    return {
+      bytes: cached.bytes.subarray(0, probeSize),
+      size: cached.bytes.length,
+    };
+  return readProbe(await publisherResponse(id));
+}
+async function download(id) {
+  const response = await publisherResponse(id);
   const bytes = await readBytes(response, Infinity);
   const length = Number(response.headers.get("content-length"));
   if (

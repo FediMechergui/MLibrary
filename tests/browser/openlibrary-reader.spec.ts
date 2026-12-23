@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openSavedBook } from "./reader-fixtures";
 import type { Book, BookContent } from "../../src/types";
 
 test.use({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
@@ -49,32 +50,6 @@ async function openWork(
   response: SourceResponse,
   disabled = false,
 ) {
-  await page.addInitScript((disableGutenberg) => {
-    localStorage.setItem(
-      "mlibrary:v1",
-      JSON.stringify({
-        version: 1,
-        preferences: { autoCovers: false },
-        sources: disableGutenberg ? { gutenberg: { enabled: false } } : {},
-      }),
-    );
-  }, disabled);
-  // Leave the actual bundled Gutenberg text in place, but keep its matching
-  // starter card out of the results so the reader must resolve the work.
-  await page.route("**/data/featured.json", (route) =>
-    route.fulfill({ json: { books: [] } }),
-  );
-  await page.route("**/api/trending**", (route) =>
-    route.fulfill({ json: { books: [] } }),
-  );
-  await page.route("**/api/discovery-preview**", (route) =>
-    route.fulfill({ json: {} }),
-  );
-  await page.route("**/api/search?**", (route) =>
-    route.fulfill({
-      json: { books: [work], sources: [], errors: [], page: 1, hasMore: false },
-    }),
-  );
   await page.route("**/api/content?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     expect(params.get("id")).toBe(work.id);
@@ -83,14 +58,11 @@ async function openWork(
       expect(params.get("exclude")?.split(",")).toContain("gutenberg");
     return route.fulfill({ json: response });
   });
-  await page.goto("/");
-  const search = page.getByRole("textbox", { name: "Search the catalogue" });
-  await search.fill(work.title);
-  await search.press("Enter");
-  await page.locator("#catalogue .book-open").click();
-  await page
-    .getByRole("button", { name: "Open in reader", exact: true })
-    .click();
+  await openSavedBook(
+    page,
+    work,
+    disabled ? { gutenberg: { enabled: false } } : {},
+  );
 }
 
 async function shelf(page: Page) {
@@ -99,7 +71,7 @@ async function shelf(page: Page) {
   );
 }
 
-test("opening an Open Library work reads the matching book and saves only the readable edition", async ({
+test("opening a saved Open Library work reads the matching book and preserves the original", async ({
   page,
 }) => {
   await openWork(page, unavailable(edition));
@@ -110,7 +82,8 @@ test("opening an Open Library work reads the matching book and saves only the re
     0,
   );
   const saved = await shelf(page);
-  expect(Object.keys(saved)).toEqual([edition.id]);
+  expect(Object.keys(saved).sort()).toEqual([edition.id, work.id].sort());
+  expect(saved[work.id].status).toBe("want");
   expect(saved[edition.id].book).toMatchObject({
     source: edition.source,
     sourceUrl: edition.sourceUrl,
@@ -134,7 +107,9 @@ test("a failed alternate download keeps the original Open Library link", async (
     "src",
     work.sourceUrl,
   );
-  expect(await shelf(page)).toEqual({});
+  const saved = await shelf(page);
+  expect(Object.keys(saved)).toEqual([work.id]);
+  expect(saved[work.id]).toMatchObject({ status: "want", offline: false });
 });
 
 const recoveryCases: [string, Book | null, boolean][] = [
@@ -162,7 +137,9 @@ for (const [reason, alternative, disabled] of recoveryCases) {
       }),
     ).toBeVisible();
     await expect(page.locator(".text-page, .source-panel")).toHaveCount(0);
-    expect(await shelf(page)).toEqual({});
+    const saved = await shelf(page);
+    expect(Object.keys(saved)).toEqual([work.id]);
+    expect(saved[work.id]).toMatchObject({ status: "want", offline: false });
   });
 }
 
@@ -170,6 +147,7 @@ const scan = {
   type: "source",
   url: "https://archive.org/details/scan-one",
   embedUrl: "https://archive.org/embed/scan-one",
+  alternative: null,
   available: true,
   message: "",
   attribution: "Open Library",

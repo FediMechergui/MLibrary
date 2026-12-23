@@ -1,7 +1,7 @@
 {
   "name": "mlibrary",
   "private": true,
-  "version": "1.15.0",
+  "version": "1.15.1",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-page-flip.mjs",
@@ -25,6 +25,7 @@
     "catalog:community": "node scripts/seed-community.mjs",
     "catalog:collections": "node scripts/seed-collections.mjs",
     "catalog:standard": "node scripts/seed-standard.mjs",
+    "catalog:editions": "node scripts/seed-edition-references.mjs",
     "catalog:anna": "node scripts/import-anna-metadata.mjs"
   },
   "dependencies": {

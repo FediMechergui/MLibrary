@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { mockReadiness, openSavedBook } from "./reader-fixtures";
 import { readFile } from "node:fs/promises";
 
 const book = {
@@ -16,18 +17,7 @@ const book = {
   rights: "Fixture rights",
   formats: ["EPUB"],
 };
-async function catalogue(page: Page, format = "epub") {
-  await page.route("**/api/search?**", (route) =>
-    route.fulfill({
-      json: {
-        books: [book],
-        sources: [],
-        errors: [],
-        hasMore: false,
-        page: 1,
-      },
-    }),
-  );
+async function mockDownload(page: Page, format: "epub" | "pdf") {
   await page.route("**/api/content?**", (route) =>
     route.fulfill({
       json: {
@@ -39,13 +29,28 @@ async function catalogue(page: Page, format = "epub") {
       },
     }),
   );
+}
+async function catalogue(page: Page, format: "epub" | "pdf" = "epub") {
+  await page.route("**/api/search?**", (route) =>
+    route.fulfill({
+      json: {
+        books: [{ ...book, formats: [format.toUpperCase()] }],
+        sources: [],
+        errors: [],
+        hasMore: false,
+        page: 1,
+      },
+    }),
+  );
+  await mockDownload(page, format);
+  await mockReadiness(page, { [book.id]: format });
   await page.goto("/");
   const search = page.getByRole("textbox", { name: "Search the catalogue" });
   await search.fill("download");
   await search.press("Enter");
   await page.locator('.book-open[aria-label="A downloadable book"]').click();
   await page
-    .getByRole("button", { name: "Open in reader", exact: true })
+    .getByRole("button", { name: "Start reading", exact: true })
     .click();
 }
 async function savedFile(page: Page) {
@@ -73,12 +78,10 @@ async function savedFile(page: Page) {
       ),
   );
 }
-async function offlineFlag(page: Page) {
+async function savedEntry(page: Page) {
   return page.evaluate(
-    () =>
-      JSON.parse(localStorage.getItem("mlibrary:v1")!).shelf[
-        "archive:download-fixture"
-      ].offline,
+    (id) => JSON.parse(localStorage.getItem("mlibrary:v1") ?? "{}").shelf?.[id],
+    book.id,
   );
 }
 
@@ -91,12 +94,17 @@ test("denied binary access offers a different edition without saving partial con
       json: { error: "Publisher approval needed" },
     }),
   );
-  await catalogue(page);
+  await mockDownload(page, "epub");
+  await openSavedBook(page, book);
   await expect(page.locator(".unavailable-edition")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Find another edition" }),
   ).toBeVisible();
   expect((await savedFile(page)).present).toBe(false);
+  expect(await savedEntry(page)).toMatchObject({
+    offline: false,
+    status: "want",
+  });
 });
 
 test("EPUB downloads open automatically, keep attribution, and reopen offline", async ({
@@ -122,7 +130,7 @@ test("EPUB downloads open automatically, keep attribution, and reopen offline", 
     await expect(page.getByRole("status")).toContainText(
       "Downloading your book",
     );
-    expect(await offlineFlag(page)).toBe(false);
+    expect(await savedEntry(page)).toBeUndefined();
     release();
     await expect(
       page.frameLocator(".epub-reader iframe").locator("body"),
@@ -132,7 +140,7 @@ test("EPUB downloads open automatically, keep attribution, and reopen offline", 
       size: bytes.length,
       attribution: "Original file attribution",
     });
-    expect(await offlineFlag(page)).toBe(true);
+    expect(await savedEntry(page)).toMatchObject({ offline: true });
     expect(page.context().pages()).toHaveLength(1);
     await page.getByRole("button", { name: "Back to library" }).click();
     await page.reload();
@@ -170,7 +178,7 @@ test("a transient file request retries automatically before importing", async ({
     page.frameLocator(".epub-reader iframe").locator("body"),
   ).toContainText("The open library");
   expect(requests).toBe(2);
-  expect(await offlineFlag(page)).toBe(true);
+  expect(await savedEntry(page)).toMatchObject({ offline: true });
 });
 
 test("cancelled downloads do not import a partial file", async ({ page }) => {
@@ -202,7 +210,7 @@ test("cancelled downloads do not import a partial file", async ({ page }) => {
     release();
     await expect(page.locator(".reader")).toHaveCount(0);
     expect(await savedFile(page)).toEqual({ present: false });
-    expect(await offlineFlag(page)).toBe(false);
+    expect(await savedEntry(page)).toBeUndefined();
   } finally {
     release();
   }
@@ -237,7 +245,7 @@ test("an interrupted file retries without a partial offline copy or duplicate sh
   await catalogue(page, "pdf");
   await expect(page.getByRole("alert")).toContainText("Download interrupted");
   expect(await savedFile(page)).toEqual({ present: false });
-  expect(await offlineFlag(page)).toBe(false);
+  expect(await savedEntry(page)).toBeUndefined();
   fail = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect
@@ -250,7 +258,7 @@ test("an interrupted file retries without a partial offline copy or duplicate sh
   await expect(page.locator(".textLayer")).toContainText(
     "MLibrary PDF reading test",
   );
-  expect(await offlineFlag(page)).toBe(true);
+  expect(await savedEntry(page)).toMatchObject({ offline: true });
   expect(
     await page.evaluate(() =>
       Object.keys(JSON.parse(localStorage.getItem("mlibrary:v1")!).shelf),
@@ -285,7 +293,7 @@ test("storage failure stays retryable and never claims the book is downloaded", 
     "Free some device storage",
   );
   expect(await savedFile(page)).toEqual({ present: false });
-  expect(await offlineFlag(page)).toBe(false);
+  expect(await savedEntry(page)).toBeUndefined();
   await page.evaluate(() => {
     (window as unknown as { allowBookStorage: boolean }).allowBookStorage =
       true;
@@ -294,5 +302,5 @@ test("storage failure stays retryable and never claims the book is downloaded", 
   await expect(
     page.frameLocator(".epub-reader iframe").locator("body"),
   ).toContainText("The open library");
-  expect(await offlineFlag(page)).toBe(true);
+  expect(await savedEntry(page)).toMatchObject({ offline: true });
 });

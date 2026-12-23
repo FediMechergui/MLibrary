@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { mockReadiness, openSavedBook } from "./reader-fixtures";
 function rangedPdf() {
   const pages = 400;
   const objects = [
@@ -314,11 +315,6 @@ test("unavailable editions offer explicit source recovery and imported copies op
     rights: "Source-managed access",
     formats: [],
   };
-  await page.route("**/api/search?**", (route) =>
-    route.fulfill({
-      json: { books: [book], sources: [], errors: [], hasMore: false, page: 1 },
-    }),
-  );
   await page.route("**/api/content?**", (route) =>
     route.fulfill({
       json: {
@@ -336,17 +332,7 @@ test("unavailable editions offer explicit source recovery and imported copies op
       body: "<h1>Source edition</h1>",
     }),
   );
-  await page.goto("/");
-  await page
-    .getByRole("textbox", { name: "Search the catalogue" })
-    .fill("Argonauts");
-  await page
-    .getByRole("textbox", { name: "Search the catalogue" })
-    .press("Enter");
-  await page.locator(".book-open").click();
-  await page
-    .getByRole("button", { name: "Open in reader", exact: true })
-    .click();
+  await openSavedBook(page, book);
   await expect(page.locator(".unavailable-edition")).toContainText(
     "A readable edition is needed",
   );
@@ -425,13 +411,14 @@ test("download-only PDFs import automatically, support quotes, and reopen offlin
       body: pdf.subarray(start, end),
     });
   });
+  await mockReadiness(page, { [book.id]: "pdf" });
   await page.goto("/");
   const search = page.getByRole("textbox", { name: "Search the catalogue" });
   await search.fill("scan");
   await search.press("Enter");
   await page.locator(".book-open").click();
   await page
-    .getByRole("button", { name: "Open in reader", exact: true })
+    .getByRole("button", { name: "Start reading", exact: true })
     .click();
   await expect(page.locator(".pdf-reader canvas")).toBeVisible();
   await expect(page.locator(".textLayer")).toContainText("MLibrary");

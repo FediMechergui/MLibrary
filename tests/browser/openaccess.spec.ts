@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 import { readFile } from "node:fs/promises";
 
 for (const source of ["oapen", "doab", "hindawi"])
@@ -56,6 +57,7 @@ for (const source of ["oapen", "doab", "hindawi"])
         headers: { "X-Book-Length": String(pdf.length) },
       });
     });
+    await mockReadiness(page);
     await page.goto("/");
     await page
       .getByRole("button", { name: "Our sources", exact: true })

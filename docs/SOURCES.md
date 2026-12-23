@@ -1,5 +1,7 @@
 # Source research and integration status
 
+**1.15.1** · [Reader availability and archive review](ARCHIVE-REVIEW.md) covers edition checks and findings on unofficial Anna’s Archive services.
+
 **1.15.0** · [Nineteen reader collections](COLLECTIONS-1.15.md) lists searchable editions, publisher links, catalogue refreshes and reader checks.
 
 **1.13.0** · [Discovery, topic sources and citations](DISCOVERY-1.13.md) explains the Open Library daily shelf, search filters, provider controls and citation formats.

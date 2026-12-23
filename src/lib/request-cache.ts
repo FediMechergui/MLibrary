@@ -26,7 +26,7 @@ export function cachedRequest<T>(
     };
     created.promise = created.promise
       .then((value) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && ttl > 0) {
           if (results.size >= 48) results.delete(results.keys().next().value!);
           const partial = !!(value as { errors?: unknown[] }).errors?.length;
           results.set(key, {

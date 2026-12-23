@@ -24,6 +24,7 @@ import {
 } from "./openaccess.mjs";
 import { cachedSearch, store } from "./storage.mjs";
 import { getContent } from "./content.mjs";
+import { verifyContent } from "./availability.mjs";
 import { hindawiLink, hindawiEdition, hindawiFileChunk } from "./hindawi.mjs";
 import { gallicaLink, gallicaMetadata } from "./gallica.mjs";
 import { getReaderFileChunk } from "./reading.mjs";
@@ -130,7 +131,7 @@ export default async function handler(request) {
     }
     if (path === "/health")
       return Response.json(
-        { status: "ok", version: "1.15.0", time: new Date().toISOString() },
+        { status: "ok", version: "1.15.1", time: new Date().toISOString() },
         { headers },
       );
     if (path === "/community-status")
@@ -223,7 +224,8 @@ export default async function handler(request) {
       });
     }
     if (path === "/content") {
-      const data = await getContent(url.searchParams.get("id") || "", {
+      const id = url.searchParams.get("id") || "";
+      const options = {
         collectionOrigin: url.origin,
         language: url.searchParams.get("language") || "en",
         chapter: url.searchParams.get("chapter") || undefined,
@@ -231,7 +233,21 @@ export default async function handler(request) {
         excluded: (url.searchParams.get("exclude") || "")
           .split(",")
           .filter((source) => SOURCES.includes(source)),
-      });
+      };
+      if (url.searchParams.get("probe") === "1") {
+        const data = await verifyContent(id, options, request.signal);
+        const ok = data.type === "verified";
+        return Response.json(data, {
+          headers: {
+            ...headers,
+            "Cache-Control": ok ? "public, max-age=600" : "no-store",
+            "Netlify-CDN-Cache-Control": ok
+              ? "public, s-maxage=600"
+              : "no-store",
+          },
+        });
+      }
+      const data = await getContent(id, options);
       return Response.json(data, {
         headers: {
           ...headers,

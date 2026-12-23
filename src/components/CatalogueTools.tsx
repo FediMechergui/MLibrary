@@ -120,10 +120,9 @@ export const initialFilters = {
   format: "",
   year: "",
   sort: "relevance",
-  access: "",
 };
 export type Filters = typeof initialFilters;
-export const isFiltered = (f: Filters) => !!(f.format || f.year || f.access);
+export const isFiltered = (f: Filters) => !!(f.format || f.year);
 const formats = (b: Book) => b.formats.map((f) => f.toUpperCase());
 export function refineBooks(books: Book[], f: Filters) {
   if (!isFiltered(f) && f.sort === "relevance") return books;
@@ -134,8 +133,7 @@ export function refineBooks(books: Book[], f: Filters) {
     const matches = [b, ...(b.alternatives || [])].filter(
       (e) =>
         (!f.format || formats(e).includes(f.format)) &&
-        (!f.year || String(e.year) === f.year) &&
-        (!f.access || e.access === f.access),
+        (!f.year || String(e.year) === f.year),
     );
     if (!matches.length) continue;
     const [{ alternatives: _, ...main }, ...others] = matches;
@@ -238,16 +236,6 @@ export function ResultTools({
           <option value="recent">{c.recent}</option>
           <option value="oldest">{c.oldest}</option>
         </select>
-        <button
-          className="instant-only"
-          aria-pressed={!!filters.access}
-          onClick={() =>
-            onChange({ ...filters, access: filters.access ? "" : "read" })
-          }
-        >
-          <Books size={16} />
-          {c.read}
-        </button>
       </div>
     </div>
   );

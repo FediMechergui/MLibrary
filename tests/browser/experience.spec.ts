@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 const book = (id: string, title: string) => ({
   id,
@@ -45,6 +46,10 @@ test("indexed results become readable before a slow provider finishes, without d
         updatedAt: new Date().toISOString(),
       },
     });
+  });
+  await mockReadiness(page, {
+    "gutenberg:90001": "text",
+    "gutenberg:90002": "text",
   });
   await page.goto("/");
   await page

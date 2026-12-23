@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness, openSavedBook } from "./reader-fixtures";
 import { readFile } from "node:fs/promises";
 const book = {
   id: "archive:format-test",
@@ -64,17 +65,6 @@ test("per-source preferences persist, exclude providers and select a fallback li
 test("an unavailable preferred format can recover inside the reader without a source website", async ({
   page,
 }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "mlibrary:v1",
-      JSON.stringify({ version: 1, sources: { archive: { format: "pdf" } } }),
-    ),
-  );
-  await page.route("**/api/search?**", (route) =>
-    route.fulfill({
-      json: { books: [book], sources: [], errors: [], page: 1, hasMore: false },
-    }),
-  );
   await page.route("**/api/content?**", (route) =>
     route.fulfill({
       json:
@@ -96,14 +86,7 @@ test("an unavailable preferred format can recover inside the reader without a so
             },
     }),
   );
-  await page.goto("/");
-  const search = page.getByRole("textbox", { name: "Search the catalogue" });
-  await search.fill("recovery");
-  await search.press("Enter");
-  await page.locator(".book-open").first().click();
-  await page
-    .getByRole("button", { name: "Open in reader", exact: true })
-    .click();
+  await openSavedBook(page, book, { archive: { format: "pdf" } });
   await expect(page.locator(".unavailable-edition")).toContainText(
     "This format is unavailable",
   );
@@ -156,6 +139,7 @@ test("an individual publisher link downloads, imports and opens an EPUB with att
       headers: { "X-Book-Length": String(epub.length) },
     });
   });
+  await mockReadiness(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Our sources", exact: true }).click();
   const source = page.locator('[data-source="standardebooks"]');

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 
 const textEdition = {
   id: "gutenberg:93123",
@@ -99,6 +100,13 @@ async function openDiscover(page: Page) {
       },
     });
   });
+  await mockReadiness(page, {
+    [textEdition.id]: "text",
+    [pdfEdition.id]: "pdf",
+    [work.id]: "text",
+    "gutenberg:93124": "text",
+    "openlibrary:OL443W": "text",
+  });
   await page.goto("/");
   await expect(page.locator("#catalogue .book-open")).toHaveAttribute(
     "aria-label",
@@ -180,8 +188,7 @@ test("layout switches preserve filters and all filters must match one edition", 
   await expect(results.locator(".result-list .edition-caption")).toContainText(
     "Internet Archive",
   );
-  await tools.getByRole("button", { name: "Read now" }).click();
-  await expect(cards).toHaveCount(0);
+  await expect(tools.getByRole("button", { name: "Read now" })).toHaveCount(0);
   await tools.getByRole("button", { name: "Clear filters" }).click();
   await expect(format).toHaveValue("");
   await expect(year).toHaveValue("");
@@ -320,16 +327,32 @@ test("expanded topics fit a 320px phone and run the selected search", async ({
   await expect(search).toHaveValue("Dark romance");
   await expect.poll(() => searches[0]).toBe("Dark romance");
 });
-test("a chart work offers a route back to other catalogue editions", async ({
+test("a verified chart edition opens in the reader without another search", async ({
   page,
 }) => {
+  await page.route("**/api/content?**", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("id")).toBe(work.id);
+    return route.fulfill({
+      json: {
+        type: "text",
+        text: "A distant harbour at dawn. ".repeat(100),
+        chapters: [],
+        sourceUrl: work.sourceUrl,
+        attribution: work.rights,
+      },
+    });
+  });
   const { searches } = await openDiscover(page);
   await page.locator(".trending-shelf .book-open").first().click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Find another edition" })
+  const detail = page.getByRole("dialog");
+  await expect(
+    detail.getByRole("button", { name: "Find another edition" }),
+  ).toHaveCount(0);
+  await detail
+    .getByRole("button", { name: "Start reading", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect.poll(() => searches[0]).toBe(work.title);
-  await expect(page.locator(".result-list .book-card")).toHaveCount(1);
+  await expect(page.locator(".text-page").first()).toContainText(
+    "A distant harbour at dawn.",
+  );
+  expect(searches).toEqual([]);
 });

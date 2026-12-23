@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 
 const archived = {
   id: "annas:8336332bf5877e3adbfb60ac70720cd5",
@@ -18,6 +19,7 @@ const archived = {
 const current = {
   ...archived,
   id: "gutenberg:90002",
+  access: "read",
   source: "gutenberg",
   title: "A new map of the shore",
   sourceUrl: "https://www.gutenberg.org/ebooks/90002",
@@ -87,6 +89,7 @@ test("old source settings and cached results do not revive retired providers", a
       },
     }),
   );
+  await mockReadiness(page, { [current.id]: "text" });
   await page.goto("/");
   await expect(page.locator(".discovery-preview")).toHaveCount(1);
   await expect(page.locator(".discovery-preview .book-card")).toHaveCount(1);
@@ -116,9 +119,16 @@ test("old source settings and cached results do not revive retired providers", a
   await expect(page.locator("#catalogue")).toContainText(current.title);
   await expect(page.locator("#catalogue")).not.toContainText("Anna’s Archive");
   expect(
-    requests.some((url) =>
-      /annas-archive|libgen\.|\/api\/(content|file|source-monitor)\b/.test(url),
-    ),
+    requests.some((url) => {
+      const { pathname, searchParams } = new URL(url);
+      if (pathname === "/api/content" && searchParams.get("probe") === "1")
+        return /^(annas|memory|libgen|gallica):/.test(
+          searchParams.get("id") || "",
+        );
+      return /annas-archive|libgen\.|\/api\/(content|file|source-monitor)\b/.test(
+        url,
+      );
+    }),
   ).toBe(false);
   expect(
     await page.evaluate(
@@ -137,6 +147,7 @@ test("a previously downloaded edition still opens from device storage offline", 
     (s) => localStorage.setItem("mlibrary:v1", JSON.stringify(s)),
     legacyState,
   );
+  await mockReadiness(page);
   await page.goto("/");
   await page.evaluate(async (id) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

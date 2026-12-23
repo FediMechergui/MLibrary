@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 import { readFile } from "node:fs/promises";
 
 for (const [source, id, url] of [
@@ -57,6 +58,7 @@ for (const [source, id, url] of [
         headers: { "X-Book-Length": String(epub.length) },
       });
     });
+    await mockReadiness(page);
     await page.goto("/");
     await page
       .getByRole("button", { name: "Our sources", exact: true })

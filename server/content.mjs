@@ -2,7 +2,8 @@ import { collectionKey, collectionSources } from "../shared/collections.mjs";
 import { collectionContent } from "./collections.mjs";
 import { communityContent } from "./community.mjs";
 import { communitySources, communityId } from "./community-parsers.mjs";
-import { fetchUpstream } from "./catalog.mjs";
+import { fetchUpstream, fetchWithRetry } from "./catalog.mjs";
+import { upstreamSignal } from "./upstream.mjs";
 import { parseHTML } from "linkedom";
 import { standardBook, standardPath } from "./standardebooks.mjs";
 import { openAccessContent } from "./openaccess.mjs";
@@ -14,8 +15,8 @@ import {
   resolveArchive,
   resolveOpenLibrary,
 } from "./reading.mjs";
-const LIMIT = 4 * 1024 * 1024;
-export async function readLimited(response, maxBytes = LIMIT) {
+export const textLimit = 4 * 1024 * 1024;
+export async function readLimited(response, maxBytes = textLimit) {
   if (Number(response.headers.get("content-length")) > maxBytes) {
     await response.body?.cancel();
     throw new Error(
@@ -65,6 +66,132 @@ export function parseBookId(id) {
     return { source: "archive", id: id.slice(8) };
   throw new Error("Unsupported book identifier");
 }
+
+async function gutenbergContent(id, readText) {
+  // ODU is listed by Project Gutenberg in MIRRORS.ALL. Both URLs are
+  // derived from the validated numeric edition, never from search results.
+  const canonical = `https://www.gutenberg.org/ebooks/${id}`;
+  const generated = `https://www.gutenberg.org/cache/epub/${id}/pg${id}`;
+  const mirror = `https://mirror.cs.odu.edu/gutenberg-epub/${id}/pg${id}`;
+  let useMirror = false;
+  let preview = false;
+  async function load(kind) {
+    const metadata = kind === "rdf";
+    const primary = metadata ? canonical + ".rdf" : generated + ".txt";
+    const request = async () => {
+      const options = {
+        redirect: "manual",
+        retries: 0,
+        // Preserve room for a mirror within a catalogue probe's deadline.
+        ...(upstreamSignal() && !useMirror ? { timeoutMs: 3200 } : {}),
+        headers: {
+          Accept: metadata ? "application/rdf+xml" : "text/plain",
+          "Accept-Encoding": "identity",
+        },
+      };
+      let response;
+      if (metadata && !useMirror) {
+        // The canonical metadata endpoint redirects to its generated RDF.
+        // Follow only that specific file on the same origin.
+        response = await fetchWithRetry(primary, options);
+        if (!response.ok) {
+          await response.body?.cancel();
+          const location = response.headers.get("location");
+          if (
+            ![301, 302, 307, 308].includes(response.status) ||
+            !location ||
+            !URL.canParse(location, primary) ||
+            new URL(location, primary).href !== generated + ".rdf"
+          )
+            throw Object.assign(Error(`Source returned ${response.status}`), {
+              status: response.status,
+            });
+          response = await fetchUpstream(generated + ".rdf", options);
+        }
+      } else
+        response = await fetchUpstream(
+          useMirror ? mirror + "." + kind : primary,
+          options,
+        );
+      const mime = response.headers.get("content-type") || "";
+      if (
+        response.status !== 200 ||
+        !response.body ||
+        response.headers.has("content-range") ||
+        /text\/html|application\/(?:json|xhtml)/i.test(mime) ||
+        (!metadata &&
+          /charset=/i.test(mime) &&
+          !/charset=["']?(?:utf-?8|us-ascii)\b/i.test(mime))
+      ) {
+        await response.body?.cancel();
+        throw Error("Unexpected Project Gutenberg response");
+      }
+      if (metadata) return readLimited(response, 1024 * 1024);
+      const text = await readText(response);
+      preview =
+        readText !== readLimited &&
+        Number(response.headers.get("content-length")) >
+          Buffer.byteLength(text);
+      return text;
+    };
+    try {
+      return await request();
+    } catch (error) {
+      // Never turn an explicit denial, rate limit or rights failure into
+      // a mirror request. Keep metadata and text together after failover.
+      const transient =
+        error instanceof TypeError ||
+        error.name === "TimeoutError" ||
+        [408, 500, 502, 503, 504].includes(error.status);
+      if (
+        useMirror ||
+        upstreamSignal()?.aborted ||
+        !(transient || (!metadata && error.status === 404))
+      )
+        throw error;
+      useMirror = true;
+      return request();
+    }
+  }
+  const metadata = await load("rdf");
+  const edition = /<pgterms:ebook\b[^>]*\brdf:about=["']ebooks\/(\d+)["']/.exec(
+    metadata,
+  );
+  if (
+    !metadata.includes(
+      "<dcterms:rights>Public domain in the USA.</dcterms:rights>",
+    ) ||
+    ((useMirror || metadata.includes("<pgterms:ebook")) && edition?.[1] !== id)
+  )
+    throw Error(
+      "Read this edition at Project Gutenberg to check its permissions and available formats.",
+    );
+
+  const text = await load("txt");
+  const header = text.slice(0, 4096);
+  const number = /\[ebook\s+#(\d+)\]/i.exec(header);
+  // A probe may end partway through a UTF-8 code point.
+  if (
+    !text.trim() ||
+    /^\s*<(?:!doctype|html|head|body|\?xml)\b/i.test(text) ||
+    /[\0\uFFFD]/.test(preview ? text.replace(/\uFFFD$/, "") : text) ||
+    ((useMirror || number) && number?.[1] !== id) ||
+    (useMirror &&
+      (!header.includes("*** START OF") ||
+        (!preview && !text.includes("*** END OF"))))
+  )
+    throw Error("Project Gutenberg did not return readable book text");
+  return {
+    type: "text",
+    text,
+    chapters: [],
+    sourceUrl: canonical,
+    attribution:
+      "Project Gutenberg · Public domain in the USA. The original license is preserved in the text." +
+      (useMirror ? " Delivered by the Old Dominion University mirror." : ""),
+  };
+}
+
 export async function getContent(
   bookId,
   {
@@ -73,6 +200,7 @@ export async function getContent(
     format = "auto",
     collectionOrigin,
     excluded,
+    readText = readLimited,
   } = {},
 ) {
   if (!["auto", "text", "epub", "pdf"].includes(format))
@@ -91,42 +219,13 @@ export async function getContent(
   if (book.source === "standardebooks")
     return (await standardBook(book.id)).content;
   if (book.source === "archive")
-    return resolveArchive(book.id, readLimited, format);
+    return resolveArchive(book.id, readText, format);
   if (book.source === "openlibrary")
-    return resolveOpenLibrary(book.id, language, readLimited, format, {
+    return resolveOpenLibrary(book.id, language, readText, format, {
       excluded,
-      readGutenberg: (id) => getContent(`gutenberg:${id}`),
+      readGutenberg: (id) => getContent(`gutenberg:${id}`, { readText }),
     });
-  if (book.source === "gutenberg") {
-    const metadata = await (
-      await fetchUpstream(`https://www.gutenberg.org/ebooks/${book.id}.rdf`, {
-        headers: { Accept: "application/rdf+xml" },
-      })
-    ).text();
-    if (
-      !/<dcterms:rights>Public domain in the USA\.<\/dcterms:rights>/.test(
-        metadata,
-      )
-    )
-      throw new Error(
-        "Read this edition at Project Gutenberg to check its permissions and available formats.",
-      );
-    const response = await fetchUpstream(
-      `https://www.gutenberg.org/cache/epub/${book.id}/pg${book.id}.txt`,
-      { headers: { Accept: "text/plain" } },
-    );
-    const text = await readLimited(response);
-    if (!text.trim() || /^\s*(?:<!doctype html|<html)/i.test(text))
-      throw new Error("Project Gutenberg did not return readable book text");
-    return {
-      type: "text",
-      text,
-      chapters: [],
-      sourceUrl: `https://www.gutenberg.org/ebooks/${book.id}`,
-      attribution:
-        "Project Gutenberg · Public domain in the USA. The original license is preserved in the text.",
-    };
-  }
+  if (book.source === "gutenberg") return gutenbergContent(book.id, readText);
   const u = new URL(`https://${book.language}.wikisource.org/w/api.php`);
   if (
     chapter &&

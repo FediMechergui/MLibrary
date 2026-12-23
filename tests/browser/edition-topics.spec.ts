@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 
 const tags = ["Vampires", "Fantasy"];
 const source = {
@@ -107,6 +108,7 @@ test("opening an unsaved edition performs no tag lookup and a topic starts a sea
       },
     }),
   );
+  await mockReadiness(page, { [book.id]: "text" });
   await page.goto("/");
   const search = page.getByRole("textbox", { name: "Search the catalogue" });
   await search.fill(book.title);

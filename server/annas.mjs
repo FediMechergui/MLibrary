@@ -1,3 +1,4 @@
+import { lookupId, publisherEdition } from "../shared/edition-lookup.mjs";
 // Legacy references are local title aliases. Never pass an archive locator to a publisher.
 import { readFileSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -6,8 +7,6 @@ export const indexFile = "server/data/annas.json.gz";
 export const maxReferences = 100_000;
 export const maxIndexBytes = 16 * 1024 * 1024;
 const direct = /^(?:(?:annas|md5):)?([a-f0-9]{32})$/i;
-const link =
-  /^https:\/\/(?:(?:[a-z]{2}|www)\.)?annas-archive\.(?:gd|gl|pk|org)\/md5\/([a-f0-9]{32})\/?(?:[?#]\S*)?$/i;
 const locator =
   /(?:annas|md5)\s*:|annas-archive\.|\/md5\/|:\/\/|(?:^|\s)www\.|[a-f0-9]{24,}|^[a-z0-9]{32}$/i;
 
@@ -52,8 +51,10 @@ let titles;
 export function resolveLegacyQuery(query) {
   if (typeof query !== "string") return null;
   const value = query.trim();
-  const id = referenceId(value) || link.exec(value)?.[1].toLowerCase();
+  const id = lookupId(value);
   if (!id) return locator.test(value) ? null : query;
+  const edition = publisherEdition(value);
+  if (edition) return edition.title;
   try {
     titles ??= readReferenceIndex();
   } catch {

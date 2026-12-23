@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { collectionSources } from "../../shared/collections.mjs";
+import { mockReadiness } from "./reader-fixtures";
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 
@@ -33,6 +34,18 @@ for (const source of collectionSources) {
       );
       await page.route("**/api/search?**", (route) => {
         const url = new URL(route.request().url());
+        // Only one file is available in this replay. Unrelated Loyal Books
+        // records cannot resolve to alternate editions here.
+        if (source === "loyalbooks" && url.searchParams.get("source") === "all")
+          return route.fulfill({
+            json: {
+              books: [],
+              sources: [],
+              errors: [],
+              page: 1,
+              hasMore: false,
+            },
+          });
         // Keep NYU's optional live extension out of deterministic tests.
         if (source === "aco" && url.searchParams.get("source") === "aco")
           url.searchParams.set("lane", "indexed");
@@ -69,6 +82,7 @@ for (const source of collectionSources) {
           headers: { "X-Book-Length": String(bytes.length) },
         });
       });
+      await mockReadiness(page, { [book.id]: format });
       await page.goto("/");
       await page
         .getByLabel("All sources", { exact: true })
@@ -88,7 +102,8 @@ for (const source of collectionSources) {
       await page
         .getByRole("dialog")
         .getByRole("button", {
-          name: /^(Start reading|Open in reader|Download & read)$/,
+          name: "Start reading",
+          exact: true,
         })
         .click();
       if (format === "pdf") {
@@ -110,7 +125,7 @@ for (const source of collectionSources) {
         await expect
           .poll(() =>
             body.evaluate(
-              (el) =>
+              (el: HTMLBodyElement) =>
                 !!(el.innerText.trim() || el.querySelector("svg,image,img")),
             ),
           )

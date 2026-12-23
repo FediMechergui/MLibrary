@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { readProbe } from "./file-probe.mjs";
+import { upstreamFetch, upstreamSignal } from "./upstream.mjs";
 let snapshot;
 const cache = new Map();
 export const openitiId = /^\d{4}[A-Za-z0-9]+\.[A-Za-z0-9]+\.[A-Za-z0-9_-]+$/;
@@ -76,25 +78,40 @@ export function cleanOpenITI(text) {
       .trim()
   );
 }
-export async function openitiContent(id, chapter, fetcher = fetch) {
+function editionUrl(id) {
   if (!openitiId.test(id)) throw new Error("Unsupported book identifier");
   const record = data().records.find((r) => r.id === id);
   if (!record)
     throw Object.assign(new Error("This OpenITI edition is not indexed"), {
       status: 404,
     });
+  return {
+    record,
+    url: `https://raw.githubusercontent.com/OpenITI/RELEASE/${data().revision}/${record.path}`,
+  };
+}
+export async function probeOpenITI(id) {
+  const { url } = editionUrl(id);
+  if (cache.has(id)) return true;
+  const limit = 32 * 1024;
+  const response = await upstreamFetch(url, {
+    redirect: "error",
+    headers: { Range: `bytes=0-${limit - 1}`, "Accept-Encoding": "identity" },
+  });
+  const { bytes } = await readProbe(response, limit);
+  return cleanOpenITI(bytes.toString("utf8")).length >= 20;
+}
+export async function openitiContent(id, chapter, fetcher = fetch) {
+  const { record, url } = editionUrl(id);
   if (chapter && !/^part-[1-9]\d{0,3}$/.test(chapter))
     throw new Error("Invalid chapter title");
   let chunks = cache.get(id);
   if (!chunks) {
-    const response = await fetcher(
-      `https://raw.githubusercontent.com/OpenITI/RELEASE/${data().revision}/${record.path}`,
-      {
-        redirect: "error",
-        signal: AbortSignal.timeout(30000),
-        headers: { "User-Agent": "MLibrary/1.5 (OpenITI reader)" },
-      },
-    );
+    const response = await fetcher(url, {
+      redirect: "error",
+      signal: upstreamSignal() ?? AbortSignal.timeout(30000),
+      headers: { "User-Agent": "MLibrary/1.5 (OpenITI reader)" },
+    });
     if (!response.ok)
       throw Object.assign(new Error(`OpenITI returned ${response.status}`), {
         status: response.status,

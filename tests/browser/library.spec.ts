@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockReadiness } from "./reader-fixtures";
 
 test("reader waits for its font before enabling the first page turn", async ({
   page,
@@ -34,11 +35,22 @@ test("discover, save, read, bookmark, change theme, and reopen offline copy", as
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await mockReadiness(page, { "gutenberg:84": "text" });
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "A little time. A whole new world." }),
   ).toBeVisible();
-  await expect(page.locator(".book-grid .book-card")).toHaveCount(36);
+  const starters = page.locator("#catalogue .book-open");
+  await expect(starters).toHaveCount(3);
+  for (const title of [
+    "Pride and Prejudice",
+    "Alice's Adventures in Wonderland",
+    "Frankenstein; or, The modern Prometheus",
+  ]) {
+    await expect(
+      starters.and(page.getByRole("button", { name: title, exact: true })),
+    ).toBeVisible();
+  }
   await page.screenshot({
     path: "artifacts/desktop-library.png",
     fullPage: true,
@@ -93,14 +105,24 @@ test("discover, save, read, bookmark, change theme, and reopen offline copy", as
 test("bulk catalogue search finds French editions and supports pagination", async ({
   page,
 }) => {
+  // Verify a subset of the French snapshot on each page, plus the search result.
+  await mockReadiness(page, {
+    "gutenberg:2650": "text",
+    "gutenberg:13951": "text",
+    "gutenberg:79632": "text",
+    "gutenberg:17489": "text",
+  });
   await page.goto("/");
   await page
     .getByLabel("All sources", { exact: true })
     .selectOption("gutenberg");
   await page.getByLabel("All languages", { exact: true }).selectOption("fr");
-  await expect(page.locator(".book-grid .book-card")).toHaveCount(24);
+  const results = page.locator("#catalogue .book-card");
+  await expect(results.first()).toContainText("Du côté de chez Swann");
+  await expect(results).toHaveCount(2);
   await page.getByRole("button", { name: "Browse more books" }).click();
-  await expect(page.locator(".book-grid .book-card")).toHaveCount(48);
+  await expect(results).toHaveCount(3);
+  await expect(results.last()).toContainText("Le collier d'acier");
   await page
     .getByRole("textbox", { name: "Search the catalogue" })
     .fill("misérables");

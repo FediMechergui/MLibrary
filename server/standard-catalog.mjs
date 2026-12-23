@@ -1,3 +1,4 @@
+import { standardRecord } from "../shared/edition-lookup.mjs";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { standardUrlPath } from "./standardebooks.mjs";
@@ -63,23 +64,6 @@ export function searchStandard({ q = "", language = "all", page = 1 }) {
     snapshot: index.updatedAt,
     count: rows.length,
     hasMore: page * 24 < rows.length,
-    books: rows
-      .slice((page - 1) * 24, page * 24)
-      .map(({ path, title, author }) => ({
-        id: "standardebooks:" + path,
-        title,
-        authors: [author],
-        language: "en",
-        languages: ["en"],
-        source: "standardebooks",
-        sourceUrl: "https://standardebooks.org/ebooks/" + path,
-        cover: null,
-        subjects: [],
-        description: "",
-        access: "read",
-        formats: ["EPUB"],
-        rights:
-          "Standard Ebooks · CC0 for original contributions. Public-domain status of the underlying work is based on US law.",
-      })),
+    books: rows.slice((page - 1) * 24, page * 24).map(standardRecord),
   };
 }

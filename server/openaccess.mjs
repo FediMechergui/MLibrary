@@ -1,7 +1,9 @@
 import { DOMParser } from "linkedom";
+import { setTimeout as delay } from "node:timers/promises";
 import { oapenId } from "./openaccess-catalog.mjs";
-import { upstreamFetch } from "./upstream.mjs";
+import { upstreamFetch, upstreamSignal } from "./upstream.mjs";
 import { createBookFileCache } from "./book-file-cache.mjs";
+import { probeSize, readProbe } from "./file-probe.mjs";
 
 const repositories = {
   oapen: {
@@ -120,7 +122,8 @@ async function pacedFetch(url, options = {}) {
     .then(async () => {
       const wait = (nextStarts.get(host) || 0) - Date.now();
       if (wait > 0 && !(cooldowns.get(host) > Date.now()))
-        await new Promise((resolve) => setTimeout(resolve, wait));
+        await delay(wait, undefined, { signal: upstreamSignal() });
+      upstreamSignal()?.throwIfAborted();
       if ((cooldowns.get(host) || 0) > Date.now())
         throw Object.assign(
           new Error("The source is limiting requests. Please try again later."),
@@ -554,6 +557,23 @@ export async function openAccessContent(source, id, format = "auto") {
     file: { source, id, format: file.format },
   };
 }
+async function openAccessFile(source, id, format) {
+  const edition = await openAccessEdition(source, id);
+  const file = edition.downloads.find((file) => file.format === format);
+  if (!edition.open || !file)
+    throw new Error("No supported public file is available");
+  return file;
+}
+export async function probeOpenAccessFile(source, id, format) {
+  const file = await openAccessFile(source, id, format);
+  const cached = await files.cachedRange(file.url, 0, probeSize - 1);
+  if (cached) return cached;
+  const response = await downloadResponse(file.url, {
+    Range: `bytes=0-${probeSize - 1}`,
+    "Accept-Encoding": "identity",
+  });
+  return readProbe(response, probeSize, file.size || undefined);
+}
 export async function openAccessFileChunk(source, id, format, start, end) {
   openAccessId(source, id);
   if (
@@ -565,10 +585,7 @@ export async function openAccessFileChunk(source, id, format, start, end) {
     end - start >= 1024 * 1024
   )
     throw new Error("Invalid reader file range");
-  const edition = await openAccessEdition(source, id);
-  const file = edition.downloads.find((file) => file.format === format);
-  if (!edition.open || !file)
-    throw new Error("No supported public file is available");
+  const file = await openAccessFile(source, id, format);
   const previous = await files.cachedRange(file.url, start, end);
   if (previous) return previous;
   const response = await downloadResponse(file.url, {
